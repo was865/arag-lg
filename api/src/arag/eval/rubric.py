@@ -125,3 +125,18 @@ async def rescore_rubric(
                     c["rubric_error"] = f"{type(e).__name__}: {e}"[:300]
         out.append(c)
     return out
+
+
+def verdicts_from_file(entries: list[dict[str, Any]]) -> dict[tuple[str, str], list[str]]:
+    """人や別の評価者が書いた判定（[{report, id, verdicts, reasons?}]）を、(報告の名前, 題) で引ける形にする。
+
+    判定は present / absent / wrong のどれか（それ以外は ValueError）。"""
+    out: dict[tuple[str, str], list[str]] = {}
+    for e in entries:
+        vs = [str(v) for v in e["verdicts"]]
+        if bad := [v for v in vs if v not in VERDICTS]:
+            raise ValueError(
+                f"{e['report']}/{e['id']}: 判定 {bad} は present / absent / wrong のどれでもない"
+            )
+        out[(str(e["report"]), str(e["id"]))] = vs
+    return out

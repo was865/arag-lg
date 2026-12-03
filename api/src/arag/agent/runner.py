@@ -111,9 +111,16 @@ class McpDeps:
     box: SecretBox | None
     timeout_sec: float = 10.0
     max_calls: int = 6
+    # 深く調べるの 1 ターンの回数（全体の予算で止めるので広くとる。specs/039）
+    deep_max_calls: int = 30
     max_rows: int = 50
     max_chars: int = 8000
     health: HealthCache = field(default_factory=HealthCache)
+
+
+def mcp_call_limit(mcp: McpDeps, mode: str) -> int:
+    """このターンで社内システムを呼べる回数（深く調べるは別の上限）。"""
+    return mcp.deep_max_calls if mode == "deep" else mcp.max_calls
 
 
 class _Turn:
@@ -246,7 +253,7 @@ async def execute_run(
                         box=deps.mcp.box,
                         health=deps.mcp.health,
                         timeout_sec=deps.mcp.timeout_sec,
-                        max_calls=deps.mcp.max_calls,
+                        max_calls=mcp_call_limit(deps.mcp, ctx.mode),
                         max_rows=deps.mcp.max_rows,
                         max_chars=deps.mcp.max_chars,
                         held=await load_held(s),
@@ -1131,6 +1138,7 @@ async def main() -> None:
                 box=SecretBox.from_setting(settings.secret_key.get_secret_value()),
                 timeout_sec=settings.mcp_timeout_sec,
                 max_calls=settings.mcp_max_calls,
+                deep_max_calls=settings.deep_mcp_max_calls,
                 max_rows=settings.mcp_max_rows,
                 max_chars=settings.mcp_max_chars,
                 # 死活の確認の結果を api と共有する（入力欄の接続の状態。specs/033 R19）

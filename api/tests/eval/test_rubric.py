@@ -106,3 +106,22 @@ async def test_rescore_rubric_fills_saved_reports() -> None:
     assert out[0]["rubric_coverage"] == 1.0 and out[0]["rubric_verdicts"] == ["present"] * 3
     assert out[1]["rubric_coverage"] == 0.0  # 答えが無い題は網羅 0
     assert out[2]["rubric_coverage"] is None  # rubric の無い題は触らない
+
+
+def test_verdict_file_judge_looks_up_by_report_and_case() -> None:
+    from arag.eval.rubric import verdicts_from_file
+
+    entries = [
+        {
+            "report": "answer__default__r1",
+            "id": "x1",
+            "verdicts": ["present", "wrong", "absent"],
+            "reasons": ["", "45 と書いた", ""],
+        },
+    ]
+    table = verdicts_from_file(entries)
+    assert table[("answer__default__r1", "x1")] == ["present", "wrong", "absent"]
+    import pytest as _p
+
+    with _p.raises(ValueError):
+        verdicts_from_file([{"report": "r", "id": "x", "verdicts": ["maybe"]}])

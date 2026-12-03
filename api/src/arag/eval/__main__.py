@@ -12,9 +12,12 @@ import asyncio
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
+
+if TYPE_CHECKING:
+    from arag.eval.rubric import RubricJudge
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy import select
 
@@ -426,30 +429,54 @@ def cmd_rubric_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def file_judge(table: dict[tuple[str, str], list[str]], by_query: dict[str, str], stem: str) -> "RubricJudge":
+    """判定の表（--verdicts）を評価者の形にする（報告の名前と題で引く）。"""
+
+    async def judge(query: str, answer: str, items: list[Any]) -> list[str]:
+        key = (stem, by_query[query])
+        if key not in table:
+            raise KeyError(f"判定がありません: {key}")
+        return table[key]
+
+    return judge
+
+
 async def cmd_rubric_score(args: argparse.Namespace, settings: Settings) -> int:
     """保存した回答に rubric の判定を入れ直し、要約と markdown を作り直す。"""
     import re
     from dataclasses import fields
 
+    import yaml
     from dotenv import load_dotenv
 
     from arag.agent.config import ModelCatalog
     from arag.eval.answer import CaseResult, combine_repeats, repeat_markdown, summarize
     from arag.eval.answer import to_markdown as answer_markdown
-    from arag.eval.rubric import make_rubric_judge, rescore_rubric
+    from arag.eval.rubric import make_rubric_judge, rescore_rubric, verdicts_from_file
 
     root = repo_root()
     load_dotenv(root / ".env", override=False)
-    spec = next((m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None)
-    if spec is None:
-        print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
-        return 2
-    judge = make_rubric_judge(spec.build())
     by_id = {c.id: c for c in load_suite(golden_path(root, args.suite)).cases}
+    table = None
+    model_judge: RubricJudge | None = None
+    if args.verdicts:
+        raw = await asyncio.to_thread(Path(args.verdicts).read_text, encoding="utf-8")
+        table = verdicts_from_file(yaml.safe_load(raw) or [])
+    else:
+        spec = next(
+            (m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None
+        )
+        if spec is None:
+            print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
+            return 2
+        model_judge = make_rubric_judge(spec.build())
+    by_query = {c.query: c.id for c in by_id.values()}
     names = {f.name for f in fields(CaseResult)}
     groups: dict[Path, list[dict[str, Any]]] = {}
     for rp in map(Path, args.report):
         data = json.loads(rp.read_text(encoding="utf-8"))
+        judge = file_judge(table, by_query, rp.stem) if table is not None else model_judge
+        assert judge is not None
         data["cases"] = await rescore_rubric(data["cases"], by_id, judge)
         rs = [CaseResult(**{k: v for k, v in c.items() if k in names}) for c in data["cases"]]
         data["summary"] = summarize(rs)
@@ -534,7 +561,13 @@ def main(argv: list[str] | None = None) -> int:
         "rubric-score", help="保存した回答評価に rubric の判定を入れ直す（評価者を後から替える。039）"
     )
     rsc.add_argument("--suite", required=True)
-    rsc.add_argument("--judge", required=True, help="評価者（ARAG_CHAT_MODELS・目録の id）")
+    rsc.add_argument(
+        "--judge", required=True, help="評価者（ARAG_CHAT_MODELS の id。--verdicts のときは記録に残す名前）"
+    )
+    rsc.add_argument(
+        "--verdicts",
+        help="判定を書いた yaml（[{report, id, verdicts, reasons}]）。評価者モデルを呼ばずにこれを使う",
+    )
     rsc.add_argument("report", nargs="+", help="answer の json（__r<k> なら平均の報告も作り直す）")
     ra = sub.add_parser("rubric-agree", help="人が埋めた yaml と評価者の判定の一致率を出す（039 R18）")
     ra.add_argument("labels")

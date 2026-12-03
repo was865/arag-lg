@@ -22,6 +22,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 | 区切り | `max_steps`（5〜20） | 予算（トークン・時間・呼び出し数） |
 | 確認 | `guard`・`review` の差し戻し | 無し。`explore` の後はそのまま `finalize` |
 | 道具 | 9 + 社内システム | 9 + 社内システム + `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`・絞り込みつき `list_documents` |
+| 社内システムの回数（1 ターン） | `ARAG_MCP_MAX_CALLS`（6） | `ARAG_DEEP_MCP_MAX_CALLS`（30）。全体は予算で止める。T17 で 6 回では突き合わせの部品を回り切れなかった |
 | 要約の閾値 | 今の値 | 今の値の 2 倍（モデルごとの文脈長は目録に無いため） |
 | システムの文 | `prompts/agent_system` | `prompts/agent_explore` の「進め方」＋ `agent_system` の「ツールの使い分け」から後ろ（資料の扱い・回答の決まりは同じ）。理解の検索語を参考に添える |
 

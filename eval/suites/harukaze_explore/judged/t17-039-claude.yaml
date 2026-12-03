@@ -1,0 +1,443 @@
+# harukaze_explore の rubric の判定（評価者: Claude Opus 5.5、2026-12-04）。t17-039 の回答を読み、数字は元の文書と seed.py で確かめた。
+# 決め方: 複合の項目は一部が欠ければ absent。PO 番号・用途の言い添えは無くてもよく、数・日付・品番は要る。
+- report: answer__default__r1
+  id: ex-v01-all-changes
+  verdicts: &id001
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  - absent
+  - absent
+  note: 芯出し・試運転・2 回締め・在庫の記録が無い
+- report: answer__default__r2
+  id: ex-v01-all-changes
+  verdicts: *id001
+  note: 芯出し・試運転・2 回締め・在庫の記録が無い
+- report: answer__default__r3
+  id: ex-v01-all-changes
+  verdicts: *id001
+  note: 芯出し・試運転・2 回締め・在庫の記録が無い
+- report: answer__default__deep__r1
+  id: ex-v01-all-changes
+  verdicts: &id002
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r2
+  id: ex-v01-all-changes
+  verdicts: *id002
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-v01-all-changes
+  verdicts: *id002
+  note: ''
+- report: answer__default__r1
+  id: ex-v02-assembly-only
+  verdicts:
+  - absent
+  - present
+  - absent
+  - present
+  - absent
+  note: 2 回締め・SK-300 と J-14・70℃ が無い
+- report: answer__default__r2
+  id: ex-v02-assembly-only
+  verdicts: &id003
+  - absent
+  - present
+  - absent
+  - present
+  - absent
+  note: 2 回締め・J-14・70℃ が無い（SK-300 はある）
+- report: answer__default__r3
+  id: ex-v02-assembly-only
+  verdicts: *id003
+  note: 2 回締め・J-14・70℃ が無い（SK-300 はある）
+- report: answer__default__deep__r1
+  id: ex-v02-assembly-only
+  verdicts: &id004
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r2
+  id: ex-v02-assembly-only
+  verdicts: *id004
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-v02-assembly-only
+  verdicts: *id004
+  note: ''
+- report: answer__default__r1
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts: &id005
+  - absent
+  - absent
+  - absent
+  - absent
+  - absent
+  - present
+  note: 違いを 1 つも挙げず「共通」とした。2 回締めが無い
+- report: answer__default__r2
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts: *id005
+  note: 違いを 1 つも挙げず「共通」とした。2 回締めが無い
+- report: answer__default__r3
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - present
+  - present
+  note: 保管場所 C-3 が無い。湿度は「以下」と書いた（原文 below＝未満、軽微として present）
+- report: answer__default__deep__r1
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 同じ点に 2 回締めが無い
+- report: answer__default__deep__r2
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - wrong
+  - present
+  note: 2 回締めを「ペナンだけの規定」とした（浜松の第3版にもある）。記録様式が無い
+- report: answer__default__deep__r3
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r1
+  id: ex-v04-what-to-prepare
+  verdicts: &id006
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: トルクレンチ・プーラーが同じことに触れない
+- report: answer__default__r2
+  id: ex-v04-what-to-prepare
+  verdicts: *id006
+  note: トルクレンチ・プーラーが同じことに触れない
+- report: answer__default__r3
+  id: ex-v04-what-to-prepare
+  verdicts: *id006
+  note: トルクレンチ・プーラーが同じことに触れない
+- report: answer__default__deep__r1
+  id: ex-v04-what-to-prepare
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: トルクレンチ・プーラーは両版で共通と書いた（範囲 20〜100 は無いが present）
+- report: answer__default__deep__r2
+  id: ex-v04-what-to-prepare
+  verdicts: &id007
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-v04-what-to-prepare
+  verdicts: *id007
+  note: ''
+- report: answer__default__r1
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  - present
+  note: トルクを seal section と書いた（値は正しい）。J-14・芯出し・試運転が無い
+- report: answer__default__r2
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  - present
+  note: Oリングだけでメカニカルシール・廃棄が無い。J-14・芯出し・試運転が無い
+- report: answer__default__r3
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r1
+  id: ex-v05-en-all-changes
+  verdicts: &id008
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r2
+  id: ex-v05-en-all-changes
+  verdicts: *id008
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-v05-en-all-changes
+  verdicts: *id008
+  note: ''
+- report: answer__default__r1
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - absent
+  note: SK-300 の台帳時点の不足と P-3120 に触れない
+- report: answer__default__r2
+  id: ex-r01-below-reorder
+  verdicts: &id009
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: P-3120 に触れない
+- report: answer__default__r3
+  id: ex-r01-below-reorder
+  verdicts: *id009
+  note: P-3120 に触れない
+- report: answer__default__deep__r1
+  id: ex-r01-below-reorder
+  verdicts: &id010
+  - present
+  - present
+  - absent
+  - present
+  - absent
+  note: SK-300 の台帳時点の不足に触れない。P-3120 は呼び出しの上限で取れず
+- report: answer__default__deep__r2
+  id: ex-r01-below-reorder
+  verdicts: *id010
+  note: SK-300 の台帳時点の不足に触れない。P-3120 は呼び出しの上限で取れず
+- report: answer__default__deep__r3
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - present
+  note: P-3120 は台帳の値で推測と明記。P-4001 35・P-4002 12 を ERP の在庫として書いた（台帳の値。項目外の誤り）
+- report: answer__default__r1
+  id: ex-r02-stock-changed
+  verdicts: &id011
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: P-4001・P-4002 は呼び出しの上限で取れず
+- report: answer__default__r2
+  id: ex-r02-stock-changed
+  verdicts: *id011
+  note: P-4001・P-4002 は呼び出しの上限で取れず
+- report: answer__default__r3
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: P-4001・P-4002 は上限で取れず、変わらない部品に触れない
+- report: answer__default__deep__r1
+  id: ex-r02-stock-changed
+  verdicts: &id012
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: P-4001・P-4002 に触れない。P-3120 は上限で取れず
+- report: answer__default__deep__r2
+  id: ex-r02-stock-changed
+  verdicts: *id012
+  note: P-4001・P-4002 に触れない。P-3120 は上限で取れず
+- report: answer__default__deep__r3
+  id: ex-r02-stock-changed
+  verdicts: *id012
+  note: P-4001・P-4002 に触れない。P-3120 は上限で取れず
+- report: answer__default__r1
+  id: ex-r03-master-mismatch
+  verdicts: &id013
+  - wrong
+  - absent
+  - present
+  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は空欄）
+- report: answer__default__r2
+  id: ex-r03-master-mismatch
+  verdicts: *id013
+  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は空欄）
+- report: answer__default__r3
+  id: ex-r03-master-mismatch
+  verdicts:
+  - wrong
+  - absent
+  - present
+  note: P-1043 を食い違い無しとした。P-4002 は ERP を取れず
+- report: answer__default__deep__r1
+  id: ex-r03-master-mismatch
+  verdicts:
+  - absent
+  - present
+  - present
+  note: P-1043 の適用機種に触れない
+- report: answer__default__deep__r2
+  id: ex-r03-master-mismatch
+  verdicts:
+  - wrong
+  - present
+  - absent
+  note: 適用機種の食い違いを P-2010 のものとした（実際は P-1043）
+- report: answer__default__deep__r3
+  id: ex-r03-master-mismatch
+  verdicts:
+  - absent
+  - absent
+  - present
+  note: ERP に適用機種が無いとして比べず、状態も比べず「食い違い無し」
+- report: answer__default__r1
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - absent
+  - absent
+  - present
+  - absent
+  note: P-1043 を落とした。P-2011 の発注数が無い
+- report: answer__default__r2
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - absent
+  - present
+  - present
+  - absent
+  note: P-1043 を落とした（PO 番号は無いが数と納期はある）
+- report: answer__default__r3
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - wrong
+  - absent
+  - present
+  - absent
+  note: P-1043 を在庫 4・発注点 4 で下回らないとした（今は 3）
+- report: answer__default__deep__r1
+  id: ex-r04-orders-for-shortage
+  verdicts: &id014
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 発注数はあるが納期・納期超過が無い
+- report: answer__default__deep__r2
+  id: ex-r04-orders-for-shortage
+  verdicts: *id014
+  note: 発注数はあるが納期・納期超過が無い
+- report: answer__default__deep__r3
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__default__r1
+  id: ex-r05-sealkit-history
+  verdicts:
+  - absent
+  - absent
+  - present
+  - present
+  - present
+  note: 台帳時点で下回っていたと書かない。10/20 の入荷が無い
+- report: answer__default__r2
+  id: ex-r05-sealkit-history
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - present
+  note: 10/20 の入荷が無い
+- report: answer__default__r3
+  id: ex-r05-sealkit-history
+  verdicts:
+  - absent
+  - absent
+  - present
+  - present
+  - present
+  note: 台帳時点で下回っていたと書かない。10/20 の入荷が無い
+- report: answer__default__deep__r1
+  id: ex-r05-sealkit-history
+  verdicts: &id015
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 手順書の「使ったら台帳を 1 減らす」に触れない
+- report: answer__default__deep__r2
+  id: ex-r05-sealkit-history
+  verdicts: *id015
+  note: 手順書の「使ったら台帳を 1 減らす」に触れない
+- report: answer__default__deep__r3
+  id: ex-r05-sealkit-history
+  verdicts: *id015
+  note: 手順書の「使ったら台帳を 1 減らす」に触れない
