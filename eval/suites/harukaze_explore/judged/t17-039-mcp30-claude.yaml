@@ -42,22 +42,25 @@
   note: ''
 - report: answer__default__deep__r1
   id: ex-r03-master-mismatch
-  verdicts: &id003
+  verdicts:
   - absent
   - present
   - present
-  note: P-1043 の適用機種の空欄に触れない
+  note: 適用機種の一致に触れない
 - report: answer__default__deep__r3
   id: ex-r03-master-mismatch
-  verdicts: *id003
-  note: P-1043 の適用機種の空欄に触れない
+  verdicts:
+  - absent
+  - present
+  - present
+  note: 適用機種の一致に触れない
 - report: answer__default__deep__r2
   id: ex-r03-master-mismatch
   verdicts:
-  - wrong
+  - present
   - wrong
   - present
-  note: 適用機種はすべて一致・「廃止予定」と「共通」は表記の揺れとした
+  note: 適用機種はすべて一致（正しい）・「廃止予定」と「共通」は表記の揺れとした
 - report: answer__default__deep__r1
   id: ex-r04-orders-for-shortage
   verdicts:
@@ -68,7 +71,7 @@
   note: 納期を ERP から取らずリードタイムで 11/27 と推測（実際 11/28・11/17）
 - report: answer__default__deep__r2
   id: ex-r04-orders-for-shortage
-  verdicts: &id004
+  verdicts: &id003
   - present
   - present
   - present
@@ -76,11 +79,11 @@
   note: 入荷後の在庫に触れない
 - report: answer__default__deep__r3
   id: ex-r04-orders-for-shortage
-  verdicts: *id004
+  verdicts: *id003
   note: 入荷後の在庫に触れない
 - report: answer__default__deep__r1
   id: ex-r05-sealkit-history
-  verdicts: &id005
+  verdicts: &id004
   - present
   - present
   - present
@@ -89,7 +92,7 @@
   note: 手順書の「使ったら台帳を 1 減らす」に触れない
 - report: answer__default__deep__r3
   id: ex-r05-sealkit-history
-  verdicts: *id005
+  verdicts: *id004
   note: 手順書の「使ったら台帳を 1 減らす」に触れない
 - report: answer__default__deep__r2
   id: ex-r05-sealkit-history

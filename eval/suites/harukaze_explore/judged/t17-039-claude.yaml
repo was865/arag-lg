@@ -316,19 +316,22 @@
   note: P-4001・P-4002 に触れない。P-3120 は上限で取れず
 - report: answer__default__r1
   id: ex-r03-master-mismatch
-  verdicts: &id013
-  - wrong
+  verdicts:
+  - present
   - absent
   - present
-  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は空欄）
+  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は結合セルで同じ値。正しい）
 - report: answer__default__r2
   id: ex-r03-master-mismatch
-  verdicts: *id013
-  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は空欄）
+  verdicts:
+  - present
+  - absent
+  - present
+  note: P-1043 の適用機種を台帳でも HP-300 / HP-320 とし「食い違い無し」（台帳は結合セルで同じ値。正しい）
 - report: answer__default__r3
   id: ex-r03-master-mismatch
   verdicts:
-  - wrong
+  - present
   - absent
   - present
   note: P-1043 を食い違い無しとした。P-4002 は ERP を取れず
@@ -338,7 +341,7 @@
   - absent
   - present
   - present
-  note: P-1043 の適用機種に触れない
+  note: 適用機種の一致に触れない
 - report: answer__default__deep__r2
   id: ex-r03-master-mismatch
   verdicts:
@@ -379,7 +382,7 @@
   note: P-1043 を在庫 4・発注点 4 で下回らないとした（今は 3）
 - report: answer__default__deep__r1
   id: ex-r04-orders-for-shortage
-  verdicts: &id014
+  verdicts: &id013
   - absent
   - absent
   - absent
@@ -387,7 +390,7 @@
   note: 発注数はあるが納期・納期超過が無い
 - report: answer__default__deep__r2
   id: ex-r04-orders-for-shortage
-  verdicts: *id014
+  verdicts: *id013
   note: 発注数はあるが納期・納期超過が無い
 - report: answer__default__deep__r3
   id: ex-r04-orders-for-shortage
@@ -426,7 +429,7 @@
   note: 台帳時点で下回っていたと書かない。10/20 の入荷が無い
 - report: answer__default__deep__r1
   id: ex-r05-sealkit-history
-  verdicts: &id015
+  verdicts: &id014
   - present
   - present
   - present
@@ -435,9 +438,9 @@
   note: 手順書の「使ったら台帳を 1 減らす」に触れない
 - report: answer__default__deep__r2
   id: ex-r05-sealkit-history
-  verdicts: *id015
+  verdicts: *id014
   note: 手順書の「使ったら台帳を 1 減らす」に触れない
 - report: answer__default__deep__r3
   id: ex-r05-sealkit-history
-  verdicts: *id015
+  verdicts: *id014
   note: 手順書の「使ったら台帳を 1 減らす」に触れない

@@ -201,27 +201,27 @@
   - present
   - present
   - present
+  - present
   - wrong
-  - wrong
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・手順書の型番なしのメカニカルシールに（MS-30）と書き足した
+  note: 手順書の型番なしのメカニカルシールに（MS-30）と書き足した
 - report: answer__default__r2
   id: ex-e04-ms30-all
   verdicts:
   - present
   - present
   - present
-  - wrong
+  - present
   - absent
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・手順書を型番なしと分けていない
+  note: 手順書を型番なしと分けていない
 - report: answer__default__r3
   id: ex-e04-ms30-all
   verdicts:
   - present
   - present
   - present
-  - wrong
+  - present
   - absent
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・手順書を型番なしと分けていない
+  note: 手順書を型番なしと分けていない
 - report: answer__default__r1
   id: ex-i01-retention-7y
   verdicts:
@@ -633,27 +633,27 @@
   - present
   - present
   - present
-  - wrong
+  - present
   - absent
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・型番なしの手順書に触れない
+  note: 型番なしの手順書に触れない
 - report: answer__default__deep__r2
   id: ex-e04-ms30-all
   verdicts:
   - present
   - present
   - present
-  - wrong
+  - present
   - absent
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・型番なしの手順書に触れない
+  note: 型番なしの手順書に触れない
 - report: answer__default__deep__r3
   id: ex-e04-ms30-all
   verdicts:
   - present
   - present
   - present
-  - wrong
+  - present
   - absent
-  note: 台帳の適用機種を HP-300 / HP-320 とした（空欄）・型番なしの手順書に触れない
+  note: 型番なしの手順書に触れない
 - report: answer__default__deep__r1
   id: ex-i01-retention-7y
   verdicts:
