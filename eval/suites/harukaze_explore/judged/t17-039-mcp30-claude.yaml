@@ -1,0 +1,102 @@
+# t17-039-mcp30（深く調べる、社内システムの上限 30）の rubric の判定（評価者: Claude Opus 5.5、2026-12-04）。決め方は t17-039-claude.yaml と同じ。
+- report: answer__default__deep__r1
+  id: ex-r01-below-reorder
+  verdicts: &id001
+  - present
+  - present
+  - absent
+  - present
+  - present
+  note: SK-300 が台帳の時点で下回っていたことに触れない
+- report: answer__default__deep__r2
+  id: ex-r01-below-reorder
+  verdicts: *id001
+  note: SK-300 が台帳の時点で下回っていたことに触れない
+- report: answer__default__deep__r3
+  id: ex-r01-below-reorder
+  verdicts: *id001
+  note: SK-300 が台帳の時点で下回っていたことに触れない
+- report: answer__default__deep__r1
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - wrong
+  - present
+  note: P-4002 を「一致」とした（台帳 12・ERP 0）
+- report: answer__default__deep__r2
+  id: ex-r02-stock-changed
+  verdicts: &id002
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-r02-stock-changed
+  verdicts: *id002
+  note: ''
+- report: answer__default__deep__r1
+  id: ex-r03-master-mismatch
+  verdicts: &id003
+  - absent
+  - present
+  - present
+  note: P-1043 の適用機種の空欄に触れない
+- report: answer__default__deep__r3
+  id: ex-r03-master-mismatch
+  verdicts: *id003
+  note: P-1043 の適用機種の空欄に触れない
+- report: answer__default__deep__r2
+  id: ex-r03-master-mismatch
+  verdicts:
+  - wrong
+  - wrong
+  - present
+  note: 適用機種はすべて一致・「廃止予定」と「共通」は表記の揺れとした
+- report: answer__default__deep__r1
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - wrong
+  - wrong
+  - absent
+  - absent
+  note: 納期を ERP から取らずリードタイムで 11/27 と推測（実際 11/28・11/17）
+- report: answer__default__deep__r2
+  id: ex-r04-orders-for-shortage
+  verdicts: &id004
+  - present
+  - present
+  - present
+  - absent
+  note: 入荷後の在庫に触れない
+- report: answer__default__deep__r3
+  id: ex-r04-orders-for-shortage
+  verdicts: *id004
+  note: 入荷後の在庫に触れない
+- report: answer__default__deep__r1
+  id: ex-r05-sealkit-history
+  verdicts: &id005
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 手順書の「使ったら台帳を 1 減らす」に触れない
+- report: answer__default__deep__r3
+  id: ex-r05-sealkit-history
+  verdicts: *id005
+  note: 手順書の「使ったら台帳を 1 減らす」に触れない
+- report: answer__default__deep__r2
+  id: ex-r05-sealkit-history
+  verdicts:
+  - absent
+  - absent
+  - absent
+  - present
+  - absent
+  note: 入出庫の履歴を 11/9 以降だけ見て「0 件」とし、10/20 の入荷を推測で書いた
