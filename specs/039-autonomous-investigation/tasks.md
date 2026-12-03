@@ -29,6 +29,7 @@
 - [x] T15 `harukaze_explore`（場面ごとに 4〜5 題、rubric と期待の出典。足りない資料を足す） — R1・R17
   - [x] 版の比較 5 題・文書とシステムの突き合わせ 5 題（Q3 の 2 場面。値は元の文書と seed.py で確かめた。保留 3 題）
   - [x] 横断のまとめ・網羅の列挙・影響の洗い出し・調査の報告 各 4 題（今の資料と模擬の社内システムで足りたので資料は足していない。保留は場面ごとに 1 題）
+  - [x] 16 題の導く / 深く調べる 各 3 回と Claude の判定（`report.md`・`judged/t15-new-claude.yaml`）
 - [x] T16 rubric の採点（評価者モデル・重み・人の抜き取りの一致率） — R18
   - [x] 仕組み（`eval/rubric.py`・`answer --mode deep`・`rubric-sample`・`rubric-agree`）
   - [x] 人の抜き取りの一致率（T17 の実行で出す）— 利用者の判断で Claude の判定に任せ、行わなかった（`report.md`）。抜き取りの題は `judged/t17-039-human.yaml` に残す
