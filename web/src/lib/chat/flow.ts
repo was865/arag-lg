@@ -11,6 +11,7 @@ export type FlowNodeId =
   | "understand"
   | "primer_search"
   | "investigate"
+  | "explore"
   | "guard"
   | "review"
   | "finalize"
@@ -81,6 +82,8 @@ export interface FlowRun {
   inferred: boolean;
   /** 実行中ならいまの節点 */
   current?: FlowNodeId;
+  /** 深く調べる（specs/039）。最初の検索・調査・見張り・確認を通らず、理解 → 深く調べる → 確定 */
+  deep: boolean;
 }
 
 const NODE_IDS = new Set<string>(FLOW_GRAPH.nodes.map((n) => n.id));
@@ -152,11 +155,18 @@ export function stepsOfNode<T extends FlowStep>(steps: T[], node: FlowNodeId): T
 /** ステップの列から、この回答の流れ（通った節点と辺・回数）を組み立てる。 */
 export function flowOf(
   steps: FlowStep[],
-  opts: { running?: boolean; /** 実行中で、動いているステップが無いときの節点（既定は最後のステップの節点） */ idle?: FlowNodeId } = {},
+  opts: {
+    running?: boolean;
+    /** 実行中で、動いているステップが無いときの節点（既定は最後のステップの節点） */
+    idle?: FlowNodeId;
+    /** 深く調べるのターン（要求の mode。explore のステップがまだ無くても分かる） */
+    deep?: boolean;
+  } = {},
 ): FlowRun {
   const running = Boolean(opts.running);
   const { nodes: nodeOfStep, inferred } = nodesOfSteps(steps);
   const top = steps.filter((s) => !s.parentId);
+  const deep = Boolean(opts.deep) || top.some((s) => nodeOfStep.get(s.id) === "explore");
 
   const reviewIds = new Set(top.filter((s) => s.name === "review").map((s) => s.id));
   const sentBack = reviewIds.size;
@@ -178,9 +188,10 @@ export function flowOf(
   const passed: Record<FlowNodeId, boolean> = {
     read_image: has("read_image"),
     understand: has("understand"),
-    // 雑談は最初の検索を飛ばす（理解が終わっていなければまだ分からない）
-    primer_search: has("primer_search") || kind === "docs",
+    // 雑談・深く調べるは最初の検索を飛ばす（理解が終わっていなければまだ分からない）
+    primer_search: has("primer_search") || (kind === "docs" && !deep),
     investigate: false,
+    explore: deep && (has("explore") || finalized),
     guard: false,
     review: false,
     finalize: finalized,
@@ -191,7 +202,7 @@ export function flowOf(
   };
   // 調査・見張り・確認は何も出さずに通ることがある。後ろの節点まで進んでいれば通っている
   // システムの聞き返しは調査・見張り・確認を通らない
-  const viaInvestigate = finalized && !askedBeforeInvestigate;
+  const viaInvestigate = finalized && !askedBeforeInvestigate && !deep;
   passed.investigate = has("investigate") || has("guard") || has("review") || viaInvestigate;
   passed.guard = has("guard") || has("review") || viaInvestigate;
   // 下書きへ退避した回答は、最後の見張りから確認を通らずに確定へ進む（退避は差し戻しの後だけなので確認は通っている）
@@ -202,6 +213,7 @@ export function flowOf(
     understand: passed.understand ? 1 : 0,
     primer_search: passed.primer_search ? 1 : 0,
     investigate: passed.investigate ? 1 + sentBack + retried : 0,
+    explore: passed.explore ? 1 : 0,
     guard: passed.guard ? 1 + sentBack + retried : 0,
     review: passed.review ? sentBack + (usedDraft ? 0 : 1) : 0,
     finalize: passed.finalize ? 1 : 0,
@@ -213,6 +225,8 @@ export function flowOf(
     const live = [...top].reverse().find((s) => s.status === "running");
     const last = live ?? top[top.length - 1];
     current = live ? nodeOfStep.get(live.id) : last ? (opts.idle ?? nodeOfStep.get(last.id)) : "understand";
+    // 深く調べるは、ツールが動いていないあいだもモデルが考えている（理解の後・確定の前は深く調べるの中）
+    if (deep && !live && !has("finalize") && !has("followups") && (understand || has("explore"))) current = "explore";
   }
 
   const nodes: FlowNodeRun[] = FLOW_GRAPH.nodes.map((n) => ({
@@ -238,7 +252,9 @@ export function flowOf(
       case "pass":
         return passed.review && passed.finalize && !usedDraft ? 1 : 0;
       case "chat":
-        return kind === "chat" ? 1 : 0;
+        return kind === "chat" && !deep ? 1 : 0;
+      case "deep":
+        return passed.explore ? 1 : 0;
       case "clarify":
         return askedBeforeInvestigate ? 1 : 0;
       case "investigate":
@@ -255,7 +271,7 @@ export function flowOf(
     return { ...e, count: n, passed: n > 0 };
   });
 
-  return { nodes, edges, sentBack, retried, usedDraft, inferred, current };
+  return { nodes, edges, sentBack, retried, usedDraft, inferred, current, deep };
 }
 
 // ── 実際にたどった順の経路（「詳細」の流れの表示。specs/029 R7） ──
@@ -320,10 +336,11 @@ function guardOutcome(s: FlowStep): StopOutcome | undefined {
  * 調査 → 確認で差し戻されたら、次の調査は「2 周目」として新しい停留所にする（同じ節点を ×2 とまとめない）。
  * 見張りは、通したこと（guard_passed、T41）か何かをしたこと（やり直し・下書きへの退避）の記録があれば停留所にする。
  */
-export function routeOf(steps: FlowStep[], opts: { running?: boolean } = {}): FlowRoute {
+export function routeOf(steps: FlowStep[], opts: { running?: boolean; deep?: boolean } = {}): FlowRoute {
   const running = Boolean(opts.running);
   const { nodes: nodeOf, inferred } = nodesOfSteps(steps);
   const top = steps.filter((s) => !s.parentId);
+  const deep = Boolean(opts.deep) || top.some((s) => nodeOf.get(s.id) === "explore");
   const children = new Map<string, string[]>();
   for (const s of steps) {
     if (!s.parentId) continue;
@@ -368,6 +385,10 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean } = {}): Fl
   type Round = { inv: FlowStep[]; guard: FlowStep[]; review?: FlowStep };
   const rounds: Round[] = [];
   let cur: Round | undefined;
+  // 深く調べるは周回が無い（確認の差し戻しが無い）。理解の後は深く調べるの 1 つの停留所
+  const explore = of("explore");
+  const deepUnderstood = top.some((s) => s.name === "understand" && s.status !== "running");
+  if (deep && (explore.length || deepUnderstood || !running)) stops.push(stop("explore", 1, explore));
   const fresh = () => {
     cur = { inv: [], guard: [] };
     rounds.push(cur);
@@ -375,6 +396,7 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean } = {}): Fl
   };
   for (const s of top) {
     const node = nodeOf.get(s.id);
+    if (deep) break;
     if (node !== "investigate" && node !== "guard" && node !== "review") continue;
     const r = !cur || cur.review ? fresh() : cur;
     if (node === "investigate") r.inv.push(s);
@@ -386,13 +408,13 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean } = {}): Fl
   const finalized = finals.length > 0 || followups.length > 0 || (!running && steps.length > 0);
   // 差し戻しの後で、まだ何も記録の無い書き直しの周回（実行中）
   const last = rounds[rounds.length - 1];
-  if (running && !finalized && (!last || last.review?.name === "review")) fresh();
+  if (running && !finalized && !deep && (!last || last.review?.name === "review")) fresh();
   // 聞き返し（specs/031）: システムは最初の検索の後に調査を通らず確定へ、モデルは見張りから確認を通らず確定へ（T42）
   const clarifies = top.filter((s) => kindOf(s) === "clarify");
   const askedEarly = clarifies.some((s) => s.input?.reason !== "ask_user");
   const askedByModel = clarifies.some((s) => s.input?.reason === "ask_user");
   // 古い記録・何もツールを使わない回答でも、確定まで進んだなら調査は通っている（システムの聞き返しは除く）
-  if (!rounds.length && finalized && !askedEarly) fresh();
+  if (!rounds.length && finalized && !askedEarly && !deep) fresh();
 
   let sentBack = 0;
   let usedDraft = false;
@@ -436,9 +458,11 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean } = {}): Fl
       // 動いているステップが無いあいだは、モデルが考えるか書いている（最後の調査）。確定まで進んでいれば最後
       const end = stops[stops.length - 1]!;
       const passedReview = end.node === "review" && end.outcome !== "sent_back";
-      const target = finalized || passedReview ? end : stops.findLast((s) => s.node === "investigate");
+      const work = deep ? "explore" : "investigate";
+      const target = finalized || passedReview ? end : stops.findLast((s) => s.node === work);
       if (target) target.current = true;
-      else stops.push({ ...stop("investigate", 1, []), current: true });
+      else if (deep && !deepUnderstood) end.current = true;
+      else stops.push({ ...stop(work, 1, []), current: true });
     }
   }
   return { stops, rounds: rounds.length, sentBack, usedDraft, chat, clarify: clarifies.length > 0, inferred };

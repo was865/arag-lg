@@ -8,7 +8,7 @@ import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { AgentActivity } from "@/components/chat/agent-activity";
 import { DeepOffer, DeepProgressPanel } from "@/components/chat/deep";
-import { deepProgress } from "@/lib/chat/deep";
+import { deepProgress, isDeepTurn } from "@/lib/chat/deep";
 import { EvidenceRail } from "@/components/chat/evidence-rail";
 import { evidenceList } from "@/lib/chat/evidence";
 import { ActivityGlyph } from "@/components/chat/activity-glyph";
@@ -438,6 +438,7 @@ export function Transcript({
                 running={running}
                 answering={turn.answer.length > 0}
                 revising={Boolean(turn.staleAnswer)}
+                deep={isDeepTurn(turn)}
                 durationMs={turn.durationMs}
                 expandedMap={expandedSteps}
                 onToggleStep={onToggleStep}

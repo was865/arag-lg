@@ -16,7 +16,8 @@ export function detailOf(s: FlowStop, t: Dictionary): string {
     }
     case "primer_search":
       return interpolate(c.flowSearches, { n: String(s.steps.length) });
-    case "investigate": {
+    case "investigate":
+    case "explore": {
       // 使ったツールを名前ごとに数える（推論の記録・システムの処理（モデルの応答など）は除く）
       const counts = new Map<string, number>();
       for (const x of s.steps) {

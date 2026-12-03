@@ -15,6 +15,8 @@ import { useT } from "@/i18n/context";
 
 /** 実行中の見出しで並べる節点（見張り・画像・続けて聞くは前後の節点にまとめる）。 */
 const COMPACT: FlowNodeId[] = ["understand", "primer_search", "investigate", "review", "finalize"];
+/** 深く調べる（specs/039）の段階の列。最初の検索・調査・確認は通らない */
+const COMPACT_DEEP: FlowNodeId[] = ["understand", "explore", "finalize"];
 const COMPACT_OF: Partial<Record<FlowNodeId, FlowNodeId>> = {
   read_image: "understand",
   guard: "investigate",
@@ -27,7 +29,7 @@ export function FlowRail({ flow }: { flow: FlowRun }) {
   const byId = new Map(flow.nodes.map((n) => [n.id, n]));
   // 雑談と分かったら、最初の検索は列から外す（通らない段階を待っているように見せない）
   const chat = flow.edges.some((e) => e.key === "chat" && e.passed);
-  const ids = COMPACT.filter((id) => !(chat && id === "primer_search"));
+  const ids = flow.deep ? COMPACT_DEEP : COMPACT.filter((id) => !(chat && id === "primer_search"));
   const at = current ? ids.indexOf(current) : -1;
   return (
     <span className="inline-flex items-center gap-1" aria-hidden>

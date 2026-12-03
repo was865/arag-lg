@@ -18,12 +18,14 @@ import { Elapsed } from "@/components/chat/tool-steps/elapsed";
 
 /** ターンのツール活動。検索の過程を 1 行と文書名で見せ、段階の明細は「詳細」で開く（実行中は開いておく）。 */
 export function AgentActivity({
-  steps, sources, variant, running, answering = false, revising = false, durationMs, expandedMap, onToggleStep,
+  steps, sources, variant, running, answering = false, revising = false, deep = false, durationMs, expandedMap, onToggleStep,
 }: {
   /** run の所要時間（完了まで。続けて聞く候補の時間を含まない）。見出しの時間に使う */
   durationMs?: number;
   /** 確認で差し戻された下書きを書き直している最中か */
   revising?: boolean;
+  /** 深く調べるのターン（specs/039。理解の途中から段階の列を深く調べるの形にする） */
+  deep?: boolean;
   /** 回答の本文が流れ始めているか（実行中のステップが無いあいだ、考えているのか書いているのかを見分ける） */
   answering?: boolean;
   steps: ToolCall[];
@@ -64,9 +66,9 @@ export function AgentActivity({
   const reviewed = revising || steps.some((s) => s.name === "review");
   // 回答の流れ（specs/029）。見出しの段階の列と「詳細」の流れは同じ計算から出す
   // 実行中のステップが無いあいだはモデルが考えるか書いている（調査）。確認が入った後は、確認の段階のまま見せる
-  const flow = flowOf(steps, { running, idle: reviewed ? "review" : "investigate" });
+  const flow = flowOf(steps, { running, deep, idle: reviewed ? "review" : "investigate" });
   // 「詳細」の流れ（実際にたどった順）。停留所で一覧を絞る（R8）
-  const route = routeOf(steps, { running });
+  const route = routeOf(steps, { running, deep });
   // 節点で絞る（周回があれば、すべての周回のステップ）
   const picked = only ? new Set(route.stops.filter((x) => stopPicked(x, only)).flatMap((x) => x.stepIds)) : null;
   // いましていることを言葉で言う: 実行中のステップの要約 → 考え中 → 書き直し中 → 書いている最中
