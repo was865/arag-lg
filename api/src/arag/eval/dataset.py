@@ -16,6 +16,13 @@ class KeyFact(BaseModel):
     any: list[str]  # いずれか 1 つが結果本文（+ 親セクション）に出れば充足
 
 
+class RubricItem(BaseModel):
+    """場面の題の採点の項目（specs/039 R17）。評価者モデルが「書かれている・無い・誤り」を判定する。"""
+
+    fact: str
+    weight: float = 1.0
+
+
 class Case(BaseModel):
     id: str
     query: str
@@ -49,6 +56,9 @@ class Case(BaseModel):
     must_not: list[KeyFact] = Field(default_factory=list)
     # 答えに書くべき注意（時点・権限・止まっていること）。すべて満たせば当たり
     expect_caveat: list[KeyFact] = Field(default_factory=list)
+    # 場面の題（specs/039 R1・R17）: 場面の名前と、書くべき事実（重みつき）
+    scenario: str | None = None
+    rubric: list[RubricItem] = Field(default_factory=list)
 
 
 class Thresholds(BaseModel):

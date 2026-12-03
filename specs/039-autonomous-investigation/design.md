@@ -123,7 +123,10 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 - `harukaze_explore`: R1 の場面ごとに題を作る。題の書式に `rubric: [{fact, weight}]`・`expected_sources: [文書名 | system:<name>]`・`scenario` を足す。
   資料は harukaze_mix・plant の資料と模擬の社内システム（`make up-mock`）をそのまま使う。足りない場面（影響の洗い出し・調査の報告）は資料を 2〜3 点足す。
-- 採点: rubric の各項目を評価者モデルで「書かれている / 書かれていない / 誤り」に判定し、重みつきで網羅を出す。抜き取り（各回 5 題）を人が確かめ、一致率を報告に残す。
+- 採点: rubric の各項目を評価者モデルで「書かれている / 書かれていない / 誤り」に判定し、重みつきで網羅を出す（`eval/rubric.py`。評価者は `--judge` と同じ）。
+  要約に `rubric_coverage`（重みつきの網羅の平均）と `rubric_wrong_rate`（誤りを書いた題の率）。答えが無い題は網羅 0。
+  抜き取り: `arag.eval rubric-sample --suite <題集> <報告.json>` が 5 題を `<報告>.review.yaml` に書き、人が `human` を埋めて
+  `arag.eval rubric-agree <yaml>` で一致率を出す。報告の名前は `answer__<model>__deep`（`--mode deep`）。
 - `arag.eval answer` に `--mode deep`・`--repeat N`・`--budget-gate <基準の json> --max-token-increase 0.10 --max-p95-increase 0.15` を足す。
   N 回のときは各回を `answer__<model>__r<k>.{json,md}`、平均と最小〜最大を `answer__<model>.{json,md}` に書く（基準にはどちらの json も使える）。
 - 引用精度: 引用したシステムの出典は `system:<サーバ>` と数え（出典の ID は `system_source_id(サーバ)`）、題の `expect_tools` のシステムなら当たりにする。

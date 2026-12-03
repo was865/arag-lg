@@ -252,6 +252,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
         run_case,
     )
     from arag.eval.answer import to_markdown as answer_markdown
+    from arag.eval.rubric import make_rubric_judge
     from arag.eval.users import load_users, user_headers
 
     root = repo_root()
@@ -274,6 +275,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             "summary"
         ]
     judge = None
+    rubric_judge = None
     if args.judge:
         spec = next(
             (m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None
@@ -282,6 +284,8 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
             return 2
         judge = make_judge(spec.build())
+        # 場面の題の rubric も同じ評価者で判定する（specs/039 R18）
+        rubric_judge = make_rubric_judge(spec.build())
     headers = {"X-Dev-User-Id": EVAL_USER, "X-Dev-Role": "admin"}
     # 題ごとの利用者（as_user）と、模擬の社内システムの障害（specs/032 R27・R7）
     users = load_users(root / suite.users) if suite.users else {}
@@ -305,23 +309,38 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
 
         out_dir = Path(args.out) if args.out else root / "eval" / ".reports" / args.suite
         out_dir.mkdir(parents=True, exist_ok=True)
-        name = f"answer__{args.model or 'default'}" + ("" if args.split == "all" else f"__{args.split}")
+        name = (
+            f"answer__{args.model or 'default'}"
+            + ("" if args.mode == "guided" else f"__{args.mode}")
+            + ("" if args.split == "all" else f"__{args.split}")
+        )
         for k in range(1, args.repeat + 1):
             results = []
             for i, case in enumerate(cases, 1):
                 api = HttpRunApi(c, user_headers(users[case.as_user]) if case.as_user else None)
-                r = await run_case(api, case, kb_id=kb, model_id=args.model, judge=judge, faults=faults)
+                r = await run_case(
+                    api,
+                    case,
+                    kb_id=kb,
+                    model_id=args.model,
+                    judge=judge,
+                    faults=faults,
+                    mode=args.mode,
+                    rubric_judge=rubric_judge,
+                )
                 results.append(r)
                 faith = "—" if r.faithfulness is None else f"{r.faithfulness:.2f}"
+                rub = "" if r.rubric_coverage is None else f" rubric {r.rubric_coverage:.2f}"
                 print(
                     (f"({k}/{args.repeat}) " if args.repeat > 1 else "")
                     + f"[{i}/{len(cases)}] {case.id} {r.status} "
                     f"再現 {r.citation_recall:.2f} 精度 {r.citation_precision:.2f} "
-                    f"網羅 {r.fact_coverage:.2f} 忠実 {faith} ツール {r.tool_calls} {r.duration_ms}ms",
+                    f"網羅 {r.fact_coverage:.2f} 忠実 {faith}{rub} ツール {r.tool_calls} {r.duration_ms}ms",
                     flush=True,
                 )
             result = result_json(args.suite, args.model, args.judge, results)
             result["split"] = args.split
+            result["mode"] = args.mode
             runs.append(result)
             run_name = name if args.repeat == 1 else f"{name}__r{k}"
             (out_dir / f"{run_name}.json").write_text(
@@ -387,6 +406,37 @@ def cmd_rescore(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rubric_sample(args: argparse.Namespace) -> int:
+    """回答評価の報告から人が確かめる題を選び、<報告>.review.yaml に書く。
+
+    human に present / absent / wrong を埋めて rubric-agree に渡す。"""
+    import yaml
+
+    from arag.eval.rubric import review_sample
+
+    root = repo_root()
+    suite = load_suite(golden_path(root, args.suite))
+    rubric = {c.id: [i.model_dump() for i in c.rubric] for c in suite.cases}
+    report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    cases = [c | {"rubric": rubric.get(c["id"], [])} for c in report["cases"]]
+    sample = review_sample(cases, n=args.n, seed=args.seed)
+    out = Path(args.report).with_suffix(".review.yaml")
+    out.write_text(yaml.safe_dump(sample, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    print(f"{len(sample)} 題を書いた: {out}（human を埋めて rubric-agree に渡す）")
+    return 0
+
+
+def cmd_rubric_agree(args: argparse.Namespace) -> int:
+    import yaml
+
+    from arag.eval.rubric import agreement
+
+    labels = yaml.safe_load(Path(args.labels).read_text(encoding="utf-8")) or []
+    a = agreement(labels)
+    print("人が埋めた項目がありません" if a is None else f"一致率 {a:.3f}")
+    return 0 if a is not None else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="arag.eval")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -425,11 +475,21 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument(
         "--budget-gate", help="基準の報告（answer の json）。増分が上限を超えたら失敗で終える（039 R20）"
     )
+    a.add_argument(
+        "--mode", choices=["guided", "deep"], default="guided", help="導く流れか、深く調べるか（039 R23）"
+    )
     a.add_argument("--max-token-increase", type=float, default=0.10)
     a.add_argument("--max-p95-increase", type=float, default=0.15)
     h = sub.add_parser("holdout", help="保留の題を選んで holdout.yaml に書く")
     h.add_argument("--suite", required=True)
     h.add_argument("--force", action="store_true")
+    rv = sub.add_parser("rubric-sample", help="rubric の判定を人が確かめる題を選び、yaml に書く（039 R18）")
+    rv.add_argument("--suite", required=True)
+    rv.add_argument("report")
+    rv.add_argument("--n", type=int, default=5)
+    rv.add_argument("--seed", type=int, default=0)
+    ra = sub.add_parser("rubric-agree", help="人が埋めた yaml と評価者の判定の一致率を出す（039 R18）")
+    ra.add_argument("labels")
     rs = sub.add_parser("rescore", help="既存の回答評価の引用精度を数え直す（システムの出典を当たりに）")
     rs.add_argument("--suite", required=True)
     rs.add_argument("report", nargs="+")
@@ -445,6 +505,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_holdout(args)
     if args.cmd == "rescore":
         return cmd_rescore(args)
+    if args.cmd == "rubric-sample":
+        return cmd_rubric_sample(args)
+    if args.cmd == "rubric-agree":
+        return cmd_rubric_agree(args)
     if args.cmd == "prepare":
         from arag.eval.public import prepare
 

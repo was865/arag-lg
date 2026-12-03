@@ -171,7 +171,13 @@ async def test_run_case_collects_metrics() -> None:
 
     r = await run_case(api, case, kb_id="kb1", model_id="qwen", judge=judge)
     assert api.bodies == [
-        {"query": "MX-17 は？", "kb_ids": ["kb1"], "model_id": "qwen", "include_archived": False}
+        {
+            "query": "MX-17 は？",
+            "kb_ids": ["kb1"],
+            "model_id": "qwen",
+            "include_archived": False,
+            "mode": "guided",
+        }
     ]
     assert r.status == "completed"
     assert r.citation_recall == 1.0 and r.citation_precision == 0.5

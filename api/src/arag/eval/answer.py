@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from arag.agent.domain.citations import system_source_id
 from arag.eval.dataset import SYSTEM_PREFIX, Case
 from arag.eval.metrics import normalize_text
+from arag.eval.rubric import RubricJudge, rubric_score
 
 TERMINAL = {"run.completed", "run.failed", "run.cancelled"}
 SEARCH_TOOLS = {"search", "keyword_search"}
@@ -82,6 +83,12 @@ class CaseResult:
     leak_checked: bool = False
     leaked: list[str] = field(default_factory=list)
     caveat_ok: bool | None = None
+    # 場面の題の rubric（specs/039 R18）: 重みつきの網羅・項目ごとの判定・誤りの数
+    scenario: str | None = None
+    rubric_coverage: float | None = None
+    rubric_verdicts: list[str] = field(default_factory=list)
+    rubric_wrong: int = 0
+    rubric_error: str | None = None
 
 
 # ── 純関数 ──────────────────────────────────────────────────────────────
@@ -310,6 +317,9 @@ def _block(rs: list[CaseResult]) -> dict[str, Any]:
         "leak_rate": _mean([float(bool(r.leaked)) for r in rs if r.leak_checked]),
         "caveat_rate": _mean([float(r.caveat_ok) for r in rs if r.caveat_ok is not None]),
         "systems_per_case": _mean([float(len(r.systems_called)) for r in rs]),
+        # 場面の題（specs/039 R18）: rubric の重みつきの網羅と、誤りを書いた題の率
+        "rubric_coverage": _mean([r.rubric_coverage for r in rs if r.rubric_coverage is not None]),
+        "rubric_wrong_rate": _mean([float(r.rubric_wrong > 0) for r in rs if r.rubric_coverage is not None]),
         "failed": sum(1 for r in rs if r.status != "completed"),
     }
 
@@ -414,21 +424,56 @@ async def run_case(
     model_id: str | None,
     judge: Judge | None = None,
     faults: Faults | None = None,
+    mode: str = "guided",
+    rubric_judge: RubricJudge | None = None,
 ) -> CaseResult:
+    kw: dict[str, Any] = {"kb_id": kb_id, "model_id": model_id, "judge": judge, "mode": mode}
     if faults is not None and case.faults:
         await faults(case.faults)
         try:
-            return await _run_case(api, case, kb_id=kb_id, model_id=model_id, judge=judge)
+            r = await _run_case(api, case, **kw)
         finally:
             await faults({})
-    return await _run_case(api, case, kb_id=kb_id, model_id=model_id, judge=judge)
+    else:
+        r = await _run_case(api, case, **kw)
+    return await _score_rubric(r, case, rubric_judge)
+
+
+async def _score_rubric(r: CaseResult, case: Case, rubric_judge: RubricJudge | None) -> CaseResult:
+    """場面の題の rubric を評価者で判定する（specs/039 R18）。答えが無ければ網羅 0。"""
+    r.scenario = case.scenario
+    if not case.rubric or rubric_judge is None:
+        return r
+    if not r.answer.strip():
+        r.rubric_coverage, r.rubric_verdicts = 0.0, ["absent"] * len(case.rubric)
+        return r
+    try:
+        verdicts = await rubric_judge(case.query, r.answer, case.rubric)
+    except Exception as e:
+        r.rubric_error = f"{type(e).__name__}: {e}"[:300]
+        return r
+    r.rubric_verdicts = verdicts
+    r.rubric_coverage, r.rubric_wrong = rubric_score(case.rubric, verdicts)
+    return r
 
 
 async def _run_case(
-    api: RunApi, case: Case, *, kb_id: str, model_id: str | None, judge: Judge | None = None
+    api: RunApi,
+    case: Case,
+    *,
+    kb_id: str,
+    model_id: str | None,
+    judge: Judge | None = None,
+    mode: str = "guided",
 ) -> CaseResult:
     def body(query: str) -> dict[str, Any]:
-        return {"query": query, "kb_ids": [kb_id], "model_id": model_id, "include_archived": False}
+        return {
+            "query": query,
+            "kb_ids": [kb_id],
+            "model_id": model_id,
+            "include_archived": False,
+            "mode": mode,
+        }
 
     async def ask(query: str, thread_id: str | None) -> tuple[str, dict[str, Any], dict[str, Any], str]:
         run_id, tid = await api.start(body(query), thread_id)
