@@ -780,9 +780,14 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
         key = f"{name}:{json.dumps(call['args'], ensure_ascii=False, sort_keys=True)}"
         if name != ASK_USER and key in ctx.tool_seen:
             # 同じ引数の呼び出しは結果も同じなので実行しない（specs/031 R4）。黙って省かず記録に残す
-            clock.done("同じ呼び出しの繰り返しのため実行しなかった", {"skipped": "duplicate"})
+            ctx.stats.duplicate_streak += 1
+            clock.done(
+                "同じ呼び出しの繰り返しのため実行しなかった",
+                {"skipped": "duplicate", "streak": ctx.stats.duplicate_streak},
+            )
             return ToolMessage(content=DUPLICATE_NOTE, tool_call_id=cid, name=name)
         ctx.tool_seen.add(key)
+        ctx.stats.duplicate_streak = 0
         ctx.stats.tool_calls += 1
         try:
             result = await handler(request)

@@ -255,6 +255,29 @@ async def test_table_query_reads_the_section_table(
     assert other is not None and "表はありません" in await op_table_query(ctx, other.group(1))
 
 
+async def test_table_query_takes_a_document_name_or_id(
+    world: World, sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex
+) -> None:
+    """list_documents で見た文書名・文書 ID でも、その文書の表のある最初の章を集計する（specs/039）。"""
+    ctx = make_ctx(sessionmaker, qdrant_index)
+    outline = await op_get_outline(ctx, world.doc_a)
+    sec_id = re.search(r"補足.*ID: ([0-9a-f-]{36})", outline)
+    assert sec_id is not None
+    async with sessionmaker() as s, s.begin():
+        sec = await s.get(Section, uuid.UUID(sec_id.group(1)))
+        assert sec is not None
+        sec.text = "価格\n\n| 機種 | 価格 |\n|---|---|\n| A | 100 |\n| B | 200 |\n"
+    by_name = await op_table_query(ctx, "a.md", "価格 > 150")
+    assert '文書="a.md"' in by_name and "| B | 200 |" in by_name and "| A | 100 |" not in by_name
+    assert "| B | 200 |" in await op_table_query(
+        make_ctx(sessionmaker, qdrant_index), world.doc_a, "価格 > 150"
+    )
+    # 見えない利用者には文書名でも出さない。表の無い文書・当てはまらない名前は案内する
+    bob = make_ctx(sessionmaker, qdrant_index, p=Principal(user_id="bob"))
+    assert "| B | 200 |" not in await op_table_query(bob, "a.md", "価格 > 150")
+    assert "見つかりません" in await op_table_query(ctx, "存在しない文書")
+
+
 async def test_table_query_errors_guide_and_repeated_failures_are_blocked(
     world: World, sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex
 ) -> None:

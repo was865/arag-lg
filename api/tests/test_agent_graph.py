@@ -983,7 +983,7 @@ async def test_repeated_identical_tool_call_is_skipped_and_recorded() -> None:
     state, custom = await run(agent, c, "1 + 2 は？")
     calcs = [s for s in own_steps(custom) if s["status"] == "done"]
     assert [s["summary"] for s in calcs] == ["1 + 2 = 3", "同じ呼び出しの繰り返しのため実行しなかった"]
-    assert calcs[1]["output"] == {"skipped": "duplicate"}
+    assert calcs[1]["output"] == {"skipped": "duplicate", "streak": 1}
     tools = [m for m in state["messages"] if isinstance(m, ToolMessage)]
     assert "既に呼んでいます" in tools[1].text and c.stats.tool_calls == 1
     # 次のターンでは同じ呼び出しをし直せる

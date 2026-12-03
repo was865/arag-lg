@@ -189,6 +189,37 @@ async def test_budget_empty_final_answer_is_classified_as_budget() -> None:
     assert got[0].reason == "budget"
 
 
+async def test_empty_final_answer_is_retried_with_a_request_to_write() -> None:
+    """ツールを外した後の空の応答は、集めたもので書くよう頼んでやり直す（Gemma は履歴にツールの呼び出しが
+    あってツールが無いと、空を返すことがある）。"""
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="a"), AIMessage(content=""), AIMessage(content="書きました[1]")
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=1))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text.startswith("書きました")
+    last = model.calls[2][-1]
+    assert isinstance(last, HumanMessage) and "集めた" in last.text
+    assert "empty_generation" in system_kinds(custom)
+
+
+async def test_repeating_the_same_call_ends_the_investigation_with_an_answer() -> None:
+    """同じ呼び出しを続けて繰り返したら（結果は同じで実行しない）、ツールを外して集めたもので回答を求める。"""
+    same = [tool_call("list_documents", query="価格表") for _ in range(4)]
+    model = FakeToolModel(messages=script(*same, AIMessage(content="集めたもので書きました")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=40))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "集めたもので書きました"
+    # 1 回目は実行、2〜4 回目は繰り返し。3 回続いたら、次の呼び出しはツールを渡さない
+    assert model.tool_counts[3] > 0 and model.tool_counts[4] == 0
+    assert "同じ呼び出し" in model.calls[4][0].text
+    assert "repeat_final" in system_kinds(custom)
+
+
 def test_budget_fraction_and_clamp() -> None:
     b = DeepBudget(tokens=1000, seconds=100, calls=10)
     assert b.used_fraction({"tokens": 500, "calls": 2, "started_at": 0.0}, now=10.0) == 0.5

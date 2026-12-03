@@ -933,14 +933,29 @@ async def _sheet_tables(ctx: RunContext, sec: Section) -> tuple[list[Table], int
     return merge_parts([parse_tables(p.text) for p in parts]), len(parts)
 
 
+async def _table_section_of_document(ctx: RunContext, ref: str) -> tuple[Section, Document] | None:
+    """文書名・文書 ID で指されたら、その文書の表のある最初の章（無ければ最初の章）。
+
+    list_documents で文書を見つけたモデルが、そのまま表を集計できるようにする（specs/039）。"""
+    if _ref_number(ref) is not None:
+        return None
+    doc, _ = await _find_document(ctx, ref)
+    if doc is None:
+        return None
+    secs = await ctx.docs.sections(doc.content_hash)
+    if not secs:
+        return None
+    return next((s for s in secs if parse_tables(s.text)), secs[0]), doc
+
+
 async def _table_query(
     ctx: RunContext, source: str, where: str, compute: str, table: int, call_id: str = ""
 ) -> ToolOutput | _Failure:
-    found = await _visible_section(ctx, source)
+    found = await _visible_section(ctx, source) or await _table_section_of_document(ctx, source)
     if found is None:
         return _Failure(
-            f'資料「{source}」は見つかりません。source には、表のある資料の出典番号（例 "1"）か'
-            "セクション ID を指定してください。"
+            f'資料「{source}」は見つかりません。source には、表のある資料の出典番号（例 "1"）・'
+            "セクション ID・文書名・文書 ID のどれかを指定してください。"
         )
     sec, doc = found
     # シートが章に分かれていたら、全部の章をつないで集計する

@@ -142,6 +142,11 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
             # 空の生成（本文もツール呼び出しも無い）: 1 度だけやり直す（specs/026 R25 と同じ記録）
             ctx.stats.empty_retries += 1
             detail = empty_detail(last)
+            final = ctx.stats.budget_final or ctx.stats.repeat_final
+            if final:
+                # ツールを外した後の空: 履歴の末尾がツールの結果のままだと書けないことがあるので、依頼を足す
+                req = req.override(messages=[*compact, HumanMessage(ANSWER_NOW)])
+                detail["asked_to_answer"] = True
             t0 = time.perf_counter()
             response = await handler(req)
             last = cast(AnyMessage | None, response.result[-1] if response.result else None)
@@ -161,6 +166,16 @@ BUDGET_FINAL_NOTE = (
     "\n\n予算が残りわずかです。新しい調査を始めず、集めたもので回答を書く。"
     "調べきれなかった点は、調べきれなかったと回答に書く。"
 )
+
+
+# 同じ呼び出しがこの回数続いたら、ツールを外して回答を求める（予算を空回りで使い切らない）
+REPEAT_STOP = 3
+REPEAT_FINAL_NOTE = (
+    "\n\n同じ呼び出しを繰り返していて、調査が進んでいません。新しい調査を始めず、集めたもので回答を書く。"
+    "調べきれなかった点は、調べきれなかったと回答に書く。"
+)
+# ツールを外した後の空の応答をやり直すときに足す依頼
+ANSWER_NOW = "ここまでに集めた結果で、質問への回答を書いてください（ツールはもう使えません）。"
 
 
 class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
@@ -188,7 +203,23 @@ class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
         prompt = request.system_message.text if request.system_message is not None else ""
         prompt += f"\n\n## 残りの予算\n\n- {budget.remaining_text(view, now=now)}"
         overrides: dict[str, Any] = {}
-        if before >= BUDGET_FINAL:
+        stats = ctx.stats
+        if not stats.budget_final and (stats.repeat_final or stats.duplicate_streak >= REPEAT_STOP):
+            prompt += REPEAT_FINAL_NOTE
+            overrides["tools"] = []
+            if not stats.repeat_final:
+                stats.repeat_final = True
+                record_system(
+                    emit,
+                    "system-repeat-final",
+                    "repeat_final",
+                    "繰り返しで調査を終えた",
+                    f"同じ呼び出しを {stats.duplicate_streak} 回続けたため、"
+                    "ツールを外して集めたもので回答を求めた",
+                    input={"streak": stats.duplicate_streak, **_budget_input(budget, view, now)},
+                    output={"note": REPEAT_FINAL_NOTE.strip()},
+                )
+        elif before >= BUDGET_FINAL:
             prompt += BUDGET_FINAL_NOTE
             overrides["tools"] = []
             if not ctx.stats.budget_final:

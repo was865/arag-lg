@@ -358,6 +358,8 @@ export const chat = {
     // 深く調べる（specs/039 R16）
     budget: "予算（使った / 上限）",
     mark: "超えた割合",
+    streak: "続けた回数",
+    asked_to_answer: "回答を頼んだか",
     ref: "退避の参照",
     chars: "文字数",
     requested_mode: "送った方法",

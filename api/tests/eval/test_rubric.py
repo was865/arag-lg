@@ -125,3 +125,9 @@ def test_verdict_file_judge_looks_up_by_report_and_case() -> None:
 
     with _p.raises(ValueError):
         verdicts_from_file([{"report": "r", "id": "x", "verdicts": ["maybe"]}])
+
+
+def test_rubric_item_rejects_unknown_keys() -> None:
+    """YAML の流れの形 {fact: 1,280,000 円, ...} は桁の区切りで鍵が割れる。黙って項目を欠かさず落とす。"""
+    with pytest.raises(ValueError):
+        RubricItem.model_validate({"fact": "標準価格 1", "280": None, "weight": 2})

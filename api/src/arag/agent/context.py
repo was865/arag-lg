@@ -46,6 +46,10 @@ class RunStats:
     empty_failed: bool = False
     # 深く調べるで、予算が尽きかけてツールを外し、回答を求めた（specs/039 R6）
     budget_final: bool = False
+    # 同じ呼び出し（実行しなかった繰り返し）が続いた回数。実行したら 0 に戻す
+    duplicate_streak: int = 0
+    # 深く調べるで、同じ呼び出しを続けて繰り返したので、ツールを外して回答を求めた
+    repeat_final: bool = False
     # 子の調査（specs/039 R9）が使ったトークンとツールの呼び出し数。親の予算と利用量に足す
     # （子は親のストリームの外で動くので、runner のトークンの集計に入らない）
     child_tokens_in: int = 0

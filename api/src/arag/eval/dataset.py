@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SYSTEM_PREFIX = "system:"
 
@@ -18,6 +18,9 @@ class KeyFact(BaseModel):
 
 class RubricItem(BaseModel):
     """場面の題の採点の項目（specs/039 R17）。評価者モデルが「書かれている・無い・誤り」を判定する。"""
+
+    # 知らない鍵は誤り（YAML の {fact: 1,280,000 円} は桁の区切りで鍵が割れ、項目が黙って欠ける）
+    model_config = ConfigDict(extra="forbid")
 
     fact: str
     weight: float = 1.0

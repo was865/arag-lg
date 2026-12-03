@@ -33,4 +33,6 @@
   - [x] 仕組み（`eval/rubric.py`・`answer --mode deep`・`rubric-sample`・`rubric-agree`）
   - [x] 人の抜き取りの一致率（T17 の実行で出す）— 利用者の判断で Claude の判定に任せ、行わなかった（`report.md`）。抜き取りの題は `judged/t17-039-human.yaml` に残す
 - [x] T17 比べる表（導く / 深く調べる × モデル × explore / 保留、各 3 回）と、導く流れが T4 の基準から変わらないことを `report.md` に残す — R23
+- [x] T19 T15 の実行で見つけた深く調べるの空回りを直す: `table_query` が文書名・文書 ID も受ける・同じ呼び出しが 3 回続いたら回答を求める・ツールを外した後の空の応答は依頼を足してやり直す
+  - テスト: `test_table_query_takes_a_document_name_or_id`・`test_repeating_the_same_call_ends_the_investigation_with_an_answer`・`test_empty_final_answer_is_retried_with_a_request_to_write`
 - [ ] T18 `make lint test`・3100 で R1 の場面を 1 つずつ実際に質問して確かめ、ぎこちない点を報告する
