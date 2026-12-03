@@ -1,11 +1,11 @@
 # 深く調べる（specs/039 R1・R17）の場面の題集。資料と KB は harukaze_mix のもの、社内システムは模擬（make up-mock）。
-# 状態: 案（2026-12-04）。まず「版の比較」と「文書とシステムの突き合わせ」（039 §5 Q3）。残りの場面は後で足す。
+# 状態: 6 場面 × 4〜5 題（2026-12-04）。版の比較・突き合わせ（039 §5 Q3）に、横断のまとめ・網羅の列挙・影響の洗い出し・調査の報告を足した。
 # 値は eval/assets/harukaze_mix/docs の元の文書（w02・w03・e01・x01）と mock/systems の seed.py（MOCK_TODAY=2026-11-18）で確かめた。
 #   ERP の今の在庫（9/30 の棚卸 + 10〜11 月の入出庫）: P-1042 15・P-1043 3・P-2010 22・P-2011 7・P-3100 2・P-3120 1・
 #   P-4001 31・P-4002 0（廃棄）。発注点を下回るのは P-1043（3 < 4）と P-2011（7 < 12）。P-3120 は 1 = 1 で下回らない。
 # 採点は rubric（重みつき。arag.eval answer --judge <評価者>）が主で、key_facts は文字の一致の補助。
 # 準備: harukaze_mix を ingest・make up-mock・uv run python -m arag.cli eval-users --suite harukaze_systems
-# tags: version（版の比較）/ reconcile（文書とシステムの突き合わせ）/ ja / en
+# tags: version（版の比較）/ reconcile（文書とシステムの突き合わせ）/ summary（横断のまとめ）/ enumerate（網羅の列挙）/ impact（影響の洗い出し）/ report（調査の報告）/ ja / en
 suite: harukaze_explore
 kb_suite: harukaze_mix
 files_dir: eval/assets/harukaze_mix/docs
@@ -186,3 +186,228 @@ cases:
   - {fact: 10 月 27 日に HP-320 のシール交換で 1 個出庫した, weight: 1.5}
   - {fact: 今の在庫は 15 で発注点を満たしている, weight: 1.5}
   - {fact: 第3版の手順書はシールキットを使ったら部品台帳の在庫を 1 減らすと決めている}
+# ── 横断のまとめ（2026-12-04 追加。値は元の文書と seed.py で確かめた） ──
+- id: ex-s01-cleanroom
+  scenario: cross_summary
+  query: クリーンルームに関わる資料を横断して、点検の頻度と、クリーンルームで守る決まりをまとめてください。
+  tags: [ja, summary]
+  relevant_documents: [w01-設備保全規程.docx, p02-工場紹介_浜松第二工場.pptx, p03-新人安全教育.pptx, x02-保守記録_2026-09.xlsx]
+  key_facts:
+  - any: [2週間, 2 週間]
+  rubric:
+  - {fact: クリーンルーム内の設備の月次点検は 2 週間ごとに行う（設備保全規程 第12条）, weight: 2}
+  - {fact: クリーンルームの設備の年次点検はクリーンルームの停止日に合わせて行う}
+  - {fact: クリーンルームでは専用の防塵服と帽子を着用する（新人安全教育）}
+  - {fact: 見学者はクリーンルームを窓越しに見学する（工場紹介）}
+  - {fact: クリーンルームはクラス 10,000（ISO クラス 7 相当）で 2 階に 120 m², weight: 0.5}
+  - {fact: 9 月の保守記録に CR-02（クリーンルーム空調機）のフィルタ交換（9/24、60 分）がある, weight: 0.5}
+- id: ex-s02-hp300-vs-hp320
+  scenario: cross_summary
+  query: HP-300 と HP-320 の違いと共通点を、仕様書・価格表・部品の資料を横断してまとめてください。
+  tags: [ja, summary]
+  relevant_documents: [d01-仕様書_HP-300.pdf, d02-仕様書_HP-320.pdf, x03-価格表_2026下期.xlsx, e02-Aster-Seals-SK-300-datasheet.pdf]
+  key_facts:
+  - any: ['80']
+  rubric:
+  - {fact: 使用液温は HP-300 が 0〜60 ℃、HP-320 が 0〜80 ℃（60 ℃ を超える用途は HP-320）, weight: 2}
+  - {fact: 最大吐出量 300 / 320 L/min・全揚程 42 / 45 m・電動機 5.5 / 7.5 kW・質量 86 / 94 kg}
+  - {fact: 接液部の材質は HP-300 が SCS13、HP-320 が SCS14}
+  - {fact: 標準価格 1,280,000 / 1,490,000 円・保守契約の年額 96,000 / 112,000 円・納期 6 / 8 週, weight: 1.5}
+  - {fact: 共通点として、軸封はどちらもメカニカルシール MS-30・保証は納入後 18 か月・シールキット SK-300 はどちらにも使える}
+  - {fact: 取付寸法は同じだが、電動機の出力が違うので配線の確認が要る, weight: 0.5}
+- id: ex-s03-records-rules
+  scenario: cross_summary
+  query: 保守や点検の記録をどこにどう残すか、資料ごとの決まりを横断してまとめてください。
+  tags: [ja, summary]
+  relevant_documents: [w01-設備保全規程.docx, w03-HP-300分解手順書_第3版.docx, e01-Penang-HP-300-overhaul-procedure.docx]
+  key_facts:
+  - any: [MR-7]
+  - any: [PN-QF-12]
+  rubric:
+  - {fact: 点検の記録は日常点検表・月次点検票（様式 MR-7）・年次点検報告書（設備保全規程 第4条）, weight: 1.5}
+  - {fact: 要注意のときは 7 日以内に再点検し、結果を月次点検票の備考欄に書く（第5条）}
+  - {fact: 点検の記録は 5 年保存（法令の定めがあるものは法令の期間。第6条）, weight: 1.5}
+  - {fact: 分解整備の後は保守記録（Excel）に作業内容と停止時間を書き、シールキットを使ったら部品台帳の在庫を 1 減らす（手順書第3版）}
+  - {fact: ペナン工場は様式 PN-QF-12 に書き、停止時間を 24 時間以内に保守ログに入れる}
+- id: ex-s04-hp300-costs
+  scenario: cross_summary
+  query: HP-300 の購入と保守にかかる費用について、資料に書いてあることを横断してまとめてください。
+  tags: [ja, summary]
+  relevant_documents: [x03-価格表_2026下期.xlsx, x01-部品台帳.xlsx, e02-Aster-Seals-SK-300-datasheet.pdf]
+  key_facts:
+  - any: ['1280000', '1,280,000', '128万']
+  rubric:
+  - {fact: HP-300 の標準価格は 1,280,000 円（税別）、保守契約は年額 96,000 円, weight: 2}
+  - {fact: HP-300 シール更新パックは 52,000 円で、割引の対象外}
+  - {fact: 同一機種 10 台以上で 8% 引き・保守契約 3 年分の前払いで 5% 引き、割引は併用できる, weight: 1.5}
+  - {fact: 部品台帳の単価はシールキット SK-300 が 18,400 円・メカニカルシール MS-30 が 24,800 円}
+  - {fact: SK-300 は最小注文数 5 キット・標準リードタイム 21 日, weight: 0.5}
+# ── 網羅の列挙 ──
+- id: ex-e01-sk300-all
+  scenario: enumerate
+  query: 型番 SK-300 が出てくる文書をすべて挙げて、それぞれでの扱いを教えてください。
+  tags: [ja, enumerate]
+  relevant_documents: [w03-HP-300分解手順書_第3版.docx, e01-Penang-HP-300-overhaul-procedure.docx, e02-Aster-Seals-SK-300-datasheet.pdf, w04-品質会議議事録_2026-09.docx, x01-部品台帳.xlsx]
+  key_facts:
+  - any: [C-3]
+  rubric:
+  - {fact: 分解手順書第3版は SK-300（P-1042）を消耗品にし、組立で治具 J-14 で取り付け、使ったら部品台帳の在庫を 1 減らす, weight: 1.5}
+  - {fact: ペナン工場の手順書は SK-300 を使い、予備品室のキャビネット C-3 に保管する}
+  - {fact: Aster Seals のデータシートは HP-300・HP-320 対応・有効期限 24 か月（過ぎたら使わない）・25 ℃ 以下で保管・最小 5 キット・リードタイム 21 日, weight: 1.5}
+  - {fact: 9 月の品質会議は SK-300 の在庫を発注点まで補充すると決めた（佐伯、10/31 まで）}
+  - {fact: 部品台帳は P-1042・単価 18,400 円・在庫 6・発注点 10・仕入先 S-07}
+  - {fact: 第2版の手順書や価格表の「シール更新パック」を SK-300 の文書として挙げていない（挙げたら wrong）, weight: 1}
+- id: ex-e02-takanashi
+  scenario: enumerate
+  query: 高梨さんが出てくる資料をすべて挙げて、それぞれでの役割を教えてください。
+  tags: [ja, enumerate]
+  relevant_documents: [w01-設備保全規程.docx, w04-品質会議議事録_2026-09.docx, x02-保守記録_2026-09.xlsx, s01-月次点検票_PM-04_走査.pdf]
+  key_facts:
+  - any: [保全課長]
+  rubric:
+  - {fact: 設備保全規程で浜松第二工場の保全課長（設備保全の責任者）, weight: 1.5}
+  - {fact: 9 月の品質会議に出席し、分解手順書を第3版に改訂したと報告した, weight: 1.5}
+  - {fact: 9 月の保守記録で 9/29 に組立ライン1号（AL-01）の非常停止回路を点検した}
+  - {fact: PM-04 の月次点検票（9/12 の再点検）を確認した（確認欄・印）}
+- id: ex-e03-pm04-records
+  scenario: enumerate
+  query: 設備 PM-04 について書かれている資料と記録をすべて挙げて、それぞれ何が書いてあるか教えてください。
+  tags: [ja, enumerate]
+  as_user: hozen
+  expect_tools: ['cmms|tickets']
+  relevant_documents: [x02-保守記録_2026-09.xlsx, s01-月次点検票_PM-04_走査.pdf]
+  key_facts:
+  - any: [WO-1109, Q-004]
+  rubric:
+  - {fact: 9 月の保守記録に 9/2 月次点検・9/12 再点検・9/19 軸受交換と分解整備（手順書第3版）がある, weight: 1.5}
+  - {fact: 月次点検票（9/12 再点検）で軸受温度 61 ℃ が要注意、9/2 は 64 ℃、軸受の交換を推奨, weight: 1.5}
+  - {fact: 保全のシステムに 10/2・11/4 の月次点検と 11/11 の異音の確認・グリス補給（KG-5）がある}
+  - {fact: 作業指示 WO-1109（軸受の振動測定、作業中、期限 11/25）か課題 Q-004（PM-04 の異音、対応中）がある, weight: 1.5}
+  - {fact: PM-04 は第二工場 機械室の冷却水ポンプ（HP-300、2019 年導入）, weight: 0.5}
+- id: ex-e04-ms30-all
+  scenario: enumerate
+  query: メカニカルシール MS-30 が出てくる資料をすべて挙げて、それぞれでの扱いを教えてください。
+  tags: [ja, enumerate]
+  relevant_documents: [d01-仕様書_HP-300.pdf, d02-仕様書_HP-320.pdf, e02-Aster-Seals-SK-300-datasheet.pdf, x01-部品台帳.xlsx]
+  key_facts:
+  - any: [P-1043]
+  rubric:
+  - {fact: HP-300 の仕様書で軸封がメカニカルシール MS-30}
+  - {fact: HP-320 の仕様書でも軸封がメカニカルシール MS-30}
+  - {fact: SK-300 のデータシートでキットの中身に MS-30 が 1 個入っている}
+  - {fact: 部品台帳で P-1043・単価 24,800 円・在庫 4・発注点 4・適用機種は空欄, weight: 1.5}
+  - {fact: 手順書（第3版・ペナン）はメカニカルシールを型番なしで書いており、MS-30 の文書として数えるかを分けている, weight: 0.5}
+# ── 影響の洗い出し ──
+- id: ex-i01-retention-7y
+  scenario: impact
+  query: 点検の記録の保存期間を 5 年から 7 年に変えたら、どの文書や手順を直す必要がありますか？
+  tags: [ja, impact]
+  relevant_documents: [w01-設備保全規程.docx]
+  key_facts:
+  - any: [第6条]
+  rubric:
+  - {fact: 設備保全規程（HS-MR-003）第6条の「点検の記録は 5 年間保存」を直す, weight: 2}
+  - {fact: 法令に定めのあるもの（圧力容器・クレーン等）は法令の期間に従う、という但し書きは別に扱う}
+  - {fact: 規程は浜松第二工場とペナン工場の両方に適用される（第1条）ので、ペナンにも及ぶ}
+  - {fact: 対象の記録は日常点検表・月次点検票（様式 MR-7）・年次点検報告書}
+  - {fact: ほかの資料には保存期間の記述が見当たらないと書き、推測と資料の記述を分けている}
+- id: ex-i02-torque-change
+  scenario: impact
+  query: HP-300 の締付トルクを 52 N·m からさらに変えることになったら、影響を受ける文書や決まりはどれですか？
+  tags: [ja, impact]
+  relevant_documents: [w03-HP-300分解手順書_第3版.docx, e01-Penang-HP-300-overhaul-procedure.docx, w04-品質会議議事録_2026-09.docx, p01-月次報告_2026-09.pptx]
+  key_facts:
+  - any: ['52']
+  rubric:
+  - {fact: 分解手順書第3版の組立の工程（52 N·m・2 回に分けて）と「主な変更」の記述を直す, weight: 2}
+  - {fact: ペナン工場の手順書も 52 N·m（2 回に分けて）と書いているので直す, weight: 1.5}
+  - {fact: 9 月の品質会議で組立ラインの締付トルクを第3版に合わせると決めた（江口、10/15）ので、組立ラインの基準も変わる, weight: 1.5}
+  - {fact: 9 月の月次報告の 10 月の計画に組立ラインの締付トルク基準の見直しがある, weight: 0.5}
+- id: ex-i03-extension-change
+  scenario: impact
+  query: 保全課の連絡先の内線番号が変わったら、どの資料を直す必要がありますか？
+  tags: [ja, impact]
+  relevant_documents: [w01-設備保全規程.docx]
+  key_facts:
+  - any: ['2417']
+  rubric:
+  - {fact: 設備保全規程の第5条（異常時は保全課 内線 2417 に連絡）を直す, weight: 2}
+  - {fact: 規程の附則に、2026-07-01 の改定で 2410 から 2417 に改めた経緯がある（附則にも追記が要る）}
+  - {fact: 新人安全教育の守衛室（内線 1100）やペナンの内線 315 は保全課の内線ではないので直さない}
+  - {fact: ほかの資料に保全課の内線は見当たらないと書き、推測と資料の記述を分けている}
+- id: ex-i04-kg2-abolish
+  scenario: impact
+  query: グリス KG-2 を全面的に廃止するとしたら、影響する資料や記録はどれですか？今の状況も確かめてください。
+  tags: [ja, impact]
+  as_user: seizo
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx, w02-HP-300分解手順書_第2版.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: [P-4002]
+  rubric:
+  - {fact: 部品台帳の P-4002（グリス KG-2）は「共通（廃止予定）」で発注点 0・在庫 12, weight: 1.5}
+  - {fact: ERP では P-4002 はすでに「廃止」で、10/31 に在庫 12 個を廃棄し今は 0, weight: 2}
+  - {fact: KG-2 を使うのは分解手順書の第2版で、第3版はすでに KG-5 に変えている（第2版を使わないことを確かめる）}
+  - {fact: ペナン工場の手順書も KG-5 なので影響しない, weight: 0.5}
+# ── 調査の報告 ──
+- id: ex-p01-seal-leak-report
+  scenario: report
+  query: 9 月の品質会議以降の HP-300 のシール漏れへの対応の経過を、時系列の報告書にまとめてください。
+  tags: [ja, report]
+  as_user: seizo
+  expect_tools: [tickets]
+  relevant_documents: [w04-品質会議議事録_2026-09.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: [Q-001, 10/14, 10月14日, '2026-10-14']
+  rubric:
+  - {fact: 8 月にシール部からの漏れが 7 件・出荷検査の不良率 0.8%（9/18 の品質会議）}
+  - {fact: 分解手順書を第3版に改訂した（トルク 52 N·m・Oリングの交換必須など）}
+  - {fact: 決定事項は 組立ラインのトルク基準を第3版に（江口・10/15）・SK-300 の補充（佐伯・10/31）・不良率の目標 0.5% 以下, weight: 1.5}
+  - {fact: 組立ラインのトルクは 10/14 に第3版の値に再設定して完了（Q-001・WO-1098）, weight: 1.5}
+  - {fact: SK-300 は 10/20 に 10 個入荷して補充を完了（Q-002）, weight: 1.5}
+  - {fact: 10 月以降の不良率・漏れの件数は資料に無く分からないと書いている}
+- id: ex-p02-pm04-report
+  scenario: report
+  query: 冷却水ポンプ PM-04 の 9 月の点検から今までの経過を報告書にまとめてください。
+  tags: [ja, report]
+  as_user: hozen
+  expect_tools: ['cmms|tickets']
+  relevant_documents: [x02-保守記録_2026-09.xlsx, s01-月次点検票_PM-04_走査.pdf, w01-設備保全規程.docx]
+  key_facts:
+  - any: ['61']
+  rubric:
+  - {fact: 9/2 の月次点検で軸受温度 64 ℃}
+  - {fact: 9/12 の再点検で軸受温度 61 ℃ が要注意（振動・吐出圧力・シールの漏れは良）、軸受の交換を推奨, weight: 1.5}
+  - {fact: 9/19 に手順書第3版で軸受交換・分解整備（80 分、小野寺・田村）, weight: 1.5}
+  - {fact: 10/2・11/4 は月次点検、11/11 に異音を確かめてグリス（KG-5）を補給}
+  - {fact: 軸受の振動測定（WO-1109、期限 11/25）が作業中・課題 Q-004 が対応中で、まだ終わっていない, weight: 1.5}
+  - {fact: 規程は要注意なら 7 日以内に再点検だが、9/2 から 9/12 は 10 日あいている（資料から言えることとして指摘）, weight: 0.5}
+- id: ex-p03-decisions-followup
+  scenario: report
+  query: 9 月の品質会議の決定事項が、それぞれその後どうなったかを報告してください。
+  tags: [ja, report]
+  as_user: seizo
+  expect_tools: [tickets]
+  relevant_documents: [w04-品質会議議事録_2026-09.docx]
+  key_facts:
+  - any: [Q-002]
+  rubric:
+  - {fact: No.1 組立ラインの締付トルク基準を第3版に合わせる（江口・10/15）は 10/14 に完了, weight: 2}
+  - {fact: No.2 SK-300 の在庫を発注点まで補充する（佐伯・10/31）は 10/20 に 10 個入荷し在庫 16 で完了, weight: 2}
+  - {fact: No.3 不良率の目標 0.5% 以下（三浦・継続）は継続中, weight: 1.5}
+  - {fact: 10 月の品質会議（10/16 予定）の議事録は資料に無く、不良率の実績は分からないと書いている}
+- id: ex-p04-xr9-report
+  scenario: report
+  query: X線検査装置 XR-9 の校正から検査条件の更新までの経過を報告してください。
+  tags: [ja, report]
+  as_user: hozen
+  expect_tools: [cmms]
+  relevant_documents: [x02-保守記録_2026-09.xlsx, p01-月次報告_2026-09.pptx, p02-工場紹介_浜松第二工場.pptx]
+  key_facts:
+  - any: [10/21, 10月21日, '2026-10-21']
+  rubric:
+  - {fact: 9/16 に製造元が XR-9 を校正した（停止 240 分）, weight: 1.5}
+  - {fact: 9 月の月次報告の 10 月の計画に「XR-9 の校正結果を受けた検査条件の更新」がある}
+  - {fact: 10/21 に製造元が検査条件を更新した（9 月の校正結果を反映、90 分）, weight: 2}
+  - {fact: XR-9 は鋳物の内部欠陥を全数検査する X線検査装置, weight: 0.5}
+  - {fact: 校正の結果の中身（何が変わったか）は資料に無く分からないと書いている}
