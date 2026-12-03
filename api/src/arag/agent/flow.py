@@ -21,6 +21,7 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 
 from arag.agent.context import Completion, RunContext
+from arag.agent.domain import notes as note_rules
 from arag.agent.domain.citations import cited_numbers, finalize_citations
 from arag.agent.middleware import (
     ANNOUNCE_NOTE,
@@ -127,8 +128,8 @@ class FlowState(TypedDict):
     # 導く流れ（guided）か、深く調べる（deep。specs/039）か。ターンの始めに実行文脈から写す
     mode: NotRequired[str]
     # 自律の調査の状態（explore.ExploreState と同じ鍵。checkpoint に残す）
-    plan: NotRequired[list[dict[str, Any]]]
-    notes: NotRequired[dict[str, dict[str, Any]]]
+    plan: NotRequired[Annotated[list[dict[str, Any]], note_rules.last]]
+    notes: NotRequired[Annotated[dict[str, dict[str, Any]], note_rules.merge]]
     budget_used: NotRequired[dict[str, Any]]
     # 質問の理解（kind・queries・table と、primer_search で検索する残りの語）
     understanding: NotRequired[dict[str, Any] | None]
@@ -447,7 +448,10 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
     if isinstance(last, AIMessage) and not last.tool_calls:
         answer = final_answer(last) or ""
         if checks_numbers(ctx):
-            record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer)
+            # 深く調べるは、退避した結果と、出典（子の調査・要約で消えた結果を含む）の本文も
+            # 資料として数える（specs/039 R8）
+            extra = deep_sources(state, ctx) if state.get("mode") == "deep" else []
+            record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer, extra)
         fixed = clean_answer(ctx, emit, last)
         if caveat := state.get("caveat"):
             base = fixed or last
@@ -501,6 +505,11 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
             )
         )
     return {**update, "no_answer_reason": reason, "followups": want}
+
+
+def deep_sources(state: FlowState, ctx: RunContext) -> list[str]:
+    notes = state.get("notes") or {}
+    return [str(n["text"]) for n in notes.values()] + [c.text for c in ctx.registry.items()]
 
 
 def deep_offer(state: FlowState, reason: str | None, chat: bool) -> str | None:

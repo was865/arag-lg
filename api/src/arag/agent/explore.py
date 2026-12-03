@@ -7,7 +7,7 @@
 
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, NotRequired, cast
+from typing import Annotated, Any, NotRequired, cast
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
@@ -17,13 +17,15 @@ from langchain.agents.middleware import (
     ModelRequest,
     ModelResponse,
 )
+from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
 from langgraph.types import Command
 
 from arag.agent.context import RunContext
+from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
-from arag.agent.explore_tools import EXPLORE_TOOLS
+from arag.agent.explore_tools import EXPLORE_TOOLS, NOT_NOTED
 from arag.agent.middleware import (
     RecordedSummarization,
     StepMiddleware,
@@ -34,6 +36,7 @@ from arag.agent.middleware import (
     record_empty,
     record_model_call,
     system_prompt,
+    tool_title,
     turn_start,
     usable_tools,
 )
@@ -53,9 +56,9 @@ class ExploreState(AgentState[Any]):
     """
 
     # 計画: [{id, text, status: todo|doing|done|dropped}]（R7）
-    plan: NotRequired[list[dict[str, Any]]]
-    # 退避したツールの結果: {n: {tool, args, text, artifact}}（R8）
-    notes: NotRequired[dict[str, dict[str, Any]]]
+    plan: NotRequired[Annotated[list[dict[str, Any]], note_rules.last]]
+    # 退避したツールの結果: {n: {tool, args, text, artifact}}（R8。並行のツールの退避を合わせる）
+    notes: NotRequired[Annotated[dict[str, dict[str, Any]], note_rules.merge]]
     # 使った予算: {tokens, calls, started_at}（R6。再開しても時間を数え直さない）
     budget_used: NotRequired[dict[str, Any]]
     # 外側の流れの質問の理解（検索語を参考としてシステムの文に入れる。読むだけ）
@@ -220,6 +223,49 @@ def _budget_input(budget: Any, used: dict[str, Any], now: float) -> dict[str, An
     }
 
 
+class NoteMiddleware(AgentMiddleware[ExploreState, RunContext]):
+    """大きなツールの結果を状態（notes）に退避し、モデルには要約と参照（note:n）を渡す（specs/039 R8）。
+
+    ツールのステップ（StepMiddleware）より外側に置くので、記録には本文がそのまま残る。"""
+
+    state_schema = ExploreState
+
+    async def awrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+    ) -> ToolMessage | Command[Any]:
+        result = await handler(request)
+        name = request.tool_call["name"]
+        if name in NOT_NOTED or not isinstance(result, ToolMessage) or result.status == "error":
+            return result
+        text = result.text
+        if len(text) < note_rules.NOTE_MIN_CHARS:
+            return result
+        ctx = cast(RunContext, request.runtime.context)
+        notes = (request.state or {}).get("notes") or {}
+        n = note_rules.next_number(notes, ctx.notes_used)
+        ctx.notes_used = n
+        record_system(
+            request.runtime.stream_writer,
+            f"system-note-{n}",
+            "note_saved",
+            "結果の退避",
+            f"{tool_title(name, ctx)}の結果 {len(text):,} 字を退避し、モデルには資料の一覧と参照 "
+            f"{note_rules.ref(n)} を渡した",
+            input={"tool": name, "chars": len(text)},
+            output={"ref": note_rules.ref(n)},
+        )
+        body = {
+            "tool": name,
+            "args": dict(request.tool_call["args"]),
+            "text": text,
+            "artifact": result.artifact,
+        }
+        short = result.model_copy(update={"content": note_rules.digest(name, text, n)})
+        return Command(update={"notes": {str(n): body}, "messages": [short]})
+
+
 def build_explore(
     model: BaseChatModel,
     *,
@@ -239,6 +285,7 @@ def build_explore(
         ExplorePolicyMiddleware(),
         BudgetMiddleware(),
         ModelSwitchMiddleware(model_label, fallbacks),
+        NoteMiddleware(),
         StepMiddleware(),
     ]
     return create_agent(

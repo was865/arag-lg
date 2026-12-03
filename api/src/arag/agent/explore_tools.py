@@ -8,6 +8,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from arag.agent.context import RunContext
+from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
 
 Runtime = ToolRuntime[RunContext]
@@ -46,4 +47,19 @@ def update_plan(items: list[PlanItem], runtime: Runtime) -> Command[Any]:
     )
 
 
-EXPLORE_TOOLS = [update_plan]
+@tool
+def read_note(ref: str, runtime: Runtime, start: int = 0, length: int = note_rules.READ_LENGTH) -> str:
+    """退避した長いツールの結果（note:1 など）を読み直す。
+
+    Args:
+        ref: 退避の参照（例 "note:1"）
+        start: 読み始める位置（字）
+        length: 読む長さ（字。既定 4000）
+    """
+    notes = (runtime.state or {}).get("notes") or {}
+    return note_rules.read(notes, ref, start, length)
+
+
+EXPLORE_TOOLS = [update_plan, read_note]
+# 退避しないツール（読み直し・計画・聞き返しの結果を退避すると読めなくなる）
+NOT_NOTED = {"read_note", "update_plan", "ask_user", "calculate"}

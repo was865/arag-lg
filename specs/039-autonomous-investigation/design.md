@@ -60,11 +60,13 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 結果の退避（`read_note`、R8）
 
-- `explore` 用の `NoteMiddleware.awrap_tool_call`: ツールの文が閾値（既定 2,000 トークン）を超えたら、本文を `notes[n]` に入れ、
-  モデルには `ToolOutput` の構造から作る要約（件数・文書名・見出し・出典番号）と「全文は read_note("note:n")」を返す。ステップの出力には本文を残す。
+- `explore` 用の `NoteMiddleware.awrap_tool_call`: ツールの文が 4,000 字（`domain/notes.NOTE_MIN_CHARS`）を超えたら、本文を `notes[n]` に入れ、
+  モデルには資料の一覧（出典番号・文書・見出し。資料のタグから読む）と「全文は read_note("note:n")」を返す。`StepMiddleware` より外側に置くので、ステップの出力には本文が残る。
+  `read_note`・`update_plan`・`ask_user`・`calculate` の結果は退避しない。記録: `note_saved`。
+- `notes` は reducer で合わせる（並行のツールが同じ段で退避しても衝突しない。空の辞書でターンの始めに空にする）。番号は `RunContext.notes_used` で重ならないように振る。
 - `read_note(ref, start=0, length=4000)`。
-- 数字の照合（`record_number_check` → `draft_of`）は、ターンのメッセージに加えて `notes` の本文と出典の本文を資料として数える
-  （退避で照合が「見当たらない」と誤らないため）。`draft_of` に資料の追加の引数を足す（`domain` の純関数のまま）。
+- 数字の照合（`record_number_check` → `draft_of`）は、深く調べるとき、ターンのメッセージに加えて `notes` の本文と出典の本文を資料として数える
+  （退避で照合が「見当たらない」と誤らないため）。`draft_of` に資料の追加の引数を足す。
 
 ## 子の調査（`delegate`、R9）
 

@@ -552,7 +552,7 @@ def record_empty(ctx: RunContext, emit: Any, inp: dict[str, Any], out: dict[str,
     )
 
 
-def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str) -> Draft:
+def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collection[str] = ()) -> Draft:
     """このターンのメッセージと実行文脈を、確認の規則に渡す値に写す（specs/037 R9）。"""
     results = [
         ToolResult(
@@ -577,7 +577,7 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str) -> Draft:
         mcp=ctx.mcp,
         mcp_called={n for n in called if is_mcp_tool(n)},
         check_numbers=checks_numbers(ctx),
-        number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日")],
+        number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日"), *extra],
     )
 
 
@@ -714,13 +714,15 @@ async def reason_caveat(
     return REASON_CAVEAT if got is not None and got.supported is False else None
 
 
-def record_number_check(ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str) -> None:
+def record_number_check(
+    ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, extra: Collection[str] = ()
+) -> None:
     """数字の照合の結果を記録に残す（見当たらない数字は画面で注意として示す）。"""
     found = numbers_in(_MARK.sub("", answer))
     if not found:
         return
     t0 = time.perf_counter()
-    res = draft_of(ctx, turn, answer).numbers
+    res = draft_of(ctx, turn, answer, extra).numbers
     took = elapsed_ms(t0)
     missing = res.missing
     # 回答の内訳から和・差で確かめた数字も、黙って通さず記録に残す（R24）

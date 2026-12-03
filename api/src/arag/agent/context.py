@@ -212,6 +212,8 @@ class RunContext:
     model_label: str = ""
     # このターンで失敗した table_query の指定（source・where・compute・table）→ 返した誤り（specs/026 T12）
     table_failures: dict[tuple[str, str, str, int], str] = field(default_factory=dict)
+    # 退避した結果に振った最後の番号（並行のツールで番号が重ならないよう、状態とは別に数える。specs/039 R8）
+    notes_used: int = 0
     # ツールの記録（ステップの出力）に足す構造（呼び出し ID → {..., summary?}）。
     # 深く調べるのツールが使う（specs/039）
     tool_extras: dict[str, dict[str, Any]] = field(default_factory=dict)

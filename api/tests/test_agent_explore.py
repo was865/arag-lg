@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks
@@ -269,3 +269,67 @@ async def test_new_turn_after_deep_answer_starts_a_fresh_plan() -> None:
     await run(agent, c, "1 つ目")
     state, _ = await run(agent, ctx(FakeSearch("x"), mode="deep"), "2 つ目")
     assert state["plan"] == []
+
+
+# ── 結果の退避（specs/039 R8） ──
+
+LONG = "部品 SK-300 の発注点は 37 個。" + "保守の記録。" * 900
+
+
+async def test_long_tool_result_is_noted_and_can_be_read_back() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            tool_call("read_note", ref="note:1", start=0, length=200),
+            AIMessage(content="発注点は 37 個です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    state, custom = await run(agent, c, "SK-300 の発注点は？")
+    assert list(state["notes"]) == ["1"] and state["notes"]["1"]["tool"] == "search"
+    assert "37 個" in state["notes"]["1"]["text"]
+    # モデルには資料の一覧と参照だけを渡す
+    tm = next(m for m in model.calls[1] if isinstance(m, ToolMessage) and m.name == "search")
+    assert 'read_note("note:1")' in tm.text and len(tm.text) < 1000 and "[1] 規程.pdf / 第1章" in tm.text
+    read = next(m for m in model.calls[2] if isinstance(m, ToolMessage) and m.name == "read_note")
+    assert "37 個" in read.text and "続きは start=200" in read.text
+    # 記録（ステップの出力）には本文がそのまま残る
+    search_done = [
+        e["step"]
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "search" and e["step"]["status"] == "done"
+    ]
+    assert "37 個" in search_done[0]["output"]["result"]
+    assert "note_saved" in system_kinds(custom)
+
+
+async def test_number_check_counts_noted_text_in_deep() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            AIMessage(content="発注点は 37 個です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    _, custom = await run(agent, c, "SK-300 の発注点は？")
+    [check] = [
+        e["step"]
+        for e in custom
+        if e["type"] == "step"
+        and e["step"]["name"] == "system"
+        and e["step"]["input"].get("kind") == "number_check"
+        and e["step"]["status"] == "done"
+    ]
+    assert check["output"]["unverified"] == []
+
+
+def test_read_note_slices_and_reports_missing() -> None:
+    from arag.agent.domain import notes as n
+
+    notes = {"1": {"tool": "search", "text": "abcdef"}}
+    assert n.read(notes, "note:1", 2, 3).endswith("cde")
+    assert "ここまで" in n.read(notes, "note:1", 0, 100)
+    assert "note:2 はありません" in n.read(notes, "note:2")
+    assert n.merge({"1": {}}, {"2": {}}) == {"1": {}, "2": {}} and n.merge({"1": {}}, {}) == {}
