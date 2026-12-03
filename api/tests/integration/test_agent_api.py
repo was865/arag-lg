@@ -372,3 +372,31 @@ async def test_thread_search_matches_title_question_and_answer(
     assert ids(await api.get("/v1/threads/search", params={"q": "2417"}, headers=BOB)) == []
     # 空の語は 422
     assert (await api.get("/v1/threads/search", params={"q": "  "}, headers=ALICE)).status_code == 422
+
+
+async def test_deep_asks_before_starting_with_less_quota_than_the_budget(
+    make_client: Callable[..., Awaitable[httpx.AsyncClient]],
+    redis: Redis,
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> None:
+    """今月の残りが深く調べるの予算より少なければ、確かめてから残りの分で始める（specs/039 R15）。"""
+    c = await make_client(chat_models=MODELS, rate_limit_runs_per_min=0, monthly_token_limit=100_000)
+    created = await _ask(c, "質問")
+    await _finish(sessionmaker, created["run_id"], 1)
+    async with sessionmaker() as s:
+        msg = (await s.scalars(select(Message))).one()
+        msg.tokens_in, msg.tokens_out = 60_000, 10_000
+        await s.commit()
+    tid = created["thread_id"]
+    r = await c.post(f"/v1/threads/{tid}/runs", json={"query": "全部まとめて", "mode": "deep"}, headers=ALICE)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "deep_quota_short"
+    assert "30,000" in r.json()["error"]["message"]
+    body = {"query": "全部まとめて", "mode": "deep", "confirm_partial": True}
+    r = await c.post(f"/v1/threads/{tid}/runs", json=body, headers=ALICE)
+    assert r.status_code == 202
+    async with sessionmaker() as s:
+        run = await s.get(Run, uuid.UUID(r.json()["run_id"]))
+        assert run is not None and run.request["budget_tokens"] == 30_000
+    # 通常の質問は確かめない
+    await _finish(sessionmaker, r.json()["run_id"], 2)
+    assert (await c.post(f"/v1/threads/{tid}/runs", json={"query": "q"}, headers=ALICE)).status_code == 202

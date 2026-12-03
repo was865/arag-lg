@@ -30,6 +30,8 @@ class RunRequest(BaseModel):
     model_id: str | None = None
     # 導く流れ（guided）か、深く調べる（deep。specs/039 R2）か
     mode: Literal["guided", "deep"] = "guided"
+    # 深く調べるで、今月の残りが予算より少なくても、残りの分で始めることを利用者が確かめた（specs/039 R15）
+    confirm_partial: bool = False
     kb_ids: list[uuid.UUID] | None = None
     include_archived: bool = False
     document_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
@@ -87,6 +89,7 @@ async def create_run(
     req: RunRequest,
     model_id: str,
     image: dict[str, Any] | None = None,
+    budget_tokens: int | None = None,
 ) -> tuple[Thread, Run]:
     """run を queued で作る（コミットは呼び出し側）。分岐なら対象ターンの位置と checkpoint を覚える。"""
     if thread is None:
@@ -122,6 +125,8 @@ async def create_run(
             "branch_checkpoint_id": branch_ckpt,
             "principal": {"user_id": p.user_id, "role": p.role, "email": p.email},
             **({"image": image} if image else {}),
+            # 今月の残りに合わせて減らした深く調べるのトークンの予算（specs/039 R15）
+            **({"budget_tokens": budget_tokens} if budget_tokens is not None else {}),
         },
     )
     try:

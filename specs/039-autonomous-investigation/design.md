@@ -96,12 +96,15 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 - `Run.request.mode`（`"guided"` 既定 / `"deep"`）。
 - 同時の数（R14）: `Runner.tick` が `mode` を見て、deep は `ARAG_DEEP_CONCURRENCY`（既定 2）の枠でしか取らない。
-  取る問い合わせを 2 つに分ける（`claim(kind="guided")` を先に、枠に空きがあるときだけ `claim(kind="deep")`）。待っている deep の run には順番のイベントを送る。
-- 再開（R12）: `reap_stale` は `mode == "deep"` の run を `failed` にせず `queued` に戻し、`request.resume_count` を増やす（3 回まで）。
-  runner は checkpoint の最後から `ainvoke(None, config)` で続ける。記録: `run_resumed`。
-- 1 つの run の上限時間は `mode` ごと（deep は予算の時間 + 60 秒）。
-- 月の上限（R15）: `router` の `monthly_token_limit` の確かめに、deep なら予算のトークンを見込んで足す。足りなければ 409 `deep_quota_short`（残りを添える）を返し、
-  画面で確かめた後に `confirm_partial: true` を付けて送り直す。
+  取る問い合わせを 2 つに分ける（`claim(kind="guided")` を先に、枠に空きがあるときだけ `claim(kind="deep")`）。
+  待っている deep の run には `run.queued`（`position` は 1 から）を送る（順番が変わったときだけ）。取ったときは `deep_queued`（待った秒数）を記録する。
+- 再開（R12）: `reap_stale` は `mode == "deep"` の run を `failed` にせず `queued` に戻し、`request.resume_count` を増やす（`ARAG_DEEP_RESUME_MAX`、既定 3 回まで）。
+  runner は checkpoint の最後から `astream(None, config)` で続ける（中断の前のモデル呼び出しはやり直さない）。
+  中断の前に送ったステップは Redis Stream から読み戻して保存に含め、`run_resumed` を記録する。
+  分岐の位置は最初の実行で `request.start_checkpoint_id` に覚えておき、再開でも同じ位置を保存する。
+- 1 つの run の上限時間は `mode` ごと（deep は予算の時間 + 60 秒。超えたら `failed`・`timeout`）。`recursion_limit` も deep は呼び出しの予算から決める。
+- 月の上限（R15）: `monthly_token_limit` が設定されていて、今月の残りが deep の予算のトークンより少なければ 409 `deep_quota_short`（残りを文に添える）を返す。
+  画面で確かめた後に `confirm_partial: true` を付けて送り直すと、予算のトークンを残りまで減らして（`request.budget_tokens`）始める。
 
 ## 画面
 

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from arag.agent.adapters.redis_stream import EventSink, read_events, request_cancel, stream_exists
 from arag.agent.catalog import load_catalog
 from arag.agent.config import ModelCatalog, ModelNotFound
+from arag.agent.context import DeepBudget
 from arag.agent.events import CitationRef, SourceView
 from arag.agent.query_image import ImageRejected, decode_query_image, image_key
 from arag.agent.service import (
@@ -374,7 +375,10 @@ class RunCreated(BaseModel):
     thread_id: uuid.UUID
 
 
-async def _check_limits(request: Request, s: AsyncSession, p: Principal) -> None:
+async def _check_limits(request: Request, s: AsyncSession, p: Principal, body: RunRequest) -> int | None:
+    """回数と今月の上限を確かめる。
+
+    深く調べるで今月の残りが予算より少なければ、残りのトークン数を返す（039 R15）。"""
     settings = _settings(request)
     if settings.rate_limit_runs_per_min > 0:
         r = _redis(request)
@@ -393,6 +397,23 @@ async def _check_limits(request: Request, s: AsyncSession, p: Principal) -> None
         )
         if (used or 0) >= settings.monthly_token_limit:
             raise ApiError(429, "monthly_quota_exceeded", "今月の利用上限に達しました")
+        if body.mode == "deep":
+            left = settings.monthly_token_limit - int(used or 0)
+            budget = DeepBudget.clamped(
+                tokens=settings.deep_budget_tokens,
+                seconds=settings.deep_budget_seconds,
+                calls=settings.deep_budget_calls,
+            ).tokens
+            if left < budget:
+                if not body.confirm_partial:
+                    raise ApiError(
+                        409,
+                        "deep_quota_short",
+                        f"今月の残り（約 {left:,} トークン）が深く調べるの予算（{budget:,} トークン）"
+                        "より少ないため、途中までの報告になることがあります。残りの分で始めますか？",
+                    )
+                return left
+    return None
 
 
 async def _store_image(request: Request, p: Principal, img: QueryImageIn) -> dict[str, Any]:
@@ -422,9 +443,9 @@ async def _start(
         model = (await _catalog(request, s)).resolve(body.model_id)
     except ModelNotFound as e:
         raise ApiError(422, "model_unavailable", str(e)) from e
-    await _check_limits(request, s, p)
+    short = await _check_limits(request, s, p, body)
     image = await _store_image(request, p, body.image) if body.image is not None else None
-    t, run = await create_run(s, p, thread, body, model.id, image=image)
+    t, run = await create_run(s, p, thread, body, model.id, image=image, budget_tokens=short)
     await s.commit()
     return RunCreated(run_id=run.id, message_id=run.message_id, thread_id=t.id)
 

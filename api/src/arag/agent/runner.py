@@ -7,12 +7,13 @@
 import asyncio
 import contextlib
 import inspect
+import json
 import os
 import socket
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
@@ -22,7 +23,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from arag.agent.adapters.redis_stream import EventSink, is_cancelled, redis_client
+from arag.agent.adapters.redis_stream import EventSink, events_key, is_cancelled, redis_client
 from arag.agent.config import AgentCfg
 from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks, SearchFn
 from arag.agent.domain.citations import CitationRegistry, Cited, FinalCitations, finalize_citations
@@ -179,9 +180,17 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
         mode="deep" if req.get("mode") == "deep" else "guided",
-        budget=deps.deep_budget,
+        budget=_budget_for(deps.deep_budget, req),
         citation_prune=deps.citation_prune,
     )
+
+
+def _budget_for(budget: DeepBudget, req: dict[str, Any]) -> DeepBudget:
+    """今月の残りに合わせて減らしたトークンの予算（039 R15。下限の 20k より小さくてもよい）。"""
+    left = req.get("budget_tokens")
+    if left is None:
+        return budget
+    return replace(budget, tokens=max(1, min(budget.tokens, int(left))))
 
 
 async def execute_run(
@@ -197,6 +206,7 @@ async def execute_run(
         assert run is not None
         req = dict(run.request)
         thread_id, message_id, model_id = run.thread_id, run.message_id, run.model_id
+        waited = (run.started_at - run.created_at).total_seconds() if run.started_at else 0.0
     sink = EventSink(deps.redis, str(run_id), ttl_sec=deps.events_ttl_sec)
     turn = _Turn()
     ctx = build_context(deps, req)
@@ -316,19 +326,40 @@ async def execute_run(
             ctx.hooks.read_image = _image_reader(deps, img)
             ctx.hooks.image_id = str(img["id"])
         try:
-            await _repair_dangling_tool_calls(agent, base)
             before = await agent.aget_state(base)
+            # 深く調べるが runner の停止で中断したときは、最後の checkpoint から続ける（specs/039 R12）
+            resume = ctx.mode == "deep" and int(req.get("resume_count", 0)) > 0 and bool(before.next)
+            if not resume:
+                await _repair_dangling_tool_calls(agent, base)
+                before = await agent.aget_state(base)
             checkpoint_id = (before.config or {}).get("configurable", {}).get("checkpoint_id")
+            if resume:
+                checkpoint_id = req.get("start_checkpoint_id") or checkpoint_id
+                await _resumed(deps, sink, turn, run_id, int(req["resume_count"]), before.next)
+            elif ctx.mode == "deep":
+                await _remember_start(deps, run_id, req, checkpoint_id)
+            if ctx.mode == "deep":
+                await _record_deep_start(sink, turn, waited)
             config = {
                 **base,
                 "max_concurrency": cfg.parallel_tools,
-                "recursion_limit": cfg.max_steps * 3 + 10,
+                "recursion_limit": cfg.max_steps * 3 + 10
+                if ctx.mode != "deep"
+                else ctx.budget.calls * 3 + 40,
             }
-            await _stream(agent, config, ctx, sink, turn, req["query"])
+            stream = _stream(agent, config, ctx, sink, turn, None if resume else req["query"])
+            if ctx.mode == "deep":
+                # 予算の時間で回答を求めるが、止まらないときの上限（予算の時間 + 60 秒）
+                await asyncio.wait_for(stream, timeout=ctx.budget.seconds + DEEP_GRACE_SEC)
+            else:
+                await stream
             if done.completion is None:
                 raise RuntimeError("回答を確定する前に流れが終わりました")
         except asyncio.CancelledError:
             status = "cancelled"
+        except TimeoutError:
+            log.warning("deep_timeout", run_id=str(run_id))
+            status, code, err = "failed", "timeout", "深く調べるの上限時間を超えました"
         except Exception as e:
             log.exception("run_failed", run_id=str(run_id))
             status, code, err = "failed", "generation_failed", f"{type(e).__name__}: {e}"[:500]
@@ -526,13 +557,14 @@ async def _followups(
 
 
 async def _stream(
-    agent: Any, config: dict[str, Any], ctx: RunContext, sink: EventSink, turn: _Turn, query: str
+    agent: Any, config: dict[str, Any], ctx: RunContext, sink: EventSink, turn: _Turn, query: str | None
 ) -> None:
+    """query が None なら、最後の checkpoint から続ける（深く調べるの再開。specs/039 R12）。"""
     splitters: dict[str, ThinkSplitter] = {}
     reasoning = _Reasoning(sink, turn, ctx)
     # 調査は部分グラフなので subgraphs=True で受ける（中のステップと本文の断片が届く。specs/029 T3）
     async for ns, mode, chunk in agent.astream(
-        {"messages": [HumanMessage(query)]},
+        None if query is None else {"messages": [HumanMessage(query)]},
         config,
         context=ctx,
         stream_mode=["messages", "custom"],
@@ -587,6 +619,68 @@ async def _stream(
         if msg.chunk_position == "last":
             await reasoning.close()
     await reasoning.close()
+
+
+# 深く調べるの上限時間の余裕（予算の時間に足す）
+DEEP_GRACE_SEC = 60
+
+
+async def _remember_start(
+    deps: RunnerDeps, run_id: uuid.UUID, req: dict[str, Any], checkpoint_id: str | None
+) -> None:
+    """続きから動かし直すときも、分岐の位置（ターンの前の checkpoint）を保存できるよう覚える。"""
+    if checkpoint_id is None:
+        return
+    async with deps.sessionmaker() as s, s.begin():
+        await s.execute(
+            update(Run).where(Run.id == run_id).values(request={**req, "start_checkpoint_id": checkpoint_id})
+        )
+
+
+async def _resumed(
+    deps: RunnerDeps, sink: EventSink, turn: _Turn, run_id: uuid.UUID, count: int, nxt: tuple[str, ...]
+) -> None:
+    """中断の前に送ったステップを読み戻し（保存に含める）、続けたことを記録する（specs/039 R12）。"""
+    try:
+        entries: Any = await deps.redis.xrange(events_key(str(run_id)))
+        for _id, fields in entries:
+            if fields.get("type") == "step":
+                step = json.loads(fields["data"])["step"]
+                turn.steps[step["id"]] = step
+    except Exception as e:  # 読めなくても続ける（前の記録が欠けるだけ）
+        log.warning("resume_steps_unreadable", run_id=str(run_id), error=str(e)[:200])
+    await _system_step(
+        sink,
+        turn,
+        f"system-run-resumed-{count}",
+        "run_resumed",
+        "中断からの再開",
+        f"runner の停止で中断したため、最後の checkpoint から続けた（{count} 回目。次は {'・'.join(nxt)}）",
+        {"resume_count": count, "next": list(nxt), "steps_restored": len(turn.steps)},
+    )
+
+
+async def _record_deep_start(sink: EventSink, turn: _Turn, waited: float) -> None:
+    """深く調べるの開始と、枠の空きを待った時間を記録する（specs/039 R14）。"""
+    await _system_step(
+        sink,
+        turn,
+        "system-deep-queued",
+        "deep_queued",
+        "深く調べるの開始",
+        f"同時の枠の空きを {waited:.0f} 秒待ってから始めた" if waited >= 1 else "待たずに始めた",
+        {"waited_sec": round(waited, 1)},
+    )
+
+
+async def _system_step(
+    sink: EventSink, turn: _Turn, sid: str, kind: str, label: str, summary: str, out: dict[str, Any]
+) -> None:
+    step = Step(
+        id=sid, name="system", label=label, status="done", input={"kind": kind}, output=out, summary=summary
+    ).model_dump() | {"node": "explore"}
+    turn.steps[sid] = step
+    await sink.emit({"type": "step", "step": step})
 
 
 class _Reasoning:
@@ -735,40 +829,78 @@ async def _persist(
 # --- キュー ---
 
 
-async def claim(session: AsyncSession, worker_id: str) -> uuid.UUID | None:
+def run_mode(req: dict[str, Any]) -> str:
+    return "deep" if req.get("mode") == "deep" else "guided"
+
+
+async def claim(session: AsyncSession, worker_id: str, kind: str | None = None) -> uuid.UUID | None:
+    """待っている run を 1 つ取る。kind（guided / deep）を渡すとその種類だけ（specs/039 R14）。"""
+    cond = "" if kind is None else "AND COALESCE(request->>'mode', 'guided') = :kind"
     row = await session.execute(
         text(
-            """
+            f"""
             UPDATE app.runs SET status = 'running', locked_by = :w, heartbeat_at = now(), started_at = now()
             WHERE id = (
-                SELECT id FROM app.runs WHERE status = 'queued' ORDER BY created_at
+                SELECT id FROM app.runs WHERE status = 'queued' {cond} ORDER BY created_at
                 FOR UPDATE SKIP LOCKED LIMIT 1
             )
             RETURNING id
             """
         ),
-        {"w": worker_id},
+        {"w": worker_id, **({"kind": kind} if kind else {})},
     )
     rid = row.scalar_one_or_none()
     await session.commit()
     return rid
 
 
-async def reap_stale(deps: RunnerDeps, stale: timedelta) -> int:
-    """心拍の途絶えた run を failed にし、待っている利用者に知らせる（R2）。"""
+async def queued_deep(session: AsyncSession) -> list[uuid.UUID]:
+    """枠の空きを待っている深く調べるの run（古い順）。"""
+    rows = await session.execute(
+        text(
+            "SELECT id FROM app.runs WHERE status = 'queued' AND request->>'mode' = 'deep'"
+            " ORDER BY created_at"
+        )
+    )
+    return [r[0] for r in rows.all()]
+
+
+async def reap_stale(deps: RunnerDeps, stale: timedelta, *, resume_max: int = 3) -> int:
+    """心拍の途絶えた run を failed にし、待っている利用者に知らせる（R2）。
+
+    深く調べるの run は、resume_max 回までは待ちに戻し、
+    次に取った runner が最後の checkpoint から続ける（039 R12）。
+    """
+    resumed: list[uuid.UUID] = []
     async with deps.sessionmaker() as s, s.begin():
-        rows = (
-            (
+        cut = datetime.now(UTC) - stale
+        lost = (
+            await s.execute(
+                select(Run.id, Run.request)
+                .where(Run.status == "running", Run.heartbeat_at < cut)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        for rid, req in lost:
+            req = dict(req or {})
+            if run_mode(req) == "deep" and int(req.get("resume_count", 0)) < resume_max:
+                req["resume_count"] = int(req.get("resume_count", 0)) + 1
                 await s.execute(
                     update(Run)
-                    .where(Run.status == "running", Run.heartbeat_at < datetime.now(UTC) - stale)
-                    .values(status="failed", error_code="runner_lost", finished_at=datetime.now(UTC))
-                    .returning(Run.id)
+                    .where(Run.id == rid)
+                    .values(status="queued", locked_by=None, heartbeat_at=None, request=req)
                 )
+                resumed.append(rid)
+        failed = [rid for rid, _ in lost if rid not in resumed]
+        if failed:
+            await s.execute(
+                update(Run)
+                .where(Run.id.in_(failed))
+                .values(status="failed", error_code="runner_lost", finished_at=datetime.now(UTC))
             )
-            .scalars()
-            .all()
-        )
+        if resumed:
+            await s.execute(text("SELECT pg_notify(:ch, :id)"), {"ch": RUNS_CHANNEL, "id": str(resumed[0])})
+    rows = failed
     for rid in rows:
         sink = EventSink(deps.redis, str(rid), ttl_sec=deps.events_ttl_sec)
         await sink.emit(
@@ -778,7 +910,7 @@ async def reap_stale(deps: RunnerDeps, stale: timedelta) -> int:
                 "message": "回答の生成が中断されました。もう一度お試しください。",
             }
         )
-    return len(rows)
+    return len(rows) + len(resumed)
 
 
 class Runner:
@@ -790,10 +922,18 @@ class Runner:
         concurrency: int = 8,
         heartbeat_sec: float = 10.0,
         stale_sec: float = 60.0,
+        deep_concurrency: int = 2,
+        deep_resume_max: int = 3,
     ) -> None:
         self.deps = deps
         self.database_url = database_url
         self.concurrency = concurrency
+        # 深く調べるは別の枠（通常の質問を待たせない。specs/039 R14）
+        self.deep_concurrency = deep_concurrency
+        self.deep_resume_max = deep_resume_max
+        self.deep: set[uuid.UUID] = set()
+        # 待っている深く調べるの run に知らせた順番（変わったときだけ送る）
+        self.queued_pos: dict[uuid.UUID, int] = {}
         self.heartbeat = heartbeat_sec
         self.stale = timedelta(seconds=stale_sec)
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
@@ -841,21 +981,49 @@ class Runner:
         def cb(_t: asyncio.Task[str]) -> None:
             self.running.pop(rid, None)
             self.trailing.pop(rid, None)
+            self.deep.discard(rid)
+            self._wake.set()
 
         return cb
 
+    def _start(self, rid: uuid.UUID) -> None:
+        t = asyncio.create_task(self._run_one(rid))
+        self.running[rid] = t
+        t.add_done_callback(self._forget(rid))
+
     async def tick(self) -> int:
+        """通常の質問を先に取り、深く調べるは別の枠に空きがあるときだけ取る（specs/039 R14）。"""
         started = 0
-        while len(self.running) < self.concurrency:
+        while len(self.running) - len(self.deep & self.running.keys()) < self.concurrency:
             async with self.deps.sessionmaker() as s:
-                rid = await claim(s, self.worker_id)
+                rid = await claim(s, self.worker_id, "guided")
             if rid is None:
                 break
-            t = asyncio.create_task(self._run_one(rid))
-            self.running[rid] = t
-            t.add_done_callback(self._forget(rid))
+            self._start(rid)
             started += 1
+        while len(self.deep) < self.deep_concurrency:
+            async with self.deps.sessionmaker() as s:
+                rid = await claim(s, self.worker_id, "deep")
+            if rid is None:
+                break
+            self.deep.add(rid)
+            self.queued_pos.pop(rid, None)
+            self._start(rid)
+            started += 1
+        await self._announce_queue()
         return started
+
+    async def _announce_queue(self) -> None:
+        """枠を待っている深く調べるの run に順番を知らせる（変わったときだけ）。"""
+        async with self.deps.sessionmaker() as s:
+            waiting = await queued_deep(s)
+        for pos, rid in enumerate(waiting, start=1):
+            if self.queued_pos.get(rid) != pos:
+                self.queued_pos[rid] = pos
+                sink = EventSink(self.deps.redis, str(rid), ttl_sec=self.deps.events_ttl_sec)
+                await sink.emit({"type": "run.queued", "position": pos})
+        for rid in set(self.queued_pos) - set(waiting):
+            self.queued_pos.pop(rid, None)
 
     async def _listen(self, stop: asyncio.Event) -> None:
         import psycopg
@@ -880,7 +1048,7 @@ class Runner:
             while not stop.is_set():
                 if time.monotonic() - last_reap > self.heartbeat:
                     last_reap = time.monotonic()
-                    await reap_stale(self.deps, self.stale)
+                    await reap_stale(self.deps, self.stale, resume_max=self.deep_resume_max)
                 await self.tick()
                 self._wake.clear()
                 with contextlib.suppress(TimeoutError):
@@ -974,6 +1142,8 @@ async def main() -> None:
             concurrency=settings.run_concurrency,
             heartbeat_sec=settings.run_heartbeat_sec,
             stale_sec=settings.run_stale_sec,
+            deep_concurrency=settings.deep_concurrency,
+            deep_resume_max=settings.deep_resume_max,
         )
         log.info("runner_started", worker=runner.worker_id)
         await runner.run(stop)

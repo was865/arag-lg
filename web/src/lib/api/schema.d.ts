@@ -2771,7 +2771,7 @@ export interface components {
              */
             thread_id: string;
         };
-        RunEvent: components["schemas"]["RunStarted"] | components["schemas"]["StepEvent"] | components["schemas"]["AnswerDelta"] | components["schemas"]["AnswerReset"] | components["schemas"]["SourcesEvent"] | components["schemas"]["RunCompleted"] | components["schemas"]["FollowupsEvent"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCancelled"];
+        RunEvent: components["schemas"]["RunStarted"] | components["schemas"]["StepEvent"] | components["schemas"]["AnswerDelta"] | components["schemas"]["AnswerReset"] | components["schemas"]["SourcesEvent"] | components["schemas"]["RunCompleted"] | components["schemas"]["FollowupsEvent"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCancelled"] | components["schemas"]["RunQueued"];
         /** RunFailed */
         RunFailed: {
             /** Code */
@@ -2784,12 +2784,30 @@ export interface components {
              */
             type: "run.failed";
         };
+        /**
+         * RunQueued
+         * @description 深く調べるの実行が、同時の枠の空きを待っている（specs/039 R14）。position は 1 から。
+         */
+        RunQueued: {
+            /** Position */
+            position: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "run.queued";
+        };
         /** RunRequest */
         RunRequest: {
             /** Agent Cfg */
             agent_cfg?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Confirm Partial
+             * @default false
+             */
+            confirm_partial: boolean;
             /** Document Ids */
             document_ids?: string[] | null;
             /** From Message Id */

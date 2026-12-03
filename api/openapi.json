@@ -3702,6 +3702,7 @@
             "run.cancelled": "#/components/schemas/RunCancelled",
             "run.completed": "#/components/schemas/RunCompleted",
             "run.failed": "#/components/schemas/RunFailed",
+            "run.queued": "#/components/schemas/RunQueued",
             "run.started": "#/components/schemas/RunStarted",
             "sources": "#/components/schemas/SourcesEvent",
             "step": "#/components/schemas/StepEvent"
@@ -3735,6 +3736,9 @@
           },
           {
             "$ref": "#/components/schemas/RunCancelled"
+          },
+          {
+            "$ref": "#/components/schemas/RunQueued"
           }
         ]
       },
@@ -3762,6 +3766,26 @@
         "title": "RunFailed",
         "type": "object"
       },
+      "RunQueued": {
+        "description": "深く調べるの実行が、同時の枠の空きを待っている（specs/039 R14）。position は 1 から。",
+        "properties": {
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "type": {
+            "const": "run.queued",
+            "default": "run.queued",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "title": "RunQueued",
+        "type": "object"
+      },
       "RunRequest": {
         "properties": {
           "agent_cfg": {
@@ -3775,6 +3799,11 @@
               }
             ],
             "title": "Agent Cfg"
+          },
+          "confirm_partial": {
+            "default": false,
+            "title": "Confirm Partial",
+            "type": "boolean"
           },
           "document_ids": {
             "anyOf": [

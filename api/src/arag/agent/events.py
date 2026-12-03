@@ -120,6 +120,13 @@ class RunFailed(BaseModel):
     message: str
 
 
+class RunQueued(BaseModel):
+    """深く調べるの実行が、同時の枠の空きを待っている（specs/039 R14）。position は 1 から。"""
+
+    type: Literal["run.queued"] = "run.queued"
+    position: int
+
+
 class RunCancelled(BaseModel):
     type: Literal["run.cancelled"] = "run.cancelled"
     message_id: str
@@ -134,7 +141,8 @@ RunEvent = Annotated[
     | RunCompleted
     | FollowupsEvent
     | RunFailed
-    | RunCancelled,
+    | RunCancelled
+    | RunQueued,
     Field(discriminator="type"),
 ]
 RUN_EVENT = TypeAdapter(RunEvent)
