@@ -80,7 +80,13 @@ export type ToolName =
   | "web_search"
   | "python_sandbox"
   | "sql_query"
-  | "work_calendar";
+  | "work_calendar"
+  // 深く調べる（specs/039）
+  | "update_plan"
+  | "read_note"
+  | "delegate"
+  | "compare_documents"
+  | "grep_sections";
 
 export interface RerankHit {
   id: string;

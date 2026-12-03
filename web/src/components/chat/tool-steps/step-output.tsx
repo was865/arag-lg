@@ -6,6 +6,7 @@ import { KeyValueGrid, boxCls, hasTokenUsage, preCls, tokenRows } from "./shared
 import { ExpandOutput, GradeOutput, HitsOutput, RerankOutput, RetrievedOutput } from "./output-search";
 import { ReviewOutput, ReviseOutput, UnderstandOutput, VerifyOutput } from "./output-checks";
 import { SystemFields } from "./system-fields";
+import { EXPLORE_TOOLS, ExploreOutput } from "./output-explore";
 import { TableResult } from "./table-result";
 import { SystemRecordView, recordFromOutput } from "./system-record";
 import type { RerankHit } from "@/lib/types";
@@ -42,6 +43,7 @@ export function ToolOutputBlock({ step, t }: { step: ToolCall; t: Dictionary }) 
     case "understand":
       return <UnderstandOutput output={output} t={t} />;
   }
+  if (EXPLORE_TOOLS.has(step.name)) return <ExploreOutput step={step} t={t} />;
   if (step.name === "rerank" && Array.isArray(output.selected)) return <RerankOutput selected={output.selected as RerankHit[]} />;
   if (SEARCH_HITS.has(step.name) && Array.isArray(output.hits)) return <HitsOutput step={step} output={output} t={t} />;
   const result = text(output.result);

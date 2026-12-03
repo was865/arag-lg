@@ -146,3 +146,39 @@ describe("SystemFields（確認の通過。specs/029）", () => {
     expect(html).not.toContain("見直さなかった理由");
   });
 });
+
+describe("深く調べるの記録（specs/039 R16）", () => {
+  it("予算の消費は使った量と上限を 1 行にし、割合を % で出す", () => {
+    const html = renderToStaticMarkup(
+      <SystemFields
+        data={{ kind: "budget_status", limit: { tokens: 200000, seconds: 600, calls: 80 }, used: { tokens: 52000, seconds: 120.5, calls: 20 }, mark: 0.25 }}
+        t={ja}
+      />,
+    );
+    expect(html).toContain("予算（使った / 上限）");
+    expect(html).toContain("トークン 52,000 / 200,000・時間（秒） 120.5 / 600・呼び出し 20 / 80");
+    expect(html).toContain("25%");
+    expect(html).not.toContain("上限の行数");
+  });
+
+  it("計画の更新は項目を状態つきで並べ、前との差を出す", () => {
+    const html = render([
+      step({
+        id: "p",
+        name: "update_plan",
+        label: "計画",
+        summary: "計画 2 項目",
+        input: { items: [{ text: "a" }, { text: "b" }] },
+        output: {
+          result: "計画を更新しました",
+          plan: [
+            { id: 1, text: "第2版と第3版を比べる", status: "done" },
+            { id: 2, text: "ERP の在庫と突き合わせる", status: "doing" },
+          ],
+          diff: { added: ["ERP の在庫と突き合わせる"], removed: [], changed: ["第2版と第3版を比べる: doing → done"] },
+        },
+      }),
+    ]);
+    expect(html).toContain("計画 2 項目");
+  });
+});

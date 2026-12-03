@@ -21,7 +21,7 @@
 - [x] T10 `compare_documents`・`grep_sections`・`list_documents` の絞り込み — R10
 - [x] T11 聞き返しの後の続き（計画・退避・出典の引き継ぎ） — R11
 - [x] T12 runner: deep の同時の枠・順番のイベント・再開・上限時間・月の上限の見込み — R12〜R15
-- [ ] T13 記録の表示（`system-fields.tsx` ほか）— R16
+- [x] T13 記録の表示（`system-fields.tsx` ほか）— R16
 - [ ] T14 画面: 入力欄の切り替え・勧めのボタン・実行中の計画と予算と順番・「詳細」の表示・`/dev/ui` の見本・`make up-prod` で見る — R2〜R4
 
 ## D. 新しい場面の評価

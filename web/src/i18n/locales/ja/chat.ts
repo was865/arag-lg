@@ -355,6 +355,24 @@ export const chat = {
     previous_fetched_at: "前の取得の時刻",
     user: "利用者",
     record: "取り直した結果",
+    // 深く調べる（specs/039 R16）
+    budget: "予算（使った / 上限）",
+    mark: "超えた割合",
+    ref: "退避の参照",
+    chars: "文字数",
+    requested_mode: "送った方法",
+    plan: "計画",
+    notes: "退避した結果",
+    resume_count: "再開の回数",
+    next: "続けた段階",
+    steps_restored: "読み戻したステップ",
+    waited_sec: "枠を待った秒数",
+    sources: "引き継いだ出典",
+    child_calls: "子のツールの回数",
+    child_tokens: "子のトークン",
+    added: "足した項目",
+    removed: "外した項目",
+    changed: "状態が変わった項目",
   } as Record<string, string>,
   // 続けて聞く候補を落とした理由の表示名（決まった値のもの）
   droppedReasons: {
@@ -365,7 +383,25 @@ export const chat = {
   // 引用の刈り込みの 1 文の表示（外した番号・残した番号・その文の値）
   pruneLabels: { removed: "外した", kept: "残した", values: "値", ignored: "質問の値（判断に使わない）" },
   // システムの処理の決まった値の表示名（項目名 → 値 → 名前）
+  // 深く調べるの予算の表示（specs/039 R16）
+  budgetParts: { tokens: "トークン", seconds: "時間（秒）", calls: "呼び出し" } as Record<string, string>,
+  // 計画の項目の状態
+  planStatus: { todo: "まだ", doing: "調べ中", done: "済み", dropped: "やめた" } as Record<string, string>,
+  planEmpty: "計画の項目はありません",
+  exploreArgs: {
+    a: "前の文書",
+    b: "後の文書",
+    pattern: "パターン",
+    document_ids: "文書の絞り込み",
+    task: "任せた調査",
+    budget_share: "予算の割合",
+    ref: "参照",
+    start: "開始位置",
+    length: "字数",
+    items: "計画の項目数",
+  } as Record<string, string>,
   systemValues: {
+    requested_mode: { guided: "通常（聞き返しへの答え）", deep: "深く調べる" },
     // 続けて聞くを作らなかった理由（specs/028 R7）
     skipped: { user_setting: "利用者の設定でオフ", duplicate: "同じ呼び出しの繰り返し" },
     result: {

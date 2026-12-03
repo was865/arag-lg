@@ -37,9 +37,12 @@ export function activityOf(name: ToolName | undefined): Activity {
     case "expand":
     case "grade":
     case "web_search":
+    case "grep_sections":
       return "search";
     case "fetch_document":
     case "summarize":
+    case "read_note":
+    case "compare_documents":
       return "read";
     case "table_query":
     case "system_query":
@@ -54,6 +57,7 @@ export function activityOf(name: ToolName | undefined): Activity {
       return "write";
     case "review":
     case "verify":
+    case "update_plan":
       return "check";
     case "read_image":
       return "image";
