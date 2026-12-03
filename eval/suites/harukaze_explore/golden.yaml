@@ -1,0 +1,188 @@
+# 深く調べる（specs/039 R1・R17）の場面の題集。資料と KB は harukaze_mix のもの、社内システムは模擬（make up-mock）。
+# 状態: 案（2026-12-04）。まず「版の比較」と「文書とシステムの突き合わせ」（039 §5 Q3）。残りの場面は後で足す。
+# 値は eval/assets/harukaze_mix/docs の元の文書（w02・w03・e01・x01）と mock/systems の seed.py（MOCK_TODAY=2026-11-18）で確かめた。
+#   ERP の今の在庫（9/30 の棚卸 + 10〜11 月の入出庫）: P-1042 15・P-1043 3・P-2010 22・P-2011 7・P-3100 2・P-3120 1・
+#   P-4001 31・P-4002 0（廃棄）。発注点を下回るのは P-1043（3 < 4）と P-2011（7 < 12）。P-3120 は 1 = 1 で下回らない。
+# 採点は rubric（重みつき。arag.eval answer --judge <評価者>）が主で、key_facts は文字の一致の補助。
+# 準備: harukaze_mix を ingest・make up-mock・uv run python -m arag.cli eval-users --suite harukaze_systems
+# tags: version（版の比較）/ reconcile（文書とシステムの突き合わせ）/ ja / en
+suite: harukaze_explore
+kb_suite: harukaze_mix
+files_dir: eval/assets/harukaze_mix/docs
+users: eval/assets/harukaze_systems/users.yaml
+documents:
+- d01-仕様書_HP-300.pdf
+- d02-仕様書_HP-320.pdf
+- e01-Penang-HP-300-overhaul-procedure.docx
+- e02-Aster-Seals-SK-300-datasheet.pdf
+- p01-月次報告_2026-09.pptx
+- p02-工場紹介_浜松第二工場.pptx
+- p03-新人安全教育.pptx
+- s01-月次点検票_PM-04_走査.pdf
+- s02-支払条件変更のお知らせ_走査.pdf
+- w01-設備保全規程.docx
+- w02-HP-300分解手順書_第2版.docx
+- w03-HP-300分解手順書_第3版.docx
+- w04-品質会議議事録_2026-09.docx
+- x01-部品台帳.xlsx
+- x02-保守記録_2026-09.xlsx
+- x03-価格表_2026下期.xlsx
+thresholds: {}
+cases:
+# ── 版の比較 ──
+- id: ex-v01-all-changes
+  scenario: version_diff
+  query: HP-300 の分解手順書の第2版と第3版の違いをすべて挙げてください。
+  tags: [ja, version]
+  relevant_documents: [w02-HP-300分解手順書_第2版.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: ['52']
+  - any: [KG-5]
+  - any: ['0.05']
+  rubric:
+  - {fact: ケーシングボルトの締付トルクが 45 N·m から 52 N·m に上がった, weight: 2}
+  - {fact: グリスが KG-2 から KG-5 に変わった, weight: 2}
+  - {fact: Oリングとメカニカルシールを外して廃棄し、再使用しない（交換が必須になった）, weight: 2}
+  - {fact: 消耗品にシールキット SK-300（部品番号 P-1042）が加わった}
+  - {fact: 工具に Oリング挿入治具 J-14 が加わった}
+  - {fact: カップリングの芯出しの許容値が 0.10 mm から 0.05 mm に厳しくなった}
+  - {fact: 試運転が 10 分から 15 分になり、軸受温度 70℃ 以下の確認が加わった}
+  - {fact: 所要時間の目安が 90 分から 75 分になった}
+  - {fact: ケーシングボルトを 2 回に分けて締め付けるようになった, weight: 0.5}
+  - {fact: シールキットを使ったら部品台帳の在庫を 1 減らす記録が加わった, weight: 0.5}
+- id: ex-v02-assembly-only
+  scenario: version_diff
+  query: HP-300 の分解手順書で、組立の工程だけを比べると第2版から第3版で何が変わりましたか？
+  tags: [ja, version]
+  relevant_documents: [w02-HP-300分解手順書_第2版.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: ['52']
+  - any: ['15 分', '15分']
+  rubric:
+  - {fact: 締付トルクが 45 N·m から 52 N·m に上がり、2 回に分けて締め付けるようになった, weight: 2}
+  - {fact: 軸受に充填するグリスが KG-2 から KG-5 になった}
+  - {fact: シールキット SK-300 の新しい Oリングとメカニカルシールを治具 J-14 で取り付ける工程が加わった, weight: 2}
+  - {fact: 芯出しの許容値が 0.10 mm から 0.05 mm になった}
+  - {fact: 試運転が 10 分から 15 分になり、軸受温度 70℃ 以下の確認が加わった}
+- id: ex-v03-penang-vs-hamamatsu
+  scenario: version_diff
+  query: ペナン工場の HP-300 分解手順書は、浜松の第3版の手順書と比べて何が違いますか？同じ点も分けて教えてください。
+  tags: [ja, version, cross]
+  relevant_documents: [e01-Penang-HP-300-overhaul-procedure.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: ['70%', '70 %']
+  - any: [PN-QF-12]
+  rubric:
+  - {fact: 作業場の湿度が 70%RH 未満のときだけ作業し、高ければケーシングを開ける前に除湿機を 30 分以上動かす, weight: 2}
+  - {fact: シールキットは予備品室のキャビネット C-3 に保管する}
+  - {fact: ポンプを戻す前にシフトリーダーの承認（サイン）が要る}
+  - {fact: 記録は様式 PN-QF-12 に書き、停止時間を 24 時間以内に保守ログに入れる}
+  - {fact: 締付トルク 52 N·m・2 回に分けて対角に締める・グリス KG-5・シールキット SK-300 は浜松の第3版と同じ, weight: 2}
+  - {fact: ペナンの手順書に書いていないことは浜松の手順書（HS-PR-021）に従う, weight: 0.5}
+- id: ex-v04-what-to-prepare
+  scenario: version_diff
+  query: 第2版の手順書で HP-300 を分解整備していた人が第3版に切り替えるとき、新しく用意する工具・部品と、使わなくなるものは何ですか？
+  tags: [ja, version]
+  relevant_documents: [w02-HP-300分解手順書_第2版.docx, w03-HP-300分解手順書_第3版.docx]
+  acceptable_documents: [x01-部品台帳.xlsx]
+  key_facts:
+  - any: [J-14]
+  - any: [SK-300, P-1042]
+  rubric:
+  - {fact: Oリング挿入治具 J-14 を新しく用意する, weight: 2}
+  - {fact: シールキット SK-300（P-1042）を新しく用意する, weight: 2}
+  - {fact: グリスは KG-2 をやめて KG-5 を使う, weight: 2}
+  - {fact: 第2版の消耗品にあったガスケット一式は第3版の一覧に無い}
+  - {fact: トルクレンチ（20〜100 N·m）と軸受プーラーは両方の版で同じ, weight: 0.5}
+- id: ex-v05-en-all-changes
+  scenario: version_diff
+  query: List every change between the 2nd and 3rd editions of the HP-300 pump disassembly procedure.
+  tags: [en, version, cross]
+  relevant_documents: [w02-HP-300分解手順書_第2版.docx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: ['52']
+  - any: [KG-5]
+  rubric:
+  - {fact: casing bolt torque raised from 45 N·m to 52 N·m, weight: 2}
+  - {fact: grease changed from KG-2 to KG-5, weight: 2}
+  - {fact: O-rings and mechanical seals must be replaced (removed parts are discarded and not reused), weight: 2}
+  - {fact: seal kit SK-300 (P-1042) and O-ring insertion jig J-14 were added}
+  - {fact: coupling alignment tolerance tightened from 0.10 mm to 0.05 mm}
+  - {fact: test run extended from 10 to 15 minutes with a bearing temperature check of 70 °C or below}
+  - {fact: estimated work time reduced from 90 to 75 minutes}
+# ── 文書とシステムの突き合わせ ──
+- id: ex-r01-below-reorder
+  scenario: reconcile
+  query: 部品台帳の発注点と、ERP の今の在庫を突き合わせてください。発注点を下回っている部品はどれですか？
+  tags: [ja, reconcile]
+  as_user: seizo
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx]
+  key_facts:
+  - any: [MS-30, P-1043]
+  - any: [6309ZZ, P-2011]
+  rubric:
+  - {fact: メカニカルシール MS-30（P-1043）は今の在庫 3 で発注点 4 を下回っている, weight: 2}
+  - {fact: 軸受 6309ZZ（P-2011）は今の在庫 7 で発注点 12 を下回っている, weight: 2}
+  - {fact: シールキット SK-300（P-1042）は台帳（9/30）では 6 で下回っていたが、入荷して今は 15 で満たしている, weight: 1.5}
+  - {fact: 部品台帳は 2026 年 9 月 30 日時点、在庫は ERP の今の値という時点の違いを書いている}
+  - {fact: 羽根車 IM-320（P-3120）は在庫 1・発注点 1 で、下回ってはいない, weight: 0.5}
+- id: ex-r02-stock-changed
+  scenario: reconcile
+  query: 部品台帳（9月末）の在庫と、ERP の今の在庫で数が違う部品をすべて挙げて、それぞれ何個から何個になったか教えてください。
+  tags: [ja, reconcile]
+  as_user: seizo
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx]
+  key_facts:
+  - any: ['15']
+  - any: ['31']
+  rubric:
+  - {fact: シールキット SK-300（P-1042）は 6 から 15 になった, weight: 1.5}
+  - {fact: メカニカルシール MS-30（P-1043）は 4 から 3 になった}
+  - {fact: 軸受 6309ZZ（P-2011）は 9 から 7 になった}
+  - {fact: グリス KG-5（P-4001）は 35 から 31 になった}
+  - {fact: グリス KG-2（P-4002）は 12 から 0 になった（廃止のため廃棄）}
+  - {fact: 軸受 6308ZZ・羽根車 IM-300・羽根車 IM-320 は変わっていない, weight: 0.5}
+- id: ex-r03-master-mismatch
+  scenario: reconcile
+  query: 部品台帳と ERP の部品の情報を比べて、在庫の数以外に食い違っている項目はありますか？
+  tags: [ja, reconcile]
+  as_user: seizo
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx]
+  rubric:
+  - {fact: メカニカルシール MS-30（P-1043）の適用機種が、台帳では空欄、ERP では HP-300 / HP-320, weight: 2}
+  - {fact: グリス KG-2（P-4002）は台帳では「廃止予定」、ERP では「廃止」, weight: 2}
+  - {fact: 発注点・単価・仕入先は台帳と ERP で一致している}
+- id: ex-r04-orders-for-shortage
+  scenario: reconcile
+  query: 今、発注点を下回っている部品について、発注済みかどうかと入荷の見込みを教えてください。部品台帳の発注点を基準にしてください。
+  tags: [ja, reconcile]
+  as_user: kobai
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx]
+  key_facts:
+  - any: [PO-2026-0433]
+  - any: [PO-2026-0436]
+  rubric:
+  - {fact: メカニカルシール MS-30（P-1043）は PO-2026-0433 で 4 個を発注済み、納期は 11 月 28 日, weight: 2}
+  - {fact: 軸受 6309ZZ（P-2011）は PO-2026-0436 で 6 個を発注済み、納期は 11 月 17 日, weight: 2}
+  - {fact: PO-2026-0436 は納期（11/17）を過ぎているがまだ入荷していない, weight: 1.5}
+  - {fact: 発注どおり入荷すれば P-1043 は 7、P-2011 は 13 になり発注点を満たす, weight: 0.5}
+- id: ex-r05-sealkit-history
+  scenario: reconcile
+  query: シールキット SK-300 の在庫は、部品台帳の時点から今までにどう動きましたか？手順書の決まりと合っているかも確かめてください。
+  tags: [ja, reconcile]
+  as_user: seizo
+  expect_tools: [erp]
+  relevant_documents: [x01-部品台帳.xlsx, w03-HP-300分解手順書_第3版.docx]
+  key_facts:
+  - any: [PO-2026-0412]
+  - any: ['15']
+  rubric:
+  - {fact: 台帳（9/30）の在庫は 6 で発注点 10 を下回っていた}
+  - {fact: 10 月 20 日に PO-2026-0412 で 10 個入荷した, weight: 1.5}
+  - {fact: 10 月 27 日に HP-320 のシール交換で 1 個出庫した, weight: 1.5}
+  - {fact: 今の在庫は 15 で発注点を満たしている, weight: 1.5}
+  - {fact: 第3版の手順書はシールキットを使ったら部品台帳の在庫を 1 減らすと決めている}

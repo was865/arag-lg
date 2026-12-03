@@ -1,0 +1,7 @@
+# 保留の題（specs/039 R22）。調整に使わない。3 / 10 題。
+# arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。
+# answer --split dev で調整し、--split holdout で確かめる。
+cases:
+- ex-r01-below-reorder
+- ex-r04-orders-for-shortage
+- ex-v02-assembly-only
