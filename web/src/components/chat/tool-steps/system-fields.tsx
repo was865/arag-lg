@@ -12,8 +12,12 @@ export function SystemFields({ data, t }: { data: Record<string, unknown>; t: Di
   // 「最新にする」（mcp_refresh、specs/033 R17）: 取り直した表と変わった値
   const rec = data.record && typeof data.record === "object" ? recordFromOutput(data.record as Record<string, unknown>) : null;
   const changes = Array.isArray(data.changes) ? changeViews(data.changes) : null;
+  // 深く調べるの予算（budget_status・budget_final、specs/039 R16）: 使った量と上限を 1 行に
+  const budget = budgetText(data.limit, data.used, t);
+  if (budget) rows.push({ k: systemFieldLabel("budget", t), v: budget });
   for (const [k, v] of Object.entries(data)) {
     if (k === "kind" || v === null || v === undefined) continue;
+    if (budget && (k === "limit" || k === "used")) continue;
     if ((k === "record" && rec) || (k === "changes" && changes)) continue;
     if (typeof v === "string" && (v.length > 60 || v.includes("\n"))) texts.push([k, v]);
     else rows.push({ k: systemFieldLabel(k, t), v: systemValueLabel(k, v, t) });
@@ -111,9 +115,23 @@ export function systemValueLabel(key: string, v: unknown, t: Dictionary): string
     return v.length ? v.map((x) => names[x] ?? x).join("・") : "—";
   }
   if (typeof v === "boolean" && names?.[String(v)]) return names[String(v)];
+  // 予算の消費の割合（0.25 → 25%）
+  if (key === "mark" && typeof v === "number") return `${Math.round(v * 100)}%`;
   return typeof v === "string" && names?.[v] ? names[v] : systemFieldValue(v, t.chat.droppedReasons, t.chat.pruneLabels);
 }
 
 export function systemFieldLabel(key: string, t: Dictionary): string {
   return (t.chat.systemFields as Record<string, string>)[key] ?? key;
+}
+
+/** 予算の使った量と上限（"トークン 52,000 / 200,000・時間（秒） 120 / 600・…"）。 */
+export function budgetText(limit: unknown, used: unknown, t: Dictionary): string | null {
+  if (!limit || !used || typeof limit !== "object" || typeof used !== "object") return null;
+  const l = limit as Record<string, unknown>;
+  const u = used as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString("ja-JP") : String(v ?? "—"));
+  return ["tokens", "seconds", "calls"]
+    .filter((k) => k in l)
+    .map((k) => `${t.chat.budgetParts[k] ?? k} ${n(u[k])} / ${n(l[k])}`)
+    .join("・");
 }

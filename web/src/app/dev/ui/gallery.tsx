@@ -27,6 +27,7 @@ import { SystemCallView } from "@/components/chat/tool-steps/system-call";
 import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
 import { TimeCompare } from "@/components/chat/time-compare";
+import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
 import { changeViews } from "@/lib/chat/system-changes";
 import type { Source } from "@/lib/types";
 import { SYSTEM_META } from "@/lib/file-types";
@@ -498,6 +499,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </Card>
       </Block>
 
+      <Block title="深く調べる（入力欄の切り替え・実行中の計画と予算・順番待ち・勧め。specs/039）">
+        <DeepSamples />
+      </Block>
       <Block title="グループ化した一覧">
         <ListGroup title="ナレッジベース" footer="閲覧できるメンバーだけが検索結果に出ます。">
           <ListField label="公開範囲" hint="このナレッジベースを閲覧できる人">
@@ -522,6 +526,41 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </ListGroup>
       </Block>
     </section>
+  );
+}
+
+function DeepSamples() {
+  const [on, setOn] = useState(false);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <DeepToggle on={on} onChange={setOn} />
+        <DeepToggle on onChange={() => {}} />
+        <DeepToggle on={false} onChange={() => {}} disabled />
+      </div>
+      <DeepProgressPanel progress={{ queue: 2, plan: [], budget: null, delegates: 0 }} />
+      <DeepProgressPanel
+        progress={{
+          plan: [
+            { text: "第 2 版と第 3 版の手順書を比べる", status: "done" },
+            { text: "変わったトルク値を部品台帳と突き合わせる", status: "doing" },
+            { text: "ERP の在庫で影響する品番を洗い出す", status: "todo" },
+            { text: "旧点検表の確認", status: "dropped" },
+          ],
+          budget: { limit: { tokens: 200000 }, used: { tokens: 92000 }, fraction: 0.46, final: false },
+          delegates: 2,
+        }}
+      />
+      <DeepProgressPanel
+        progress={{
+          plan: [{ text: "まとめる", status: "doing" }],
+          budget: { limit: { tokens: 200000 }, used: { tokens: 176000 }, fraction: 0.88, final: true },
+          delegates: 0,
+        }}
+      />
+      <DeepOffer kind="suggest" onDeep={() => {}} />
+      <DeepOffer kind="fallback" onDeep={() => {}} />
+    </div>
   );
 }
 

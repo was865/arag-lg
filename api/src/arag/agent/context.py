@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -44,6 +44,17 @@ class RunStats:
     # 見張りが何もせず通した回数（ステップの ID を周回ごとに分ける。specs/029 T41）
     guard_passes: int = 0
     empty_failed: bool = False
+    # 深く調べるで、予算が尽きかけてツールを外し、回答を求めた（specs/039 R6）
+    budget_final: bool = False
+    # 同じ呼び出し（実行しなかった繰り返し）が続いた回数。実行したら 0 に戻す
+    duplicate_streak: int = 0
+    # 深く調べるで、同じ呼び出しを続けて繰り返したので、ツールを外して回答を求めた
+    repeat_final: bool = False
+    # 子の調査（specs/039 R9）が使ったトークンとツールの呼び出し数。親の予算と利用量に足す
+    # （子は親のストリームの外で動くので、runner のトークンの集計に入らない）
+    child_tokens_in: int = 0
+    child_tokens_out: int = 0
+    child_calls: int = 0
 
     @property
     def reviews(self) -> int:
@@ -54,6 +65,55 @@ class RunStats:
 
     def count_review(self, kind: str) -> None:
         self.review_counts[kind] = self.reviewed(kind) + 1
+
+
+@dataclass(frozen=True, slots=True)
+class DeepBudget:
+    """深く調べるの予算（specs/039 R6・Q2）。トークン（入力 + 出力）・経過秒・ツールの呼び出し数。"""
+
+    tokens: int = 200_000
+    seconds: int = 600
+    calls: int = 80
+
+    # 管理者が変えられる範囲（Q2）
+    LIMITS: ClassVar[dict[str, tuple[int, int]]] = {
+        "tokens": (20_000, 1_000_000),
+        "seconds": (60, 1800),
+        "calls": (10, 200),
+    }
+
+    @classmethod
+    def clamped(cls, *, tokens: int, seconds: int, calls: int) -> "DeepBudget":
+        def c(k: str, v: int) -> int:
+            lo, hi = cls.LIMITS[k]
+            return max(lo, min(hi, int(v)))
+
+        return cls(tokens=c("tokens", tokens), seconds=c("seconds", seconds), calls=c("calls", calls))
+
+    def used_fraction(self, used: dict[str, Any], *, now: float) -> float:
+        """使った割合（3 つのうち最も大きいもの）。"""
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        return max(
+            float(used.get("tokens", 0)) / self.tokens,
+            elapsed / self.seconds,
+            float(used.get("calls", 0)) / self.calls,
+        )
+
+    def share(self, used: dict[str, Any], share: float, *, now: float) -> "DeepBudget":
+        """子の調査に渡す予算（残りの share。時間は残りすべて。specs/039 R9）。"""
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        return DeepBudget(
+            tokens=max(1000, int((self.tokens - int(used.get("tokens", 0))) * share)),
+            seconds=max(30, int(self.seconds - elapsed)),
+            calls=max(3, int((self.calls - int(used.get("calls", 0))) * share)),
+        )
+
+    def remaining_text(self, used: dict[str, Any], *, now: float) -> str:
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        tokens = max(0, self.tokens - int(used.get("tokens", 0)))
+        minutes = max(0.0, (self.seconds - elapsed) / 60)
+        calls = max(0, self.calls - int(used.get("calls", 0)))
+        return f"約 {tokens:,} トークン・{minutes:.1f} 分・ツール {calls} 回"
 
 
 @dataclass
@@ -85,6 +145,9 @@ class Completion:
     steps: list[dict[str, Any]] = field(default_factory=list)
     # 聞き返し（ask_user）の選択肢。続けて聞く候補の代わりに出す（specs/031 R7）
     suggestions: list[str] = field(default_factory=list)
+    # 「深く調べる」を勧めるか（specs/039 R3・R4）。suggest: 探索の質問（回答の上）・
+    # fallback: 資料なし・確認を使い切った（回答の下）・None: 出さない
+    deep_offer: str | None = None
 
 
 @dataclass
@@ -153,6 +216,13 @@ class RunContext:
     document_ids: list[uuid.UUID] | None = None
     include_archived: bool = False
     cfg: AgentCfg = field(default_factory=AgentCfg)
+    # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
+    mode: str = "guided"
+    budget: DeepBudget = field(default_factory=DeepBudget)
+    # 子の調査の実行文脈か（聞き返し・子の調査はできない。specs/039 R9）
+    child: bool = False
+    # 同時に動かす子の調査の数の枠（run ごと。最初の delegate で作る）
+    delegate_slots: Any = None
     registry: CitationRegistry = field(default_factory=CitationRegistry)
     utility_model: BaseChatModel | None = None
     stats: RunStats = field(default_factory=RunStats)
@@ -164,6 +234,11 @@ class RunContext:
     model_label: str = ""
     # このターンで失敗した table_query の指定（source・where・compute・table）→ 返した誤り（specs/026 T12）
     table_failures: dict[tuple[str, str, str, int], str] = field(default_factory=dict)
+    # 退避した結果に振った最後の番号（並行のツールで番号が重ならないよう、状態とは別に数える。specs/039 R8）
+    notes_used: int = 0
+    # ツールの記録（ステップの出力）に足す構造（呼び出し ID → {..., summary?}）。
+    # 深く調べるのツールが使う（specs/039）
+    tool_extras: dict[str, dict[str, Any]] = field(default_factory=dict)
     # table_query の結果の構造（ツールの呼び出し ID → table.summarize）。記録にだけ出す（specs/028 T8）
     table_outputs: dict[str, dict[str, Any]] = field(default_factory=dict)
     # 最初の検索の結果の文（understand と primer_search の間で渡す。会話の状態には入れない）

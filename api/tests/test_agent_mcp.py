@@ -594,3 +594,12 @@ def test_called_tools_survive_history_summary() -> None:
     c.tool_seen.update({'erp__list_below_reorder:{"without_orders": true}', 'search:{"query": "x"}'})
     msg = ToolMessage(content="x", tool_call_id="1", name="directory__find_people")
     assert draft_of(c, [msg], "").mcp_called == {"erp__list_below_reorder", "directory__find_people"}
+
+
+def test_deep_turns_get_their_own_system_call_limit() -> None:
+    """深く調べるは全体の予算で止めるので、社内システムの回数を広くとる（039。突き合わせで部品ごとに呼ぶ）。"""
+    from arag.agent.runner import McpDeps, mcp_call_limit
+
+    deps = McpDeps(identity_key="", box=None, max_calls=6, deep_max_calls=30)
+    assert mcp_call_limit(deps, "guided") == 6
+    assert mcp_call_limit(deps, "deep") == 30

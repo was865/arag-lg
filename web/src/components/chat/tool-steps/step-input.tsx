@@ -4,6 +4,7 @@ import type { ToolCall } from "@/lib/types";
 import type { Dictionary } from "@/i18n/dictionary";
 import { KeyValueGrid, ModelBlock, boxCls, preCls, sectionLabelCls } from "./shared";
 import { SystemFields } from "./system-fields";
+import { EXPLORE_TOOLS, ExploreInput } from "./output-explore";
 
 export function ToolInputBlock({ step, t }: { step: ToolCall; t: Dictionary }) {
   if ((step.name === "reasoning" || step.name === "answer") && typeof step.input.model === "string") {
@@ -14,6 +15,7 @@ export function ToolInputBlock({ step, t }: { step: ToolCall; t: Dictionary }) {
   }
   // 聞き返し（specs/031）: 問いと選択肢を読める形で
   if (step.name === "system" || step.name === "ask_user") return <SystemFields data={step.input} t={t} />;
+  if (EXPLORE_TOOLS.has(step.name)) return <ExploreInput step={step} t={t} />;
   if (step.name === "understand" && typeof step.input.question === "string") {
     return <div className={cn(boxCls, "whitespace-pre-wrap break-words")}>{step.input.question}</div>;
   }

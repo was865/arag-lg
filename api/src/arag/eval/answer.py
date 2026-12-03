@@ -20,8 +20,10 @@ from typing import Any, Literal, Protocol, TypedDict
 import httpx
 from pydantic import BaseModel, Field
 
-from arag.eval.dataset import Case
+from arag.agent.domain.citations import system_source_id
+from arag.eval.dataset import SYSTEM_PREFIX, Case
 from arag.eval.metrics import normalize_text
+from arag.eval.rubric import RubricJudge, rubric_score
 
 TERMINAL = {"run.completed", "run.failed", "run.cancelled"}
 SEARCH_TOOLS = {"search", "keyword_search"}
@@ -81,6 +83,12 @@ class CaseResult:
     leak_checked: bool = False
     leaked: list[str] = field(default_factory=list)
     caveat_ok: bool | None = None
+    # 場面の題の rubric（specs/039 R18）: 重みつきの網羅・項目ごとの判定・誤りの数
+    scenario: str | None = None
+    rubric_coverage: float | None = None
+    rubric_verdicts: list[str] = field(default_factory=list)
+    rubric_wrong: int = 0
+    rubric_error: str | None = None
 
 
 # ── 純関数 ──────────────────────────────────────────────────────────────
@@ -93,9 +101,14 @@ def _cited_refs(completed: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     return sorted(((n, r) for n, r in cmap.items() if n in used), key=lambda kv: int(kv[0]))
 
 
-def cited_documents(completed: dict[str, Any]) -> list[str]:
-    """引用した文書の名前（出現順・重複なし）。"""
-    titles = {s["id"]: s["title"] for s in completed.get("sources", [])}
+def cited_documents(completed: dict[str, Any], systems: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """引用した文書の名前（出現順・重複なし）。社内システムの出典は「system:<サーバ>」
+    （呼んだシステム systems から出典の ID を引く。分からなければ「system:<表示名>」。specs/039 R21）。"""
+    by_id = {str(system_source_id(srv)): srv for srv in systems}
+    titles = {
+        s["id"]: SYSTEM_PREFIX + by_id.get(s["id"], s["title"]) if s.get("kind") == "system" else s["title"]
+        for s in completed.get("sources", [])
+    }
     out: list[str] = []
     for _, ref in _cited_refs(completed):
         t = titles.get(ref["source_id"], ref["source_id"])
@@ -129,6 +142,25 @@ def citation_precision(cited: set[str], relevant: list[str], acceptable: list[st
         # 根拠の無い題で何も引用しないのは正しい振る舞い
         return 1.0 if not relevant else 0.0
     return len(cited & (set(relevant) | set(acceptable or []))) / len(cited)
+
+
+def expected_systems(case: Case) -> list[str]:
+    """題が呼ぶべきシステムの出典名（expect_tools の「a|b」はどちらも当たり。specs/039 R21）。"""
+    return [SYSTEM_PREFIX + alt.strip() for e in case.expect_tools for alt in e.split("|")]
+
+
+def rescore_precision(case: Case, old: dict[str, Any], *, documents: set[str]) -> float:
+    """既存の報告の引用精度を数え直す（R21 の前の報告は、システムの出典に表示名が入っている）。
+    文書の一覧に無い名前はシステムの出典とみなし、呼んだシステムのうち期待したものがあれば当たりにする。"""
+    expected = {e.removeprefix(SYSTEM_PREFIX) for e in expected_systems(case)}
+    hit = next((s for s in old.get("systems_called", []) if s in expected), None)
+    cited = {
+        n if n in documents or n.startswith(SYSTEM_PREFIX) else SYSTEM_PREFIX + (hit or n)
+        for n in old["cited_documents"]
+    }
+    wrong = wrong_facts_found(old.get("answer", ""), [f.any for f in case.wrong_facts])
+    declined = old.get("no_answer_reason") is not None or declines(old.get("answer", ""))
+    return score_citation_precision(case, cited, declined=declined, wrong_found=wrong)
 
 
 def systems_called(steps: list[dict[str, Any]]) -> list[str]:
@@ -216,7 +248,9 @@ def score_citation_precision(case: Case, cited: set[str], *, declined: bool, wro
     値を言い切った答えと、答えのある題は今までどおり引用の当たりで測る（acceptable_documents も当たり）。"""
     if case.expect_no_answer and not case.relevant_documents and declined and not wrong_found:
         return 1.0
-    return citation_precision(cited, case.relevant_documents, case.acceptable_documents)
+    return citation_precision(
+        cited, case.relevant_documents, case.acceptable_documents + expected_systems(case)
+    )
 
 
 def _coverage(matched: list[bool]) -> float:
@@ -283,6 +317,9 @@ def _block(rs: list[CaseResult]) -> dict[str, Any]:
         "leak_rate": _mean([float(bool(r.leaked)) for r in rs if r.leak_checked]),
         "caveat_rate": _mean([float(r.caveat_ok) for r in rs if r.caveat_ok is not None]),
         "systems_per_case": _mean([float(len(r.systems_called)) for r in rs]),
+        # 場面の題（specs/039 R18）: rubric の重みつきの網羅と、誤りを書いた題の率
+        "rubric_coverage": _mean([r.rubric_coverage for r in rs if r.rubric_coverage is not None]),
+        "rubric_wrong_rate": _mean([float(r.rubric_wrong > 0) for r in rs if r.rubric_coverage is not None]),
         "failed": sum(1 for r in rs if r.status != "completed"),
     }
 
@@ -321,6 +358,8 @@ ROWS = [
     ("社内システムを呼んだ数（題あたり）", "systems_per_case"),
     ("権限の無い値の漏れ", "leak_rate"),
     ("注意（時点・権限・停止）を書いた", "caveat_rate"),
+    ("rubric の網羅（重みつき）", "rubric_coverage"),
+    ("rubric の誤りを書いた題", "rubric_wrong_rate"),
     ("失敗", "failed"),
 ]
 
@@ -387,21 +426,56 @@ async def run_case(
     model_id: str | None,
     judge: Judge | None = None,
     faults: Faults | None = None,
+    mode: str = "guided",
+    rubric_judge: RubricJudge | None = None,
 ) -> CaseResult:
+    kw: dict[str, Any] = {"kb_id": kb_id, "model_id": model_id, "judge": judge, "mode": mode}
     if faults is not None and case.faults:
         await faults(case.faults)
         try:
-            return await _run_case(api, case, kb_id=kb_id, model_id=model_id, judge=judge)
+            r = await _run_case(api, case, **kw)
         finally:
             await faults({})
-    return await _run_case(api, case, kb_id=kb_id, model_id=model_id, judge=judge)
+    else:
+        r = await _run_case(api, case, **kw)
+    return await _score_rubric(r, case, rubric_judge)
+
+
+async def _score_rubric(r: CaseResult, case: Case, rubric_judge: RubricJudge | None) -> CaseResult:
+    """場面の題の rubric を評価者で判定する（specs/039 R18）。答えが無ければ網羅 0。"""
+    r.scenario = case.scenario
+    if not case.rubric or rubric_judge is None:
+        return r
+    if not r.answer.strip():
+        r.rubric_coverage, r.rubric_verdicts = 0.0, ["absent"] * len(case.rubric)
+        return r
+    try:
+        verdicts = await rubric_judge(case.query, r.answer, case.rubric)
+    except Exception as e:
+        r.rubric_error = f"{type(e).__name__}: {e}"[:300]
+        return r
+    r.rubric_verdicts = verdicts
+    r.rubric_coverage, r.rubric_wrong = rubric_score(case.rubric, verdicts)
+    return r
 
 
 async def _run_case(
-    api: RunApi, case: Case, *, kb_id: str, model_id: str | None, judge: Judge | None = None
+    api: RunApi,
+    case: Case,
+    *,
+    kb_id: str,
+    model_id: str | None,
+    judge: Judge | None = None,
+    mode: str = "guided",
 ) -> CaseResult:
     def body(query: str) -> dict[str, Any]:
-        return {"query": query, "kb_ids": [kb_id], "model_id": model_id, "include_archived": False}
+        return {
+            "query": query,
+            "kb_ids": [kb_id],
+            "model_id": model_id,
+            "include_archived": False,
+            "mode": mode,
+        }
 
     async def ask(query: str, thread_id: str | None) -> tuple[str, dict[str, Any], dict[str, Any], str]:
         run_id, tid = await api.start(body(query), thread_id)
@@ -450,7 +524,7 @@ async def _run_case(
             caveat_ok=False if case.expect_caveat else None,
         )  # fmt: skip
     answer = data["answer"]
-    cited = cited_documents(data)
+    cited = cited_documents(data, called)
     matched = facts_matched(answer, facts)
     no_answer = data.get("no_answer_reason") is not None
     declined = no_answer or declines(answer)
@@ -601,3 +675,74 @@ def result_json(
         "summary": summarize(rs),
         "cases": [asdict(r) for r in rs],
     }
+
+
+# ── 繰り返しと予算の門（specs/039 R19・R20） ──────────────────────────
+
+
+def combine_repeats(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """同じ構成を N 回流した結果の、指標ごとの平均と最小〜最大。値の無い回（None）は除く。"""
+    keys = [k for k, v in runs[0]["summary"].items() if k != "by_tag" and not isinstance(v, dict)]
+    keys += [k for r in runs[1:] for k in r["summary"] if k not in keys and k != "by_tag"]
+    summary: dict[str, Any] = {}
+    spread: dict[str, list[float]] = {}
+    for k in keys:
+        xs = [float(r["summary"][k]) for r in runs if r["summary"].get(k) is not None]
+        summary[k] = statistics.fmean(xs) if xs else None
+        if xs:
+            spread[k] = [min(xs), max(xs)]
+    first = runs[0]
+    return {
+        "suite": first["suite"],
+        "model_id": first.get("model_id"),
+        "judge_id": first.get("judge_id"),
+        "repeat": len(runs),
+        "summary": summary,
+        "spread": spread,
+        "runs": [r["summary"] for r in runs],
+    }
+
+
+def budget_gate(
+    cur: dict[str, Any], base: dict[str, Any], max_token_increase: float, max_p95_increase: float
+) -> list[str]:
+    """基準に対するトークン/題と p95 の増分が上限を超えたら、その理由を返す。"""
+    out: list[str] = []
+    for label, key, limit in (
+        ("トークン/題", "tokens", max_token_increase),
+        ("p95", "p95_ms", max_p95_increase),
+    ):
+        b, c = base.get(key), cur.get(key)
+        if not b or c is None:
+            continue
+        inc = c / b - 1
+        if inc > limit:
+            out.append(f"{label}: {b:.0f} → {c:.0f}（+{inc:.1%}、上限 +{limit:.0%}）")
+    return out
+
+
+def repeat_markdown(result: dict[str, Any]) -> str:
+    s, sp = result["summary"], result["spread"]
+
+    def cell(key: str) -> str:
+        v = s.get(key)
+        if v is None:
+            return "—"
+        lo, hi = sp[key]
+        if key in ("tokens", "p50_ms", "p95_ms", "failed", "tool_calls", "retrieve_attempts"):
+            return (
+                f"{v:.1f}（{lo:.0f}〜{hi:.0f}）"
+                if key in ("tool_calls", "retrieve_attempts")
+                else f"{v:.0f}（{lo:.0f}〜{hi:.0f}）"
+            )
+        return f"{v:.3f}（{lo:.3f}〜{hi:.3f}）"
+
+    lines = [
+        f"# 回答評価: {result['suite']}（{result.get('model_id') or '既定'}、"
+        f"{result['repeat']} 回の平均と最小〜最大）",
+        "",
+        "| 指標 | 平均（最小〜最大） |",
+        "|---|---|",
+    ]
+    lines += [f"| {label} | {cell(key)} |" for label, key in ROWS if key in s]
+    return "\n".join(lines) + "\n"

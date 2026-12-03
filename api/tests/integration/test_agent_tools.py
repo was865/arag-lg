@@ -255,6 +255,29 @@ async def test_table_query_reads_the_section_table(
     assert other is not None and "表はありません" in await op_table_query(ctx, other.group(1))
 
 
+async def test_table_query_takes_a_document_name_or_id(
+    world: World, sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex
+) -> None:
+    """list_documents で見た文書名・文書 ID でも、その文書の表のある最初の章を集計する（specs/039）。"""
+    ctx = make_ctx(sessionmaker, qdrant_index)
+    outline = await op_get_outline(ctx, world.doc_a)
+    sec_id = re.search(r"補足.*ID: ([0-9a-f-]{36})", outline)
+    assert sec_id is not None
+    async with sessionmaker() as s, s.begin():
+        sec = await s.get(Section, uuid.UUID(sec_id.group(1)))
+        assert sec is not None
+        sec.text = "価格\n\n| 機種 | 価格 |\n|---|---|\n| A | 100 |\n| B | 200 |\n"
+    by_name = await op_table_query(ctx, "a.md", "価格 > 150")
+    assert '文書="a.md"' in by_name and "| B | 200 |" in by_name and "| A | 100 |" not in by_name
+    assert "| B | 200 |" in await op_table_query(
+        make_ctx(sessionmaker, qdrant_index), world.doc_a, "価格 > 150"
+    )
+    # 見えない利用者には文書名でも出さない。表の無い文書・当てはまらない名前は案内する
+    bob = make_ctx(sessionmaker, qdrant_index, p=Principal(user_id="bob"))
+    assert "| B | 200 |" not in await op_table_query(bob, "a.md", "価格 > 150")
+    assert "見つかりません" in await op_table_query(ctx, "存在しない文書")
+
+
 async def test_table_query_errors_guide_and_repeated_failures_are_blocked(
     world: World, sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex
 ) -> None:
@@ -330,3 +353,37 @@ async def test_find_named_documents_resolves_names_written_in_the_question(
     # 見えない文書は決めない
     bob = make_ctx(sessionmaker, qdrant_index, p=Principal(user_id="bob"))
     assert await find_named_documents(bob, "a.md を要約して") == []
+
+
+# ── 深く調べるの道具（specs/039 R10）: SQL の実装 ──
+
+
+async def test_grep_sections_finds_only_visible_documents(
+    sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex, world: World
+) -> None:
+    ctx = make_ctx(sessionmaker, qdrant_index)
+    out = await ops.op_grep_sections(ctx, r"MX-1\d")
+    # 自分の文書と全社の文書は出る。ボブの私的メモ・アーカイブ・削除済みは出ない
+    assert "a.md" in out.text and "org.md" in out.text
+    assert "秘密メモ" not in out.text and "旧規程" not in out.text and "古い記録" not in out.text
+    assert out.materials >= 2
+    # 文書を絞る
+    only = await ops.op_grep_sections(ctx, "MX-17", [world.doc_org])
+    assert "org.md" in only.text and "a.md" not in only.text
+    # Postgres の正規表現として読めないものは、理由を返す（例外にしない）
+    bad = await ops.op_grep_sections(ctx, r"(?P<x>MX)-17")
+    assert "探せませんでした" in bad.text or "使えません" in bad.text
+
+
+async def test_list_filtered_by_kind_and_date(
+    sessionmaker: async_sessionmaker[AsyncSession], qdrant_index: QdrantIndex, world: World
+) -> None:
+    ctx = make_ctx(sessionmaker, qdrant_index)
+    md = (await ops.op_list_filtered(ctx, kind="md")).text
+    assert "a.md" in md and "org.md" in md and "bob.md" not in md
+    assert "当てはまる文書はありません" in (await ops.op_list_filtered(ctx, kind="pdf")).text
+    # 名前で見つからなければ、本文を探す道具を案内する（同じ呼び出しの繰り返しを防ぐ）
+    assert "grep_sections" in (await ops.op_list_filtered(ctx, query="存在しない語")).text
+    assert (
+        "当てはまる文書はありません" in (await ops.op_list_filtered(ctx, registered_after="2999-01-01")).text
+    )

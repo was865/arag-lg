@@ -80,7 +80,13 @@ export type ToolName =
   | "web_search"
   | "python_sandbox"
   | "sql_query"
-  | "work_calendar";
+  | "work_calendar"
+  // 深く調べる（specs/039）
+  | "update_plan"
+  | "read_note"
+  | "delegate"
+  | "compare_documents"
+  | "grep_sections";
 
 export interface RerankHit {
   id: string;
@@ -181,6 +187,12 @@ export interface Turn {
   unsaved?: boolean;
   /** 失敗したときの説明（日本語）。 */
   error?: string;
+  /** 深く調べた（調べている）ターンか（specs/039）。 */
+  mode?: "guided" | "deep";
+  /** 「深く調べる」の勧め（suggest: 探索の質問 / fallback: 通常の流れで答えきれなかった。039 R3・R4） */
+  deepOffer?: "suggest" | "fallback" | null;
+  /** 深く調べるが同時の枠の空きを待っている順番（1 から。始まったら消える。039 R14） */
+  queuePosition?: number;
 }
 
 // ── Models / prompts / scope ────────────────────────────────────────────────

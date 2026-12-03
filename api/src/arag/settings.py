@@ -116,3 +116,13 @@ class Settings(BaseSettings):
     run_events_ttl_sec: int = 3600
     rate_limit_runs_per_min: int = 20
     monthly_token_limit: int = 0  # 0 は無制限
+    # 深く調べるの予算（specs/039 R6・Q2）。範囲の外は丸める（トークン 20k〜1M・60〜1800 秒・10〜200 回）
+    deep_budget_tokens: int = 200_000
+    deep_budget_seconds: int = 600
+    deep_budget_calls: int = 80
+    # 深く調べるの 1 ターンで社内システムを呼べる回数（導く流れは mcp_max_calls）
+    deep_mcp_max_calls: int = 30
+    # runner ごとの深く調べるの同時の数（通常の質問の run_concurrency とは別の枠。specs/039 R14）
+    deep_concurrency: int = 2
+    # 深く調べるが runner の停止で中断したとき、続きから動かし直す回数の上限（R12）
+    deep_resume_max: int = 3

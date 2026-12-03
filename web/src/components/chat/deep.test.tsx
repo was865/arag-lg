@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
+import { LocaleProvider } from "@/i18n/context";
+import { ja } from "@/i18n/locales/ja";
+
+function r(node: React.ReactNode) {
+  return renderToStaticMarkup(
+    <LocaleProvider locale="ja" dict={ja}>
+      {node}
+    </LocaleProvider>,
+  );
+}
+
+describe("深く調べるの部品（specs/039）", () => {
+  it("切り替えは押した状態を aria-pressed で伝える", () => {
+    expect(r(<DeepToggle on onChange={() => {}} />)).toContain('aria-pressed="true"');
+    expect(r(<DeepToggle on={false} onChange={() => {}} />)).toContain('aria-pressed="false"');
+  });
+
+  it("順番待ちのあいだは順番だけを出す", () => {
+    const html = r(<DeepProgressPanel progress={{ queue: 3, plan: [], budget: null, delegates: 0 }} />);
+    expect(html).toContain("順番待ち（3 番目）");
+    expect(html).not.toContain("計画");
+  });
+
+  it("計画の状態・予算の割合・子の調査の数を出す", () => {
+    const html = r(
+      <DeepProgressPanel
+        progress={{
+          plan: [
+            { text: "版を比べる", status: "done" },
+            { text: "在庫と突き合わせる", status: "doing" },
+          ],
+          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false },
+          delegates: 2,
+        }}
+      />,
+    );
+    expect(html).toContain("済み");
+    expect(html).toContain("調べ中");
+    expect(html).toContain("46%");
+    expect(html).toContain('aria-valuenow="46"');
+    expect(html).toContain("子の調査 2 件");
+  });
+
+  it("勧めは種類ごとの文とボタンを出す", () => {
+    expect(r(<DeepOffer kind="fallback" onDeep={() => {}} />)).toContain("答えきれませんでした");
+    expect(r(<DeepOffer kind="suggest" onDeep={() => {}} />)).toContain("突き合わせる質問です");
+  });
+});

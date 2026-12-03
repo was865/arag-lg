@@ -23,7 +23,9 @@ HISTORY_ANSWER_CHARS = 300
 HISTORY_DOCS_MAX = 5
 TIMEOUT_SEC = 15.0
 
-Kind = Literal["docs", "chat"]
+# explore: 開かれた・何段も調べる質問（specs/039 R1・R3）。
+# 導く流れでは docs と同じに扱い、深く調べるを勧めるだけ
+Kind = Literal["docs", "chat", "explore"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,17 +63,18 @@ def parse(text: str, question: str) -> Understanding:
         return fallback(question, "JSON を読めない", text)
     if not isinstance(data, dict):
         return fallback(question, "JSON がオブジェクトでない", text)
-    kind: Kind = "chat" if data.get("kind") == "chat" else "docs"
+    raw_kind = data.get("kind")
+    kind: Kind = raw_kind if raw_kind in ("chat", "explore") else "docs"
     queries: list[str] = []
     raw_queries = data.get("queries")
     for q in raw_queries if isinstance(raw_queries, list) else []:
         if isinstance(q, str) and (q := q.strip()[:QUERY_MAX_CHARS]) and q not in queries:
             queries.append(q)
-    if kind == "docs" and not queries:
+    if kind != "chat" and not queries:
         queries = [question.strip()[:QUERY_MAX_CHARS]]
     return Understanding(
         kind=kind,
-        queries=tuple(queries[:MAX_QUERIES]) if kind == "docs" else (),
+        queries=tuple(queries[:MAX_QUERIES]) if kind != "chat" else (),
         table=data.get("table") is True,
         refers_prior=data.get("refers_prior") is True,
         raw=text,

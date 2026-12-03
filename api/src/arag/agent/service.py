@@ -1,7 +1,7 @@
 """スレッドと run の作成・取得（specs/005-agent R1〜R6・R26・R27）。"""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select, text
@@ -28,6 +28,10 @@ class QueryImageIn(BaseModel):
 class RunRequest(BaseModel):
     query: str
     model_id: str | None = None
+    # 導く流れ（guided）か、深く調べる（deep。specs/039 R2）か
+    mode: Literal["guided", "deep"] = "guided"
+    # 深く調べるで、今月の残りが予算より少なくても、残りの分で始めることを利用者が確かめた（specs/039 R15）
+    confirm_partial: bool = False
     kb_ids: list[uuid.UUID] | None = None
     include_archived: bool = False
     document_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
@@ -85,6 +89,7 @@ async def create_run(
     req: RunRequest,
     model_id: str,
     image: dict[str, Any] | None = None,
+    budget_tokens: int | None = None,
 ) -> tuple[Thread, Run]:
     """run を queued で作る（コミットは呼び出し側）。分岐なら対象ターンの位置と checkpoint を覚える。"""
     if thread is None:
@@ -113,12 +118,15 @@ async def create_run(
             "kb_ids": [str(k) for k in req.kb_ids] if req.kb_ids is not None else None,
             "document_ids": [str(d) for d in req.document_ids] if req.document_ids is not None else None,
             "include_archived": req.include_archived,
+            "mode": req.mode,
             "agent_cfg": cfg.as_dict(),
             "ordinal": ordinal,
             "branch": branch,
             "branch_checkpoint_id": branch_ckpt,
             "principal": {"user_id": p.user_id, "role": p.role, "email": p.email},
             **({"image": image} if image else {}),
+            # 今月の残りに合わせて減らした深く調べるのトークンの予算（specs/039 R15）
+            **({"budget_tokens": budget_tokens} if budget_tokens is not None else {}),
         },
     )
     try:

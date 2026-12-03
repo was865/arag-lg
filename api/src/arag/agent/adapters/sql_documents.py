@@ -1,17 +1,21 @@
 """文書の読み出しの口（DocumentStore）の SQLAlchemy の実装（specs/037 R11）。"""
 
 import uuid
+from datetime import date
 from typing import Any
 
-from sqlalchemy import String, and_, bindparam, func, literal_column, or_, select
+from sqlalchemy import String, and_, bindparam, func, literal_column, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql import Select
 
 from arag.agent.documents import Listing
 from arag.auth.principal import Principal
-from arag.db.models import Content, Document, Section
+from arag.db.models import Content, Document, Folder, Section
 from arag.search.schemas import SearchRequest
 from arag.search.scope import Scope, resolve_scope
+
+# grep_sections の打ち切り（正規表現の時間を限る。specs/039 R10）
+GREP_TIMEOUT = "3s"
 
 
 class SqlDocumentStore:
@@ -66,6 +70,69 @@ class SqlDocumentStore:
                 q = q.where(Document.filename.ilike(f"%{query.strip()}%"))
             rows = (await s.execute(q)).all()
         return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status) for r in rows]
+
+    async def list_filtered(
+        self,
+        query: str | None,
+        limit: int,
+        *,
+        kind: str | None = None,
+        registered_after: date | None = None,
+        folder: str | None = None,
+    ) -> list[Listing] | None:
+        async with self.sessionmaker() as s:
+            scope = await self._scope(s)
+            if scope.empty:
+                return None
+            q = self._in_scope(
+                select(
+                    Document.id, Document.filename, Document.created_at, Content.page_count, Content.status
+                )
+                .join(Content, Content.content_hash == Document.content_hash)
+                .order_by(Document.filename)
+                .limit(limit),
+                scope,
+            )
+            if query and query.strip():
+                q = q.where(Document.filename.ilike(f"%{query.strip()}%"))
+            if kind and kind.strip():
+                q = q.where(Document.filename.ilike(f"%.{kind.strip().lstrip('.')}"))
+            if registered_after is not None:
+                q = q.where(func.date(Document.created_at) >= registered_after)
+            if folder and folder.strip():
+                q = q.join(Folder, Folder.id == Document.folder_id).where(
+                    Folder.deleted_at.is_(None), Folder.name.ilike(f"%{folder.strip()}%")
+                )
+            rows = (await s.execute(q)).all()
+        return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status) for r in rows]
+
+    async def grep_sections(
+        self, pattern: str, document_ids: list[uuid.UUID] | None, limit: int
+    ) -> list[tuple[Section, Document]] | None:
+        async with self.sessionmaker() as s:
+            scope = await self._scope(s)
+            if scope.empty:
+                return None
+            await s.execute(text(f"SET LOCAL statement_timeout = '{GREP_TIMEOUT}'"))
+            q = self._in_scope(
+                select(Section, Document)
+                .join(Document, Document.content_hash == Section.content_hash)
+                .where(Section.text.op("~*")(pattern))
+                .order_by(Document.filename, Section.ordinal, Document.created_at),
+                scope,
+            )
+            if document_ids is not None:
+                q = q.where(Document.id.in_(document_ids))
+            out: list[tuple[Section, Document]] = []
+            seen: set[uuid.UUID] = set()
+            for sec, doc in (await s.execute(q.limit(limit * 3))).all():
+                if sec.id in seen:
+                    continue
+                seen.add(sec.id)
+                out.append((sec, doc))
+                if len(out) >= limit:
+                    break
+            return out
 
     async def document(self, document_id: uuid.UUID) -> Document | None:
         async with self.sessionmaker() as s:

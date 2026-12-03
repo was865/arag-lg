@@ -34,3 +34,14 @@ def test_leaves_tables_code_and_short_answers_alone() -> None:
     assert drop_repeated_tail(table) == table
     two = "MX-17 は停止候補と判定された [1]。\nMX-17 は停止候補と判定された [1]。"
     assert drop_repeated_tail(two) == two
+
+
+def test_keeps_the_last_item_of_a_list() -> None:
+    """箇条書きの最後の項目は締めの言い直しではない（深く調べるの「調べた範囲」で、似た文書名が並ぶ。039）。"""
+    scope = (
+        "締付トルクは 52 N·m に変わった [1]。\n\n"
+        "**調査範囲:**\n"
+        "*   w02-HP-300分解手順書_第2版.docx\n"
+        "*   w03-HP-300分解手順書_第3版.docx"
+    )
+    assert drop_repeated_tail(scope) == scope

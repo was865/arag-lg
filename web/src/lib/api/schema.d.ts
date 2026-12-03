@@ -2369,6 +2369,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Deep Offer */
+            deep_offer?: ("suggest" | "fallback") | null;
             /** Duration Ms */
             duration_ms: number;
             feedback?: components["schemas"]["FeedbackOut"] | null;
@@ -2378,6 +2380,12 @@ export interface components {
              */
             id: string;
             image?: components["schemas"]["QueryImageOut"] | null;
+            /**
+             * Mode
+             * @default guided
+             * @enum {string}
+             */
+            mode: "guided" | "deep";
             /** Model Id */
             model_id: string | null;
             /** No Answer Reason */
@@ -2717,6 +2725,11 @@ export interface components {
             citation_map: {
                 [key: string]: components["schemas"]["CitationRef"];
             };
+            /**
+             * Deep Offer
+             * @default null
+             */
+            deep_offer: ("suggest" | "fallback") | null;
             /** Duration Ms */
             duration_ms: number;
             /**
@@ -2730,7 +2743,7 @@ export interface components {
              * No Answer Reason
              * @default null
              */
-            no_answer_reason: ("no_sources" | "no_relevant_sources" | "step_budget_exhausted" | "tool_failed" | "generation_failed" | "empty_generation") | null;
+            no_answer_reason: ("no_sources" | "no_relevant_sources" | "step_budget_exhausted" | "tool_failed" | "generation_failed" | "empty_generation" | "budget") | null;
             /** Sources */
             sources: components["schemas"]["SourceView"][];
             /**
@@ -2766,7 +2779,7 @@ export interface components {
              */
             thread_id: string;
         };
-        RunEvent: components["schemas"]["RunStarted"] | components["schemas"]["StepEvent"] | components["schemas"]["AnswerDelta"] | components["schemas"]["AnswerReset"] | components["schemas"]["SourcesEvent"] | components["schemas"]["RunCompleted"] | components["schemas"]["FollowupsEvent"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCancelled"];
+        RunEvent: components["schemas"]["RunStarted"] | components["schemas"]["StepEvent"] | components["schemas"]["AnswerDelta"] | components["schemas"]["AnswerReset"] | components["schemas"]["SourcesEvent"] | components["schemas"]["RunCompleted"] | components["schemas"]["FollowupsEvent"] | components["schemas"]["RunFailed"] | components["schemas"]["RunCancelled"] | components["schemas"]["RunQueued"];
         /** RunFailed */
         RunFailed: {
             /** Code */
@@ -2779,12 +2792,30 @@ export interface components {
              */
             type: "run.failed";
         };
+        /**
+         * RunQueued
+         * @description 深く調べるの実行が、同時の枠の空きを待っている（specs/039 R14）。position は 1 から。
+         */
+        RunQueued: {
+            /** Position */
+            position: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "run.queued";
+        };
         /** RunRequest */
         RunRequest: {
             /** Agent Cfg */
             agent_cfg?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Confirm Partial
+             * @default false
+             */
+            confirm_partial: boolean;
             /** Document Ids */
             document_ids?: string[] | null;
             /** From Message Id */
@@ -2797,6 +2828,12 @@ export interface components {
             include_archived: boolean;
             /** Kb Ids */
             kb_ids?: string[] | null;
+            /**
+             * Mode
+             * @default guided
+             * @enum {string}
+             */
+            mode: "guided" | "deep";
             /** Model Id */
             model_id?: string | null;
             /** Query */

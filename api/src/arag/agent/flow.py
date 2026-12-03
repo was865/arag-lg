@@ -21,6 +21,7 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 
 from arag.agent.context import Completion, RunContext
+from arag.agent.domain import notes as note_rules
 from arag.agent.domain.citations import cited_numbers, finalize_citations
 from arag.agent.middleware import (
     ANNOUNCE_NOTE,
@@ -63,7 +64,12 @@ NO_ANSWER_TEXT = {
     "tool_failed": "検索の実行に失敗したため回答できませんでした。しばらくしてからもう一度お試しください。",
     "generation_failed": "回答の生成に失敗しました。しばらくしてからもう一度お試しください。",
     "empty_generation": "回答を生成できませんでした。もう一度お試しください。",
+    "budget": "調べる予算を使い切ったため、回答をまとめられませんでした。"
+    "質問を絞ってもう一度お試しください。",
 }
+
+# 資料なし・回数の上限・下書きへの退避で終えた導く流れの回答には、回答の下に「深く調べる」を出す（039 R4）
+DEEP_FALLBACK_REASONS = {"no_sources", "no_relevant_sources", "step_budget_exhausted"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +89,11 @@ NODES: tuple[NodeInfo, ...] = (
     NodeInfo(
         "investigate", "調査", "モデルとツールの輪（create_agent。要約・モデルの切り替え・回数の上限を含む）"
     ),
+    NodeInfo(
+        "explore",
+        "深く調べる",
+        "自律の調査（create_agent。計画・予算・結果の退避。最初の検索・確認の差し戻しは無い）",
+    ),
     NodeInfo("guard", "見張り", "空の生成のやり直し・差し戻しへの返事や引用の消えた書き直しの取り消し"),
     NodeInfo("review", "確認", "調べ残し・表の集計・数字を確かめ、当てはまれば差し戻す（種類ごとに 1 度）"),
     NodeInfo("finalize", "確定", "数字の照合・引用の整形と刈り込み・回答の分類をして、完了を送る"),
@@ -93,6 +104,7 @@ NODES: tuple[NodeInfo, ...] = (
 EDGE_LABELS: dict[str, str] = {
     "chat": "雑談",
     "docs": "資料",
+    "deep": "深く調べる",
     "retry": "やり直し",
     # 下書きへの退避と聞き返しは、どちらも確認を通さずに確定へ進む（図では 1 本の辺）
     "use_draft": "下書き・聞き返し",
@@ -113,6 +125,12 @@ class FlowState(TypedDict):
     """
 
     messages: Annotated[list[AnyMessage], add_messages]
+    # 導く流れ（guided）か、深く調べる（deep。specs/039）か。ターンの始めに実行文脈から写す
+    mode: NotRequired[str]
+    # 自律の調査の状態（explore.ExploreState と同じ鍵。checkpoint に残す）
+    plan: NotRequired[Annotated[list[dict[str, Any]], note_rules.last]]
+    notes: NotRequired[Annotated[dict[str, dict[str, Any]], note_rules.merge]]
+    budget_used: NotRequired[dict[str, Any]]
     # 質問の理解（kind・queries・table と、primer_search で検索する残りの語）
     understanding: NotRequired[dict[str, Any] | None]
     # 調査と共有（middleware.InvestigateState と同じ鍵）
@@ -147,6 +165,12 @@ class FlowState(TypedDict):
 # ターンの始めに戻す値
 FRESH: dict[str, Any] = {
     "understanding": None,
+    # 深く調べるの予算・計画・退避はターンごと
+    # （runner の停止から続けるときは read_image を通らないので戻さない。
+    # 深く調べるの聞き返しに答えたターンは、計画と退避を引き継ぐ。specs/039 R11）
+    "budget_used": None,
+    "plan": [],
+    "notes": {},
     "send_back": None,
     "draft": None,
     "draft_kind": None,
@@ -174,9 +198,10 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
     """添付画像を文章にして質問に添える（specs/017 R4・R5）。画像が無ければ流れの状態を戻すだけ。"""
     ctx = runtime.context
     ctx.tool_seen.clear()  # 同じ呼び出しの繰り返しはターンの中だけで見る
+    fresh = _fresh_turn(state, ctx, runtime.stream_writer)
     hook = ctx.hooks.read_image
     if hook is None:
-        return dict(FRESH)
+        return fresh
     emit = tag_node(runtime.stream_writer, "read_image")
     question = state["messages"][-1]
     clock = StepClock(
@@ -192,7 +217,30 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
         clock.done("画像を読み取れませんでした", {"error": str(e)[:200]}, error=True)
     query = with_image_description(question.text, description)
     ctx.question = query  # 検索語の書き換えでも画像の内容を踏まえる（R5）
-    return {**FRESH, "messages": [HumanMessage(content=query, id=question.id)]}
+    return {**fresh, "messages": [HumanMessage(content=query, id=question.id)]}
+
+
+def _fresh_turn(state: FlowState, ctx: RunContext, writer: Any) -> dict[str, Any]:
+    """ターンの始めの状態。前のターンが深く調べるの聞き返しなら、深く調べるのまま計画と退避を引き継ぐ（R11）。"""
+    prev = next(
+        (m for m in reversed(state["messages"][:-1]) if isinstance(m, AIMessage) and not m.tool_calls), None
+    )
+    if prev is None or not (prev.additional_kwargs.get("clarify") and prev.additional_kwargs.get("deep")):
+        return {**FRESH, "mode": ctx.mode}
+    switched = ctx.mode != "deep"
+    ctx.mode = "deep"
+    plan, notes = state.get("plan") or [], state.get("notes") or {}
+    record_system(
+        tag_node(writer, "read_image"),
+        "system-deep-continue",
+        "deep_continue",
+        "深く調べるの続き",
+        "前のターンの聞き返しへの答えとして、深く調べるを続ける"
+        f"（計画 {len(plan)} 項目・退避 {len(notes)} 件を引き継ぐ）",
+        input={"requested_mode": "guided" if switched else "deep"},
+        output={"plan": len(plan), "notes": len(notes)},
+    )
+    return {**FRESH, "mode": "deep", "plan": plan, "notes": notes}
 
 
 async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:
@@ -342,7 +390,7 @@ async def review(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, An
     }
 
 
-def classify(answer: str, ctx: RunContext) -> str | None:
+def classify(answer: str, ctx: RunContext, *, deep: bool = False) -> str | None:
     """回答の無い理由（no_answer_reason）。回答があれば、資料なし・引用なしの分析用の理由か None。"""
     if answer.strip():
         # 調べたのに資料が 1 件も無く、引用も無い回答は「資料なし」として数える（知識ギャップの分析用）
@@ -355,6 +403,9 @@ def classify(answer: str, ctx: RunContext) -> str | None:
             if ctx.cfg.require_citations:
                 return "no_relevant_sources"
         return None
+    if deep and ctx.stats.budget_final:
+        # 予算が尽きかけて回答を求めたが、書けなかった（specs/039 R6）
+        return "budget"
     if ctx.stats.tool_errors and len(ctx.registry) == 0:
         return "tool_failed"
     if len(ctx.registry) == 0:
@@ -362,7 +413,8 @@ def classify(answer: str, ctx: RunContext) -> str | None:
     if ctx.stats.empty_failed:
         # 資料はあったが、モデルが本文の無い応答を返し、やり直しても下書きも無かった（R25。上限ではない）
         return "empty_generation"
-    return "step_budget_exhausted"
+    # 深く調べるは回数ではなく予算で区切る（specs/039 R6）
+    return "budget" if deep else "step_budget_exhausted"
 
 
 async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:
@@ -383,9 +435,11 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
     emit = tag_node(capture, "finalize")
     msgs = state["messages"]
     last = msgs[-1] if msgs else None
-    if state.get("outcome") == "clarify" and isinstance(last, ToolMessage):
+    if isinstance(last, ToolMessage) and last.name == ASK_USER:
+        # 聞き返しで終えた（導く流れは見張りが、深く調べるは調査が ask_user で止まる）
         question, options = _ask_user_args(msgs, last)
-        return await _finish_clarify(ctx, question, options, "ask_user", capture, recorded)
+        deep = state.get("mode") == "deep"
+        return await _finish_clarify(ctx, question, options, "ask_user", capture, recorded, deep=deep)
     if (pre := state.get("clarify")) is not None:
         # 最初の検索の後に、システムが決めた聞き返し（specs/031 R14）
         return await _finish_clarify(ctx, pre["question"], pre["options"], pre["reason"], capture, recorded)
@@ -394,7 +448,10 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
     if isinstance(last, AIMessage) and not last.tool_calls:
         answer = final_answer(last) or ""
         if checks_numbers(ctx):
-            record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer)
+            # 深く調べるは、退避した結果と、出典（子の調査・要約で消えた結果を含む）の本文も
+            # 資料として数える（specs/039 R8）
+            extra = deep_sources(state, ctx) if state.get("mode") == "deep" else []
+            record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer, extra)
         fixed = clean_answer(ctx, emit, last)
         if caveat := state.get("caveat"):
             base = fixed or last
@@ -421,7 +478,7 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
         kwargs = {**target.additional_kwargs, "cited_documents": list(dict.fromkeys(docs.values()))}
         kwargs["cited_document_ids"] = list(docs)
         update["messages"] = [target.model_copy(update={"additional_kwargs": kwargs})]
-    reason = classify(fin.answer, ctx)
+    reason = classify(fin.answer, ctx, deep=state.get("mode") == "deep")
     shown = NO_ANSWER_TEXT[reason] if reason and not fin.answer.strip() else fin.answer
     chat = ctx.primer is not None and ctx.primer.kind == "chat"
     eligible = reason is None and not chat and ctx.hooks.followups is not None
@@ -438,9 +495,32 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
         )
     if ctx.hooks.completed is not None:
         await ctx.hooks.completed(
-            Completion(answer=shown, reason=reason, citations=fin, followups=want, steps=recorded)
+            Completion(
+                answer=shown,
+                reason=reason,
+                citations=fin,
+                followups=want,
+                steps=recorded,
+                deep_offer=deep_offer(state, reason, chat),
+            )
         )
     return {**update, "no_answer_reason": reason, "followups": want}
+
+
+def deep_sources(state: FlowState, ctx: RunContext) -> list[str]:
+    notes = state.get("notes") or {}
+    return [str(n["text"]) for n in notes.values()] + [c.text for c in ctx.registry.items()]
+
+
+def deep_offer(state: FlowState, reason: str | None, chat: bool) -> str | None:
+    """「深く調べる」を勧めるか（specs/039 R3・R4）。深く調べた回答・雑談には出さない。"""
+    if state.get("mode") == "deep" or chat:
+        return None
+    if (state.get("understanding") or {}).get("explore"):
+        return "suggest"
+    if reason in DEEP_FALLBACK_REASONS or state.get("outcome") == "used_draft":
+        return "fallback"
+    return None
 
 
 CLARIFY_OPTIONS_MAX = 3
@@ -479,6 +559,8 @@ async def _finish_clarify(
     reason: str,
     capture: Any,
     recorded: list[dict[str, Any]],
+    *,
+    deep: bool = False,
 ) -> dict[str, Any]:
     """聞き返しを回答として確定する。問いを回答に、選択肢を候補にする（続けて聞く候補は作らない）。
 
@@ -494,7 +576,10 @@ async def _finish_clarify(
         input={"question": question, "reason": reason},
         output={"options": options},
     )
-    answer = AIMessage(content=question, additional_kwargs={"clarify": True, "options": options})
+    kwargs: dict[str, Any] = {"clarify": True, "options": options}
+    if deep:
+        kwargs["deep"] = True  # 答えのターンで深く調べるを続ける（specs/039 R11）
+    answer = AIMessage(content=question, additional_kwargs=kwargs)
     if ctx.hooks.completed is not None:
         await ctx.hooks.completed(
             Completion(
@@ -520,8 +605,10 @@ async def followups(state: FlowState, runtime: Runtime[RunContext]) -> dict[str,
 # ── 辺（状態だけを見る純関数） ──
 
 
-def route_after_understand(state: FlowState) -> Literal["chat", "docs"]:
-    """雑談は最初の検索を飛ばして調査へ。"""
+def route_after_understand(state: FlowState) -> Literal["deep", "chat", "docs"]:
+    """深く調べるは自律の調査へ（specs/039 R5）。雑談は最初の検索を飛ばして調査へ。"""
+    if state.get("mode") == "deep":
+        return "deep"
     u = state.get("understanding")
     return "chat" if u and u.get("kind") == "chat" else "docs"
 
@@ -580,12 +667,15 @@ def build_investigate(
     )
 
 
-def build_graph(investigate: Any, *, checkpointer: BaseCheckpointSaver[Any] | None = None) -> Any:
+def build_graph(
+    investigate: Any, explore: Any, *, checkpointer: BaseCheckpointSaver[Any] | None = None
+) -> Any:
     g = StateGraph(FlowState, context_schema=RunContext)
     g.add_node("read_image", read_image)
     g.add_node("understand", cast(Any, understand_node))
     g.add_node("primer_search", cast(Any, primer_search_node))
     g.add_node("investigate", investigate)
+    g.add_node("explore", explore)
     g.add_node("guard", guard)
     g.add_node("review", review)
     g.add_node("finalize", finalize)
@@ -593,8 +683,11 @@ def build_graph(investigate: Any, *, checkpointer: BaseCheckpointSaver[Any] | No
     g.add_edge(START, "read_image")
     g.add_edge("read_image", "understand")
     g.add_conditional_edges(
-        "understand", route_after_understand, {"chat": "investigate", "docs": "primer_search"}
+        "understand",
+        route_after_understand,
+        {"deep": "explore", "chat": "investigate", "docs": "primer_search"},
     )
+    g.add_edge("explore", "finalize")
     g.add_conditional_edges(
         "primer_search", route_after_primer, {"investigate": "investigate", "clarify": "finalize"}
     )

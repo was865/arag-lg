@@ -1,0 +1,476 @@
+"""自律の調査（深く調べる。specs/039 R2〜R5）の流れ（偽モデル）。"""
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks
+from arag.agent.graph import build_agent
+from arag.auth.principal import Principal
+
+from .agent_fakes import FakeSearch, FakeToolModel, null_sessionmaker, prompt_script, script, tool_call
+
+
+def ctx(search: FakeSearch, **kw: Any) -> RunContext:
+    return RunContext(
+        principal=Principal(user_id="u"), sessionmaker=null_sessionmaker, search=search, question="q", **kw
+    )
+
+
+async def run(agent: Any, c: RunContext, q: str, thread: str = "t") -> tuple[dict[str, Any], list[Any]]:
+    custom: list[Any] = []
+    cfg = {"configurable": {"thread_id": thread}}
+    async for ns, mode, chunk in agent.astream(
+        {"messages": [HumanMessage(q)]}, cfg, context=c, stream_mode=["messages", "custom"], subgraphs=True
+    ):
+        if mode == "custom":
+            # 部分グラフの中のステップは、runner と同じく名前空間から節点を決める
+            if chunk.get("type") == "step" and not chunk["step"].get("node") and ns:
+                chunk = {**chunk, "step": {**chunk["step"], "node": ns[0].split(":")[0]}}
+            custom.append(chunk)
+    return (await agent.aget_state(cfg)).values, custom
+
+
+def nodes(custom: list[Any]) -> set[str]:
+    return {e["step"].get("node") for e in custom if e["type"] == "step"}
+
+
+def completions(c: RunContext) -> list[Completion]:
+    got: list[Completion] = []
+
+    async def completed(x: Completion) -> None:
+        got.append(x)
+
+    c.hooks = RunHooks(completed=completed)
+    return got
+
+
+def understand_model(kind: str) -> FakeToolModel:
+    # 最初の検索の書き換えと並行に呼ばれるので、プロンプトで答えを選ぶ
+    return prompt_script(
+        agent_understand=[AIMessage(content=f'{{"kind": "{kind}", "queries": ["HP-300 版"]}}')],
+        agent_rewrite=[AIMessage(content="言い換え")] * 3,
+    )
+
+
+async def test_deep_goes_through_explore_and_finalize_only() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="HP-300 第2版 第3版"), AIMessage(content="違いは 3 点です[1]")
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(
+        FakeSearch("第3版でトルクを 52 N·m に変更"), mode="deep", utility_model=understand_model("explore")
+    )
+    got = completions(c)
+    state, custom = await run(agent, c, "HP-300 の第2版と第3版の違いをすべて挙げて")
+    assert state["messages"][-1].text == "違いは 3 点です[1]"
+    seen = nodes(custom)
+    assert {"understand", "explore", "finalize"} <= seen
+    assert not seen & {"primer_search", "guard", "review", "investigate"}
+    # 最初の検索はしない（質問文での検索も）。モデルが自分で調べる
+    assert c.stats.primer_searches == 0 and c.stats.tool_calls == 1
+    human = next(m for m in model.calls[0] if isinstance(m, HumanMessage))
+    assert "<検索結果>" not in human.text
+    sys = model.calls[0][0]
+    assert isinstance(sys, SystemMessage) and "計画" in sys.text
+    # 理解の検索語は参考としてシステムの文に入る
+    assert "HP-300 版" in sys.text
+    assert got and got[0].deep_offer is None
+
+
+async def test_deep_ask_user_ends_as_clarify() -> None:
+    model = FakeToolModel(
+        messages=script(tool_call("ask_user", question="どの拠点ですか？", options=["浜松", "ペナン"]))
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    got = completions(c)
+    state, _ = await run(agent, c, "規程の違いをまとめて")
+    assert got[0].answer == "どの拠点ですか？" and got[0].suggestions == ["浜松", "ペナン"]
+    assert state["messages"][-1].additional_kwargs.get("clarify") is True
+
+
+async def test_deep_retries_empty_generation_once() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content=""), AIMessage(content="まとめです[1]")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "まとめです" and len(model.calls) == 2
+    kinds = [
+        e["step"]["input"].get("kind")
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "system"
+    ]
+    assert "empty_generation" in kinds and c.stats.empty_retries == 1
+
+
+async def test_guided_explore_kind_suggests_deep_without_switching() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="第3版ではトルクが変わりました[1]")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("第3版でトルクを 52 N·m に変更"), utility_model=understand_model("explore"))
+    got = completions(c)
+    _, custom = await run(agent, c, "HP-300 の第2版と第3版の違いをすべて挙げて")
+    # 導く流れのまま（最初の検索・見張り・確認を通る）
+    assert {"primer_search", "investigate", "guard", "review"} <= nodes(custom)
+    assert got[0].deep_offer == "suggest"
+
+
+async def test_guided_no_sources_offers_deep_below() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content=""), AIMessage(content="")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch())
+    got = completions(c)
+    await run(agent, c, "保存期間は？")
+    assert got[0].reason == "no_sources" and got[0].deep_offer == "fallback"
+
+
+async def test_chat_never_offers_deep() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="こんにちは")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(), utility_model=understand_model("chat"))
+    got = completions(c)
+    await run(agent, c, "こんにちは")
+    assert got[0].deep_offer is None
+
+
+# ── 予算（specs/039 R6） ──
+
+
+def system_kinds(custom: list[Any]) -> list[str]:
+    return [
+        e["step"]["input"].get("kind")
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "system"
+    ]
+
+
+async def test_budget_remaining_is_told_to_the_model() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="まとめです")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=100_000, seconds=600, calls=40))
+    state, _ = await run(agent, c, "まとめて")
+    sys = model.calls[0][0]
+    assert isinstance(sys, SystemMessage) and "残りの予算" in sys.text and "40 回" in sys.text
+    used = state["budget_used"]
+    assert used["tokens"] > 0 and used["calls"] == 0 and used["started_at"] > 0
+
+
+async def test_budget_nearly_used_asks_for_the_answer_without_tools() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="a"),
+            tool_call("search", query="b"),
+            AIMessage(content="集めたもので書きました"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=2))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "集めたもので書きました"
+    # 3 回目は呼び出しを使い切ったので、ツールを渡さずに回答を求める
+    assert model.tool_counts[0] > 0 and model.tool_counts[2] == 0
+    assert "集めたもので回答を書く" in model.calls[2][0].text
+    kinds = system_kinds(custom)
+    assert "budget_final" in kinds and "budget_status" in kinds
+    assert state["budget_used"]["calls"] == 2
+
+
+async def test_budget_empty_final_answer_is_classified_as_budget() -> None:
+    model = FakeToolModel(
+        messages=script(tool_call("search", query="a"), AIMessage(content=""), AIMessage(content=""))
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=1))
+    got = completions(c)
+    await run(agent, c, "まとめて")
+    assert got[0].reason == "budget"
+
+
+async def test_empty_final_answer_is_retried_with_a_request_to_write() -> None:
+    """ツールを外した後の空の応答は、集めたもので書くよう頼んでやり直す（Gemma は履歴にツールの呼び出しが
+    あってツールが無いと、空を返すことがある）。"""
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="a"), AIMessage(content=""), AIMessage(content="書きました[1]")
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=1))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text.startswith("書きました")
+    last = model.calls[2][-1]
+    assert isinstance(last, HumanMessage) and "集めた" in last.text
+    assert "empty_generation" in system_kinds(custom)
+
+
+async def test_repeating_the_same_call_ends_the_investigation_with_an_answer() -> None:
+    """同じ呼び出しを続けて繰り返したら（結果は同じで実行しない）、ツールを外して集めたもので回答を求める。"""
+    same = [tool_call("list_documents", query="価格表") for _ in range(4)]
+    model = FakeToolModel(messages=script(*same, AIMessage(content="集めたもので書きました")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=40))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "集めたもので書きました"
+    # 1 回目は実行、2〜4 回目は繰り返し。3 回続いたら、次の呼び出しはツールを渡さない
+    assert model.tool_counts[3] > 0 and model.tool_counts[4] == 0
+    assert "同じ呼び出し" in model.calls[4][0].text
+    assert "repeat_final" in system_kinds(custom)
+
+
+def test_budget_fraction_and_clamp() -> None:
+    b = DeepBudget(tokens=1000, seconds=100, calls=10)
+    assert b.used_fraction({"tokens": 500, "calls": 2, "started_at": 0.0}, now=10.0) == 0.5
+    assert b.used_fraction({"tokens": 0, "calls": 9, "started_at": 0.0}, now=1.0) == 0.9
+    c = DeepBudget.clamped(tokens=1, seconds=99_999, calls=50)
+    assert (c.tokens, c.seconds, c.calls) == (20_000, 1800, 50)
+
+
+# ── 計画（specs/039 R7）と聞き返しの後の続き（R11） ──
+
+
+def plan_call(*items: tuple[str, str]) -> AIMessage:
+    return tool_call("update_plan", items=[{"text": t, "status": s} for t, s in items])
+
+
+async def test_update_plan_is_kept_in_state_and_shown_every_call() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "todo"), ("第3版を読む", "todo")),
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "doing"), ("差を表にする", "todo")),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    assert [(p["text"], p["status"]) for p in state["plan"]] == [
+        ("第2版を読む", "done"),
+        ("第3版を読む", "doing"),
+        ("差を表にする", "todo"),
+    ]
+    steps = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "update_plan"]
+    done = [s for s in steps if s["status"] == "done"]
+    assert done[-1]["output"]["diff"] == {
+        "added": ["差を表にする"],
+        "removed": [],
+        "changed": ["第2版を読む: todo → done", "第3版を読む: todo → doing"],
+    }
+    assert done[-1]["summary"].startswith("計画 3 項目")
+    # 計画は次のモデル呼び出しのシステムの文に出る
+    assert "## 今の計画" in model.calls[2][0].text and "[x] 第2版を読む" in model.calls[2][0].text
+    assert "## 今の計画" not in model.calls[0][0].text
+
+
+async def test_answer_to_deep_clarify_continues_deep_with_plan() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("拠点を確かめる", "doing")),
+            tool_call("ask_user", question="どの拠点ですか？", options=["浜松", "ペナン"]),
+            AIMessage(content="浜松の規程をまとめました"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    completions(c)
+    await run(agent, c, "規程の違いをまとめて")
+    # 答えのターンは、画面が深く調べるを外していても続ける
+    c2 = ctx(FakeSearch("x"))
+    completions(c2)
+    state, custom = await run(agent, c2, "浜松")
+    assert state["messages"][-1].text == "浜松の規程をまとめました"
+    assert state["mode"] == "deep" and c2.mode == "deep"
+    assert [p["text"] for p in state["plan"]] == ["拠点を確かめる"]
+    assert "deep_continue" in system_kinds(custom)
+    assert "primer_search" not in nodes(custom)
+
+
+async def test_new_turn_after_deep_answer_starts_a_fresh_plan() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("A", "done")),
+            AIMessage(content="答え 1"),
+            AIMessage(content="答え 2"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    await run(agent, c, "1 つ目")
+    state, _ = await run(agent, ctx(FakeSearch("x"), mode="deep"), "2 つ目")
+    assert state["plan"] == []
+
+
+# ── 結果の退避（specs/039 R8） ──
+
+LONG = "部品 SK-300 の発注点は 37 個。" + "保守の記録。" * 900
+
+
+async def test_long_tool_result_is_noted_and_can_be_read_back() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            tool_call("read_note", ref="note:1", start=0, length=200),
+            AIMessage(content="発注点は 37 個です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    state, custom = await run(agent, c, "SK-300 の発注点は？")
+    assert list(state["notes"]) == ["1"] and state["notes"]["1"]["tool"] == "search"
+    assert "37 個" in state["notes"]["1"]["text"]
+    # モデルには資料の一覧と参照だけを渡す
+    tm = next(m for m in model.calls[1] if isinstance(m, ToolMessage) and m.name == "search")
+    assert 'read_note("note:1")' in tm.text and len(tm.text) < 1000 and "[1] 規程.pdf / 第1章" in tm.text
+    read = next(m for m in model.calls[2] if isinstance(m, ToolMessage) and m.name == "read_note")
+    assert "37 個" in read.text and "続きは start=200" in read.text
+    # 記録（ステップの出力）には本文がそのまま残る
+    search_done = [
+        e["step"]
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "search" and e["step"]["status"] == "done"
+    ]
+    assert "37 個" in search_done[0]["output"]["result"]
+    assert "note_saved" in system_kinds(custom)
+
+
+async def test_number_check_counts_noted_text_in_deep() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            AIMessage(content="発注点は 37 個です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    _, custom = await run(agent, c, "SK-300 の発注点は？")
+    [check] = [
+        e["step"]
+        for e in custom
+        if e["type"] == "step"
+        and e["step"]["name"] == "system"
+        and e["step"]["input"].get("kind") == "number_check"
+        and e["step"]["status"] == "done"
+    ]
+    assert check["output"]["unverified"] == []
+
+
+def test_read_note_slices_and_reports_missing() -> None:
+    from arag.agent.domain import notes as n
+
+    notes = {"1": {"tool": "search", "text": "abcdef"}}
+    assert n.read(notes, "note:1", 2, 3).endswith("cde")
+    assert "ここまで" in n.read(notes, "note:1", 0, 100)
+    assert "note:2 はありません" in n.read(notes, "note:2")
+    assert n.merge({"1": {}}, {"2": {}}) == {"1": {}, "2": {}} and n.merge({"1": {}}, {}) == {}
+
+
+# ── 子の調査（specs/039 R9） ──
+
+
+async def test_delegate_runs_child_and_renumbers_its_citations() -> None:
+    model = FakeToolModel(
+        messages=script(
+            # 親は子に任せる。子は 2 件見つけて [2] を引用する（親では最初の出典なので [1] になる）
+            tool_call("delegate", task="第3版の変更点を挙げる"),
+            # 子
+            tool_call("keyword_search", terms=["第3版"]),
+            AIMessage(content="トルクが 52 N·m に変わった[2]"),
+            # 親
+            AIMessage(content="第3版ではトルクが 52 N·m です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    search = FakeSearch("規程の本文", "第3版でトルクを 52 N·m に変更")
+    c = ctx(search, mode="deep")
+    got = completions(c)
+    state, custom = await run(agent, c, "第3版の変更点をまとめて")
+    tm = next(m for m in state["messages"] if isinstance(m, ToolMessage) and m.name == "delegate")
+    assert "変わった[1]" in tm.text and '<資料 n="1"' in tm.text and "52 N·m に変更" in tm.text
+    assert len(c.registry) == 1
+    # 子のステップは delegate の呼び出しの下に入る
+    steps = [e["step"] for e in custom if e["type"] == "step"]
+    call = next(s for s in steps if s["name"] == "delegate")
+    child = [s for s in steps if s["id"].startswith(call["id"] + "/")]
+    assert any(s["name"] == "keyword_search" and s["parent_id"] == call["id"] for s in child)
+    done = [s for s in steps if s["name"] == "delegate" and s["status"] == "done"][-1]
+    assert done["summary"].startswith("子の調査: 出典 1 件")
+    # 子の出典は親の出典になり、数字の照合でも見つかる
+    assert got[0].answer.startswith("第3版ではトルクが 52 N·m です")
+    assert c.stats.child_tokens_in + c.stats.child_tokens_out > 0 and c.stats.child_calls == 1
+    checks = [
+        s
+        for s in steps
+        if s["name"] == "system" and s["input"].get("kind") == "number_check" and s["status"] == "done"
+    ]
+    assert checks and checks[-1]["output"]["unverified"] == []
+
+
+async def test_child_cannot_ask_user_or_delegate() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("delegate", task="調べる"),
+            AIMessage(content="子の結果"),
+            AIMessage(content="まとめ"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    await run(agent, c, "まとめて")
+    parent_tools, child_tools = model.tool_names[0], model.tool_names[1]
+    assert "delegate" in parent_tools and "ask_user" in parent_tools
+    assert "delegate" not in child_tools and "ask_user" not in child_tools
+    assert "任された調査" in model.calls[1][0].text
+
+
+def test_renumber_and_adopt() -> None:
+    from arag.agent.domain.citations import CitationRegistry, renumber
+
+    from .agent_fakes import fake_hit
+
+    parent, child = CitationRegistry(), CitationRegistry()
+    a, b = fake_hit("A"), fake_hit("B")
+    parent.add_hit(a)
+    child.add_hit(b)
+    child.add_hit(a)
+    mapping = parent.adopt(child, [1, 2, 9])
+    assert mapping == {1: 2, 2: 1}
+    assert renumber("B です[1]。A です[2]。不明[9]", mapping) == "B です[2]。A です[1]。不明"
+
+
+async def test_explore_tools_and_guided_tools() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="まとめ"), AIMessage(content="答え")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    await run(agent, ctx(FakeSearch("x"), mode="deep"), "まとめて")
+    deep = set(model.tool_names[0])
+    assert {
+        "update_plan",
+        "read_note",
+        "delegate",
+        "compare_documents",
+        "grep_sections",
+        "list_documents",
+    } <= deep
+    await run(agent, ctx(FakeSearch("x")), "質問", thread="t2")
+    guided = set(model.tool_names[1])
+    assert not guided & {"update_plan", "read_note", "delegate", "compare_documents", "grep_sections"}
+
+
+async def test_notes_from_before_clarify_are_listed_in_the_next_turn() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            tool_call("ask_user", question="どの工場ですか？", options=["浜松", "ペナン"]),
+            AIMessage(content="浜松では 37 個です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    completions(c)
+    await run(agent, c, "SK-300 の発注点を全部")
+    c2 = ctx(FakeSearch(LONG), mode="deep")
+    completions(c2)
+    await run(agent, c2, "浜松")
+    sys = model.calls[2][0].text
+    assert "## 退避した結果（read_note で読める）" in sys and "note:1: search（query=SK-300）" in sys

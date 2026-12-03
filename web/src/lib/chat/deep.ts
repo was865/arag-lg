@@ -1,0 +1,70 @@
+/** 深く調べる（specs/039）の実行中の様子: 今の計画・予算の使った割合・子の調査・順番。記録（ステップ）から組み立てる純関数。 */
+import type { ToolCall, Turn } from "@/lib/types";
+
+export interface PlanItem {
+  text: string;
+  status: "todo" | "doing" | "done" | "dropped";
+}
+
+export interface DeepBudgetView {
+  limit: Record<string, number>;
+  used: Record<string, number>;
+  /** 3 つのうち最も進んだ割合（0〜1） */
+  fraction: number;
+  /** 予算が尽き、まとめに入った */
+  final: boolean;
+}
+
+export interface DeepProgress {
+  queue?: number;
+  plan: PlanItem[];
+  budget: DeepBudgetView | null;
+  /** 動いている子の調査の数 */
+  delegates: number;
+}
+
+const STATUSES = new Set(["todo", "doing", "done", "dropped"]);
+
+function planOf(step: ToolCall): PlanItem[] | null {
+  const plan = step.output?.plan;
+  if (!Array.isArray(plan)) return null;
+  return plan
+    .filter((x): x is { text: string; status?: string } => !!x && typeof x === "object" && typeof (x as { text?: unknown }).text === "string")
+    .map((x) => ({ text: x.text, status: (STATUSES.has(String(x.status)) ? x.status : "todo") as PlanItem["status"] }));
+}
+
+function nums(v: unknown): Record<string, number> | null {
+  if (!v || typeof v !== "object") return null;
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === "number") out[k] = x;
+  return out;
+}
+
+function budgetOf(step: ToolCall): DeepBudgetView | null {
+  const kind = step.input?.kind;
+  if (step.name !== "system" || (kind !== "budget_status" && kind !== "budget_final")) return null;
+  const limit = nums(step.input.limit);
+  const used = nums(step.input.used);
+  if (!limit || !used) return null;
+  const fraction = Math.min(1, Math.max(0, ...Object.keys(limit).map((k) => (limit[k] ? (used[k] ?? 0) / limit[k] : 0))));
+  return { limit, used, fraction: kind === "budget_final" ? Math.max(fraction, 0.85) : fraction, final: kind === "budget_final" };
+}
+
+export function isDeepTurn(turn: Turn): boolean {
+  return turn.mode === "deep" || turn.queuePosition != null || turn.steps.some((s) => s.node === "explore");
+}
+
+/** 深く調べるターンの今の様子。深く調べるターンでなければ null。子の調査の中の計画（親の付いたステップ）は数えない。 */
+export function deepProgress(turn: Turn): DeepProgress | null {
+  if (!isDeepTurn(turn)) return null;
+  let plan: PlanItem[] = [];
+  let budget: DeepBudgetView | null = null;
+  let delegates = 0;
+  for (const s of turn.steps) {
+    if (s.parentId) continue;
+    if (s.name === "update_plan") plan = planOf(s) ?? plan;
+    budget = budgetOf(s) ?? budget;
+    if (s.name === "delegate" && s.status === "running") delegates += 1;
+  }
+  return { queue: turn.queuePosition, plan, budget, delegates };
+}

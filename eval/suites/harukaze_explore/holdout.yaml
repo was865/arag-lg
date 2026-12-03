@@ -1,0 +1,12 @@
+# 保留の題（specs/039 R22）。調整に使わない。7 / 26 題。
+# 版の比較・突き合わせの 3 題は arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。
+# 残りの 4 場面（2026-12-04 追加）は、場面ごとに 1 題を手で選んだ（既にある 3 題を選び直さないため）。
+# answer --split dev で調整し、--split holdout で確かめる。
+cases:
+- ex-r01-below-reorder
+- ex-r04-orders-for-shortage
+- ex-v02-assembly-only
+- ex-s02-hp300-vs-hp320
+- ex-e03-pm04-records
+- ex-i01-retention-7y
+- ex-p02-pm04-report

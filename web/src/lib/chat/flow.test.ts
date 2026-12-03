@@ -25,7 +25,7 @@ const visits = (steps: FlowStep[], id: FlowNodeId) => flowOf(steps).nodes.find((
 describe("flowOf（ステップの列 → 通った節点と辺）", () => {
   it("グラフの形は make graph の書き出しに従う", () => {
     expect(FLOW_GRAPH.nodes.map((n) => n.id)).toEqual([
-      "read_image", "understand", "primer_search", "investigate", "guard", "review", "finalize", "followups",
+      "read_image", "understand", "primer_search", "investigate", "explore", "guard", "review", "finalize", "followups",
     ]);
     expect(FLOW_GRAPH.edges.find((e) => e.key === "send_back")).toMatchObject({ source: "review", target: "investigate", kind: "back" });
   });
@@ -289,5 +289,50 @@ describe("routeOf の時間（specs/029 T35）", () => {
     expect(primer.durationMs).toBe(300);
     expect(primer.parallelMs).toBe(690);
     expect(r.stops.find((s) => s.node === "investigate")!.durationMs).toBe(1500);
+  });
+});
+
+describe("深く調べる（specs/039。explore の節点）", () => {
+  // 実際の記録（3100 で取った）の形: 順番待ち・理解・explore のツールとモデルの呼び出し・確定・続けて聞く
+  const mk = (id: string, name: string, node: string, kind?: string, status = "completed"): FlowStep => ({
+    id, name, node, status, durationMs: 10, input: kind ? { kind } : {}, output: null,
+  });
+  const deep: FlowStep[] = [
+    mk("system-deep-queued", "system", "explore", "deep_queued"),
+    mk("understand", "understand", "understand"),
+    mk("system-model-1", "system", "explore", "model_call"),
+    mk("t1", "list_documents", "explore"),
+    mk("t2", "update_plan", "explore"),
+    mk("t3", "compare_documents", "explore"),
+    mk("system-number-check", "system", "finalize", "number_check"),
+    mk("system-followups", "system", "followups", "followups"),
+  ];
+
+  it("経路は 理解 → 深く調べる → 確定 → 続けて聞く。最初の検索・調査・確認は通らない", () => {
+    const r = routeOf(deep);
+    expect(r.stops.map((s) => s.node)).toEqual(["understand", "explore", "finalize", "followups"]);
+    // explore のステップ（順番待ちを含む）はすべて深く調べるの停留所に入る
+    expect(r.stops[1]!.stepIds).toEqual(["system-deep-queued", "system-model-1", "t1", "t2", "t3"]);
+    expect(r.stops[1]!.via).toEqual({ key: "deep", label: "深く調べる" });
+  });
+
+  it("通った節点と辺: 理解から深く調べるの辺を通り、雑談・資料の辺は通らない", () => {
+    const f = flowOf(deep);
+    expect(f.nodes.filter((n) => n.passed).map((n) => n.id)).toEqual(["understand", "explore", "finalize", "followups"]);
+    const on = f.edges.filter((e) => e.passed).map((e) => `${e.source}>${e.target}`);
+    expect(on).toEqual(["understand>explore", "explore>finalize", "finalize>followups"]);
+    expect(f.deep).toBe(true);
+  });
+
+  it("実行中: 理解の途中でも deep と分かっていれば、今の段階の列は 理解・深く調べる・確定", () => {
+    const f = flowOf([mk("understand", "understand", "understand", undefined, "running")], { running: true, deep: true });
+    expect(f.deep).toBe(true);
+    expect(f.current).toBe("understand");
+    // ツールが動いていないあいだ（モデルが考えている）は深く調べるにいる
+    const g = flowOf(deep.slice(0, 5), { running: true, idle: "investigate" });
+    expect(g.current).toBe("explore");
+    const r = routeOf(deep.slice(0, 5), { running: true });
+    expect(r.stops.map((s) => s.node)).toEqual(["understand", "explore"]);
+    expect(r.stops[1]!.current).toBe(true);
   });
 });

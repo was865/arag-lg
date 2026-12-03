@@ -1,0 +1,14 @@
+# 保留の題（specs/039 R22）。調整に使わない。10 / 30 題。
+# arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。
+# answer --split dev で調整し、--split holdout で確かめる。
+cases:
+- hs02-docs-retention
+- hs05-below-reorder
+- hs07-moves
+- hs11-section-chief
+- hs12-time-6309
+- hs15-meeting-decisions
+- hs20-perm-price-ng
+- hs23-perm-wo-ng
+- hs27-fault-tickets-deny
+- hs29-en-stock

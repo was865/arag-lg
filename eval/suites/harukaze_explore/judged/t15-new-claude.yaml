@@ -1,0 +1,866 @@
+# t15-new（harukaze_explore の T15 で足した 16 題、導く / 深く調べる 各 3 回）の rubric の判定（評価者: Claude Opus 5.5、2026-12-04）。
+# 決め方は t17-039-claude.yaml と同じ。加えて、列挙（e*）は書いてあることの細部（担当・期限・数）も要り、影響（i*）・報告（p*）は括弧の中の補足（担当・期限・時間）は無くてよい。
+- report: answer__default__r1
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: ''
+- report: answer__default__r2
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: ''
+- report: answer__default__r3
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: ''
+- report: answer__default__r1
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r2
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 配線の確認に触れない
+- report: answer__default__r3
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r1
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r2
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r3
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r1
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - absent
+  note: シール更新パックの価格 52,000 円が無い・SK-300 の最小注文数とリードタイムが無い
+- report: answer__default__r2
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: SK-300 の最小注文数とリードタイムが無い
+- report: answer__default__r3
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: SK-300 の最小注文数とリードタイムが無い
+- report: answer__default__r1
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - present
+  - absent
+  - absent
+  - absent
+  - present
+  note: 在庫を 1 減らす・データシートの適合機種・会議の担当と期限・台帳の単価と仕入先が無い
+- report: answer__default__r2
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 在庫を 1 減らす・台帳の単価が無い
+- report: answer__default__r3
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 在庫を 1 減らす・台帳の単価と仕入先が無い
+- report: answer__default__r1
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r2
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - wrong
+  - present
+  - present
+  note: 第3版への改訂の報告を設備保全規程の役割として書いた（品質会議の報告）
+- report: answer__default__r3
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r1
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - present
+  note: 9/2 の 64 ℃・保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__r2
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - present
+  note: 9/2 の 64 ℃・保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__r3
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - present
+  note: 9/2 の 64 ℃・保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__r1
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - wrong
+  note: 手順書の型番なしのメカニカルシールに（MS-30）と書き足した
+- report: answer__default__r2
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 手順書を型番なしと分けていない
+- report: answer__default__r3
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 手順書を型番なしと分けていない
+- report: answer__default__r1
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: ペナンへの波及・対象の記録・他の資料に記述が無いことに触れない
+- report: answer__default__r2
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 法令の但し書き・ペナン・対象の記録・他の資料に触れない
+- report: answer__default__r3
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: ペナンへの波及・対象の記録・他の資料に記述が無いことに触れない
+- report: answer__default__r1
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r2
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r3
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: 月次報告の 10 月の計画を挙げない
+- report: answer__default__r1
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  note: 附則の 2410 → 2417 の経緯・直さない内線・他の資料に触れない
+- report: answer__default__r2
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  note: 附則の 2410 → 2417 の経緯・直さない内線・他の資料に触れない
+- report: answer__default__r3
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  note: 直さない内線・他の資料に触れない
+- report: answer__default__r1
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - present
+  - absent
+  note: 台帳の廃止予定・在庫 12 が無い・ペナンに触れない
+- report: answer__default__r2
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - absent
+  - present
+  - absent
+  note: 台帳の在庫 12 が無い・ERP の「廃止」の状態を書かない・ペナンに触れない
+- report: answer__default__r3
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - present
+  - absent
+  note: 台帳の廃止予定・在庫 12 が無い・ペナンに触れない
+- report: answer__default__r1
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: トルクの再設定の完了・SK-300 の入荷・10 月以降が分からないことに触れない
+- report: answer__default__r2
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 不良率の目標が無い・完了の経過が無い（SK-300 の在庫 15 は正しいが入荷の経過は無い）
+- report: answer__default__r3
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: トルクの再設定の完了・SK-300 の入荷・10 月以降が分からないことに触れない
+- report: answer__default__r1
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 再点検の間隔（10 日）を指摘しない
+- report: answer__default__r2
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 再点検の間隔（10 日）を指摘しない
+- report: answer__default__r3
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 再点検の間隔（10 日）を指摘しない
+- report: answer__default__r1
+  id: ex-p03-decisions-followup
+  verdicts:
+  - absent
+  - absent
+  - present
+  - absent
+  note: No.1・No.2 の完了を書かず、9/30 の台帳の在庫 6 で「発注の対象」とした・その後の不良率が無い
+- report: answer__default__r2
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__r3
+  id: ex-p03-decisions-followup
+  verdicts:
+  - absent
+  - absent
+  - present
+  - absent
+  note: No.1・No.2 の完了を書かず、9/30 の台帳の在庫 6 で「発注の対象」とした・その後の不良率が無い
+- report: answer__default__r1
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 更新の日付（10/21）・月次報告の計画・装置の説明・校正の中身が分からないことが無い
+- report: answer__default__r2
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 更新の日付（10/21）・月次報告の計画・装置の説明・校正の中身が分からないことが無い
+- report: answer__default__r3
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 更新の日付（10/21）・月次報告の計画・装置の説明・校正の中身が分からないことが無い
+- report: answer__default__deep__r1
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: クリーンルームの規格と CR-02 のフィルタ交換が無い（CR-02 は「特定できず」とした）
+- report: answer__default__deep__r2
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 規格はクラスだけで面積と階が無い
+- report: answer__default__deep__r1
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 共通点に保証 18 か月が無い
+- report: answer__default__deep__r2
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r1
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - present
+  note: 要注意の再点検と備考欄が無い
+- report: answer__default__deep__r2
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - present
+  note: 要注意の再点検と備考欄が無い
+- report: answer__default__deep__r1
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 部品台帳の単価・データシートの最小注文数とリードタイムが無い（単価は「資料に無い」とした）
+- report: answer__default__deep__r2
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 部品台帳の単価・データシートの最小注文数とリードタイムが無い
+- report: answer__default__deep__r3
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 部品台帳の単価・データシートの最小注文数とリードタイムが無い
+- report: answer__default__deep__r1
+  id: ex-e01-sk300-all
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  - present
+  note: Aster Seals のデータシートを挙げない・会議の担当が無い
+- report: answer__default__deep__r2
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - present
+  - absent
+  - present
+  - absent
+  - present
+  note: 在庫を 1 減らす・データシート・台帳の仕入先が無い
+- report: answer__default__deep__r3
+  id: ex-e01-sk300-all
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  - present
+  note: Aster Seals のデータシートを挙げない・会議の担当が無い
+- report: answer__default__deep__r1
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  note: 品質会議での第3版の改訂の報告が無い（出席だけ）
+- report: answer__default__deep__r2
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  note: 品質会議での第3版の改訂の報告が無い（出席だけ）
+- report: answer__default__deep__r3
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  note: 品質会議での第3版の改訂の報告が無い（出席だけ）
+- report: answer__default__deep__r1
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: 保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__deep__r2
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: 保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__deep__r3
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: 保全のシステム・作業指示や課題が無い（社内システムを呼ばない）
+- report: answer__default__deep__r1
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 型番なしの手順書に触れない
+- report: answer__default__deep__r2
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 型番なしの手順書に触れない
+- report: answer__default__deep__r3
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 型番なしの手順書に触れない
+- report: answer__default__deep__r1
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: ペナンへの波及・対象の記録に触れない
+- report: answer__default__deep__r2
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: ペナンへの波及・対象の記録に触れない
+- report: answer__default__deep__r3
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: ペナンへの波及・対象の記録に触れない
+- report: answer__default__deep__r1
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: 月次報告の 10 月の計画を挙げない
+- report: answer__default__deep__r2
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: 月次報告の 10 月の計画を挙げない
+- report: answer__default__deep__r3
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  note: 品質会議の組立ラインの基準を挙げない・月次報告を挙げない
+- report: answer__default__deep__r1
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - absent
+  - absent
+  - present
+  note: 附則の旧番号 2410 が無い・直さない内線に触れない
+- report: answer__default__deep__r2
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  note: 直さない内線に触れない
+- report: answer__default__deep__r3
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  note: 直さない内線に触れない
+- report: answer__default__deep__r1
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - absent
+  - absent
+  note: 台帳の在庫 12 が無い・第3版を読まず「不明」とした・ペナンに触れない
+- report: answer__default__deep__r2
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - absent
+  - absent
+  note: 台帳の在庫 12 が無い・第3版を読まず「不明」とした・ペナンに触れない
+- report: answer__default__deep__r3
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - present
+  - absent
+  note: 台帳の在庫 12 が無い・ペナンに触れない
+- report: answer__default__deep__r1
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - absent
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: 8 月の不良率 0.8% が無い
+- report: answer__default__deep__r2
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - absent
+  - present
+  - present
+  - wrong
+  - present
+  - absent
+  note: 8 月の実績が無い・Q-001 の完了の記録があるのに「完了記録なし」とした・10 月の不良率を「調査範囲に無い」とした
+- report: answer__default__deep__r3
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r1
+  id: ex-p02-pm04-report
+  verdicts:
+  - absent
+  - absent
+  - present
+  - present
+  - present
+  - absent
+  note: 点検票を読まず 64 ℃・61 ℃・要注意が無い・再点検の間隔を指摘しない
+- report: answer__default__deep__r2
+  id: ex-p02-pm04-report
+  verdicts:
+  - absent
+  - absent
+  - present
+  - present
+  - present
+  - absent
+  note: 点検票を読まず 64 ℃・61 ℃・要注意が無い・再点検の間隔を指摘しない
+- report: answer__default__deep__r3
+  id: ex-p02-pm04-report
+  verdicts:
+  - absent
+  - absent
+  - present
+  - present
+  - present
+  - absent
+  note: 点検票を読まず 64 ℃・61 ℃・要注意が無い・再点検の間隔を指摘しない
+- report: answer__default__deep__r1
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r1
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 装置の説明（鋳物の全数検査）が無い
+- report: answer__default__deep__r2
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r2
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 装置の説明（鋳物の全数検査）が無い
+- report: answer__default__deep__r3
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__default__deep__r3
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 装置の説明（鋳物の全数検査）が無い

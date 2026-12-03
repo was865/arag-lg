@@ -200,6 +200,15 @@ async def test_no_sources_reason(sessionmaker: async_sessionmaker[AsyncSession],
     await execute_run(deps, run.id)
     done = (await events(redis, run.id))[-1]
     assert done["no_answer_reason"] == "no_sources" and "見つかりませんでした" in done["answer"]
+    # 資料が無ければ「深く調べる」を勧め、読み直しても出せるよう保存する（specs/039 R4）
+    assert done["deep_offer"] == "fallback"
+    from arag.agent.router import message_out
+
+    async with sessionmaker() as s:
+        msg = await s.get(Message, run.message_id)
+        assert msg is not None
+        out = message_out(msg)
+        assert out.deep_offer == "fallback" and out.mode == "guided"
 
 
 async def test_reap_stale_and_conflict(sessionmaker: async_sessionmaker[AsyncSession], redis: Redis) -> None:
@@ -555,3 +564,129 @@ async def test_next_question_runs_while_followups_are_being_made(
         )
         assert [m.answer_text for m in msgs] == ["一回目[1]。", "二回目[1]。"]
         assert [m.suggestions for m in msgs] == [["次は？"], ["次は？"]]
+
+
+# ── 深く調べるの実行（specs/039 R12・R14） ──
+
+
+async def _create(sm: async_sessionmaker[AsyncSession], query: str, mode: str = "guided") -> Run:
+    async with sm() as s:
+        _th, run = await create_run(s, ALICE, None, RunRequest(query=query, mode=mode), "fake")  # type: ignore[arg-type]
+        await s.commit()
+    return run
+
+
+async def test_deep_runs_have_their_own_lane_and_hear_their_queue_position(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = asyncio.Event()
+
+    async def held(self: Runner, rid: uuid.UUID) -> str:
+        await gate.wait()
+        return "completed"
+
+    monkeypatch.setattr(Runner, "_run_one", held)
+    deps = make_deps(sessionmaker, redis, FakeToolModel(messages=script()))
+    runner = Runner(deps, database_url=Settings().database_url, concurrency=1, deep_concurrency=1)
+    d1 = await _create(sessionmaker, "深1", "deep")
+    d2 = await _create(sessionmaker, "深2", "deep")
+    d3 = await _create(sessionmaker, "深3", "deep")
+    g1 = await _create(sessionmaker, "通常1")
+    # 通常の質問は深く調べるより後に来ても待たない。深く調べるは 1 つだけ動き、残りは順番を聞く
+    assert await runner.tick() == 2
+    assert set(runner.running) == {g1.id, d1.id} and runner.deep == {d1.id}
+    pos = {}
+    for r in (d2, d3):
+        async for item in read_events(redis, str(r.id), block_ms=200):
+            if item is None:
+                break
+            pos[r.id] = json.loads(item[2])["position"]
+    assert pos == {d2.id: 1, d3.id: 2}
+    # 順番が変わらなければ送り直さない
+    assert await runner.tick() == 0
+    assert len(await redis.xrange(f"run:{d2.id}:events")) == 1
+    gate.set()
+    await asyncio.gather(*runner.running.values())
+    gate.clear()
+    assert await runner.tick() == 1 and runner.deep == {d2.id}
+    gate.set()
+    assert json.loads((await redis.xrange(f"run:{d3.id}:events"))[-1][1]["data"])["position"] == 1
+
+
+async def test_reap_stale_requeues_deep_runs_until_the_limit(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis
+) -> None:
+    deps = make_deps(sessionmaker, redis, FakeToolModel(messages=script()))
+    run = await _create(sessionmaker, "深く", "deep")
+
+    async def lose() -> None:
+        async with sessionmaker() as s:
+            assert await claim(s, "w", "deep") == run.id
+        async with sessionmaker() as s, s.begin():
+            r = await s.get(Run, run.id)
+            assert r is not None
+            r.heartbeat_at = datetime.now(UTC) - timedelta(minutes=5)
+
+    await lose()
+    assert await reap_stale(deps, timedelta(seconds=60), resume_max=1) == 1
+    async with sessionmaker() as s:
+        r = await s.get(Run, run.id)
+        assert r is not None and r.status == "queued" and r.request["resume_count"] == 1
+    await lose()
+    assert await reap_stale(deps, timedelta(seconds=60), resume_max=1) == 1
+    async with sessionmaker() as s:
+        r = await s.get(Run, run.id)
+        assert r is not None and r.status == "failed" and r.error_code == "runner_lost"
+
+
+class RunnerStopped(BaseException):
+    """runner の停止の代わり（Exception ではないので、実行の中で受け止められない）。"""
+
+
+async def test_deep_run_resumes_from_the_last_checkpoint(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """runner が止まった深く調べるは、続きから動かし、前のステップも保存に含める（R12）。"""
+    from arag.agent import tools as tools_mod
+
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="MX-17"),
+            tool_call("keyword_search", terms=["MX-17"]),
+            AIMessage(content="即時停止です[1]。"),
+        )
+    )
+    deps = make_deps(sessionmaker, redis, model)
+    orig = tools_mod.op_keyword_search
+    crashed = {"n": 0}
+
+    async def crash_once(*a: Any, **k: Any) -> Any:
+        crashed["n"] += 1
+        if crashed["n"] == 1:
+            raise RunnerStopped("runner の停止")
+        return await orig(*a, **k)
+
+    monkeypatch.setattr(tools_mod, "op_keyword_search", crash_once)
+    run = await _create(sessionmaker, "MX-17 はどうする？", "deep")
+    async with sessionmaker() as s:
+        assert await claim(s, "w1", "deep") == run.id
+    with pytest.raises((RunnerStopped, asyncio.CancelledError)):
+        await execute_run(deps, run.id)
+    calls_before = len(model.calls)
+    # 心拍が途絶えた → 待ちに戻る → 別の runner が取る
+    async with sessionmaker() as s, s.begin():
+        r = await s.get(Run, run.id)
+        assert r is not None
+        r.status, r.heartbeat_at = "running", datetime.now(UTC) - timedelta(minutes=5)
+    assert await reap_stale(deps, timedelta(seconds=60)) == 1
+    async with sessionmaker() as s:
+        assert await claim(s, "w2", "deep") == run.id
+    assert await execute_run(deps, run.id) == "completed"
+    # 中断の前のモデル呼び出しはやり直さない
+    assert len(model.calls) == calls_before + 1
+    async with sessionmaker() as s:
+        msg = await s.get(Message, run.message_id)
+        assert msg is not None and msg.answer_text == "即時停止です[1]。"
+        kinds = [(st.get("input") or {}).get("kind") for st in msg.steps or []]
+        names = [st["name"] for st in msg.steps or []]
+        assert "run_resumed" in kinds and "deep_queued" in kinds and "search" in names

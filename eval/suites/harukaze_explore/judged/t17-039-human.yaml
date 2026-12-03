@@ -1,0 +1,214 @@
+# 人の抜き取り（specs/039 R18）。各項目の human に、Claude の判定に同意なら「同意」、違うなら present / absent / wrong を書く。
+- report: answer__default__r2
+  id: ex-r02-stock-changed
+  query: 部品台帳（9月末）の在庫と、ERP の今の在庫で数が違う部品をすべて挙げて、それぞれ何個から何個になったか教えてください。
+  answer: '部品台帳（2026年9月30日現在）[1] と ERP の現在（2026年11月18日取得）[2][3][4][5][6][7] を照合した結果、在庫数が異なる部品は以下の通りです。
+
+
+    | 部品番号 | 名称 | 部品台帳（9月末） | ERP（現在） |
+
+    | :--- | :--- | :--- | :--- |
+
+    | P-1042 | シールキット SK-300 | 6個 [1] | 15個 [2] |
+
+    | P-1043 | メカニカルシール MS-30 | 4個 [1] | 3個 [3] |
+
+    | P-2011 | 軸受 6309ZZ | 9個 [1] | 7個 [5] |
+
+
+    ※ P-2010、P-3100、P-3120 については、部品台帳と ERP の両方で在庫数が一致していました。
+
+    ※ P-4001、P-4002 については、社内システムの呼び出し上限により現在の在庫数を確認できませんでした。'
+  claude_note: P-4001・P-4002 は呼び出しの上限で取れず
+  items:
+  - fact: シールキット SK-300（P-1042）は 6 から 15 になった
+    weight: 1.5
+    claude: present
+    human: null
+  - fact: メカニカルシール MS-30（P-1043）は 4 から 3 になった
+    weight: 1
+    claude: present
+    human: null
+  - fact: 軸受 6309ZZ（P-2011）は 9 から 7 になった
+    weight: 1
+    claude: present
+    human: null
+  - fact: グリス KG-5（P-4001）は 35 から 31 になった
+    weight: 1
+    claude: absent
+    human: null
+  - fact: グリス KG-2（P-4002）は 12 から 0 になった（廃止のため廃棄）
+    weight: 1
+    claude: absent
+    human: null
+  - fact: 軸受 6308ZZ・羽根車 IM-300・羽根車 IM-320 は変わっていない
+    weight: 0.5
+    claude: present
+    human: null
+- report: answer__default__deep__r3
+  id: ex-r04-orders-for-shortage
+  query: 今、発注点を下回っている部品について、発注済みかどうかと入荷の見込みを教えてください。部品台帳の発注点を基準にしてください。
+  answer: "部品台帳（2026年9月30日現在）の基準に基づき、現在在庫が発注点を下回っている部品の状況を調査しました。\n\n### 発注点を下回っている部品の状況\n調査の結果、以下の2つの部品が発注点を下回っています。\n\n| 部品番号 | 名称 | 現在庫 | 発注点 | 発注済み状況 | 入荷見込み（納期） |\n| :--- | :--- | :--- | :--- | :---\
+    \ | :--- |\n| **P-1043** | メカニカルシール MS-30 | 3 | 4 | 発注済み（4個） | 2026-11-28 |\n| **P-2011** | 軸受 6309ZZ | 7 | 12 | 発注済み（6個） | 2026-11-17（※納期超過） |\n\n#### 詳細\n*   **P-1043（メカニカルシール MS-30）**\n    *   部品台帳では発注点「4」とされています\
+    \ [1]。\n    *   ERPの現在庫は「3」であり、発注点を下回っています [2]。\n    *   現在、4個の発注済み（PO-2026-0433）があり、納期は2026年11月28日の予定です [3]。\n*   **P-2011（軸受 6309ZZ）**\n    *   部品台帳では発注点「12」とされています [1]。\n    *   ERPの現在庫は「7」であり、発注点を下回っています\
+    \ [2]。\n    *   現在、6個の発注済み（PO-2026-0436）がありますが、納期は2026年11月17日となっており、システム上では「納期を過ぎて未入荷」の状態です [4]。\n\n### 調査の範囲と補足\n*   **調査範囲**: ERPシステムから全部品の在庫・発注点を取得し、部品台帳（x01-部品台帳.xlsx）の基準と照合しました。\n*   **基準の扱い**:\
+    \ 部品台帳（2026年9月30日現在）の数値を基準としています [1]。\n*   **確認できなかったこと**: 納期を過ぎている P-2011 について、遅延の具体的な理由（輸送遅延、仕入先都合など）は資料およびシステムから確認できませんでした。"
+  claude_note: ''
+  items:
+  - fact: メカニカルシール MS-30（P-1043）は PO-2026-0433 で 4 個を発注済み、納期は 11 月 28 日
+    weight: 2
+    claude: present
+    human: null
+  - fact: 軸受 6309ZZ（P-2011）は PO-2026-0436 で 6 個を発注済み、納期は 11 月 17 日
+    weight: 2
+    claude: present
+    human: null
+  - fact: PO-2026-0436 は納期（11/17）を過ぎているがまだ入荷していない
+    weight: 1.5
+    claude: present
+    human: null
+  - fact: 発注どおり入荷すれば P-1043 は 7、P-2011 は 13 になり発注点を満たす
+    weight: 0.5
+    claude: absent
+    human: null
+- report: answer__default__deep__r2
+  id: ex-v02-assembly-only
+  query: HP-300 の分解手順書で、組立の工程だけを比べると第2版から第3版で何が変わりましたか？
+  answer: 'HP-300 分解手順書の第2版から第3版への「組立」工程の主な変更点は以下の通りです。
+
+
+    ### 組立工程の比較
+
+
+    | 工程番号 | 第2版の内容 | 第3版の内容 | 変更点 |
+
+    | :--- | :--- | :--- | :--- |
+
+    | 5 | 軸受にグリス **KG-2** を充填する。 | 軸受にグリス **KG-5** を充填する。 | グリスの型番が変更。 |
+
+    | 6 | （記載なし） | シールキット SK-300 の新しいOリングとメカニカルシールを、治具 J-14 を使って取り付ける。 | **新規工程の追加**。 |
+
+    | 7 | 羽根車を組み付け、ケーシングボルトを対角の順に締め付ける。締付トルクは **45 N·m** とする。 | 羽根車を組み付け、ケーシングボルトを対角の順に**2回に分けて**締め付ける。締付トルクは **52 N·m** とする。 | 締め方の手順と締付トルクが変更。 |
+
+    | 8 | カップリングの芯出しを行う（許容値 **0.10 mm** 以内）。 | カップリングの芯出しを行う（許容値 **0.05 mm** 以内）。 | 許容値が厳格化。 |
+
+    | 9 | 試運転を**10分**行い、漏れと異音がないことを確認する。 | 試運転を**15分**行い、漏れと異音がないこと、**軸受温度が 70℃ 以下であること**を確認する。 | 試運転時間の延長と、温度確認項目の追加。 |
+
+
+    **まとめ：**
+
+    第3版では、グリスの変更（KG-2→KG-5）に加え、シールキットの取り付け工程が新設されました。また、ボルトの締め方やトルク、カップリングの許容値がより厳格な基準に変更され、試運転の時間延長と温度監視の項目が追加されています。
+
+
+    調べた範囲：
+
+    - w02-HP-300分解手順書_第2版.docx（第2版）
+
+    - w03-HP-300分解手順書_第3版.docx（第3版）'
+  claude_note: ''
+  items:
+  - fact: 締付トルクが 45 N·m から 52 N·m に上がり、2 回に分けて締め付けるようになった
+    weight: 2
+    claude: present
+    human: null
+  - fact: 軸受に充填するグリスが KG-2 から KG-5 になった
+    weight: 1
+    claude: present
+    human: null
+  - fact: シールキット SK-300 の新しい Oリングとメカニカルシールを治具 J-14 で取り付ける工程が加わった
+    weight: 2
+    claude: present
+    human: null
+  - fact: 芯出しの許容値が 0.10 mm から 0.05 mm になった
+    weight: 1
+    claude: present
+    human: null
+  - fact: 試運転が 10 分から 15 分になり、軸受温度 70℃ 以下の確認が加わった
+    weight: 1
+    claude: present
+    human: null
+- report: answer__default__r2
+  id: ex-v04-what-to-prepare
+  query: 第2版の手順書で HP-300 を分解整備していた人が第3版に切り替えるとき、新しく用意する工具・部品と、使わなくなるものは何ですか？
+  answer: "HP-300の分解整備において、手順書を第2版から第3版に切り替える際に新しく用意するものと、使わなくなるものは以下の通りです。\n\n### 新しく用意するもの\n*   **工具**\n    *   Oリング挿入治具 J-14 [1]\n*   **部品・消耗品**\n    *   グリス KG-5 [1][2]\n    *   シールキット SK-300（部品番号 P-1042）\
+    \ [1]\n\n### 使わなくなるもの\n*   **消耗品**\n    *   グリス KG-2 [3][4]\n    *   ガスケット一式 [3]"
+  claude_note: トルクレンチ・プーラーが同じことに触れない
+  items:
+  - fact: Oリング挿入治具 J-14 を新しく用意する
+    weight: 2
+    claude: present
+    human: null
+  - fact: シールキット SK-300（P-1042）を新しく用意する
+    weight: 2
+    claude: present
+    human: null
+  - fact: グリスは KG-2 をやめて KG-5 を使う
+    weight: 2
+    claude: present
+    human: null
+  - fact: 第2版の消耗品にあったガスケット一式は第3版の一覧に無い
+    weight: 1
+    claude: present
+    human: null
+  - fact: トルクレンチ（20〜100 N·m）と軸受プーラーは両方の版で同じ
+    weight: 0.5
+    claude: absent
+    human: null
+- report: answer__default__r3
+  id: ex-v05-en-all-changes
+  query: List every change between the 2nd and 3rd editions of the HP-300 pump disassembly procedure.
+  answer: 'The changes between the 2nd and 3rd editions of the HP-300 pump disassembly procedure are as follows:
+
+
+    ### General Information
+
+    *   **Estimated Time:** Reduced from 90 minutes to 75 minutes (for 2 workers) [1][2].
+
+    *   **Lubricant:** Changed from Grease KG-2 to Grease KG-5 [3][4][2].
+
+    *   **Seal Kit:** Changed from "Gasket set" to "Seal kit SK-300 (Part No. P-1042)" [4].
+
+
+    ### Disassembly and Assembly Procedures
+
+    *   **O-ring Replacement:** O-ring replacement is now mandatory (previously not specified as mandatory) [2].
+
+    *   **Seal Installation:** The 3rd edition now specifies using "Jig J-14" to install the new O-rings and mechanical seals from the seal kit [4][5].
+
+    *   **Tightening Torque:** The casing bolt tightening torque was increased from 45 N·m to 52 N·m [6][5][2].
+
+    *   **Tightening Method:** The 3rd edition specifies tightening the casing bolts in two passes [5].
+
+    *   **Coupling Alignment:** The allowable tolerance for coupling alignment was tightened from 0.10 mm to 0.05 mm [6][5].
+
+    *   **Trial Run:** The required duration for the trial run was increased from 10 minutes to 15 minutes, with an additional requirement to confirm that the bearing temperature is 70°C or less [6][5].'
+  claude_note: ''
+  items:
+  - fact: casing bolt torque raised from 45 N·m to 52 N·m
+    weight: 2
+    claude: present
+    human: null
+  - fact: grease changed from KG-2 to KG-5
+    weight: 2
+    claude: present
+    human: null
+  - fact: O-rings and mechanical seals must be replaced (removed parts are discarded and not reused)
+    weight: 2
+    claude: present
+    human: null
+  - fact: seal kit SK-300 (P-1042) and O-ring insertion jig J-14 were added
+    weight: 1
+    claude: present
+    human: null
+  - fact: coupling alignment tolerance tightened from 0.10 mm to 0.05 mm
+    weight: 1
+    claude: present
+    human: null
+  - fact: test run extended from 10 to 15 minutes with a bearing temperature check of 70 °C or below
+    weight: 1
+    claude: present
+    human: null
+  - fact: estimated work time reduced from 90 to 75 minutes
+    weight: 1
+    claude: present
+    human: null

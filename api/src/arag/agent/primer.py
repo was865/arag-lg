@@ -380,7 +380,8 @@ def _describe(u: Understanding) -> str:
     if u.kind == "chat":
         return "文書を調べる質問ではないと判断"
     head = "・".join(f"「{q}」" for q in u.queries)
-    return f"{head} で検索" + ("（表の集計あり）" if u.table else "")
+    tail = "（何段も調べる質問）" if u.kind == "explore" else ""
+    return f"{head} で検索" + ("（表の集計あり）" if u.table else "") + tail
 
 
 def _drop_similar(emit: Emit, question: str, queries: list[str]) -> list[str]:
@@ -465,6 +466,19 @@ async def understand_node(state: dict[str, Any], runtime: Runtime[RunContext]) -
             | ({"refers_overridden": True} if u.refers_overridden else {}),
         )
 
+    if state.get("mode") == "deep":
+        # 深く調べる（specs/039 R5）: 最初の検索はしない。整理した種類と検索語は調査の参考にだけ渡す
+        u = await understand(ctx.utility_model, history, question)
+        finish(u)
+        return {
+            "understanding": {
+                "kind": "chat" if u.kind == "chat" else "docs",
+                "explore": u.kind == "explore",
+                "queries": list(u.queries),
+                "table": u.table,
+                "question": question[:2000],
+            }
+        }
     if first_turn:
         # 質問文での検索は整理を待たずに始める（待ち時間を増やさない）
         u, text = await asyncio.gather(
@@ -487,7 +501,7 @@ async def understand_node(state: dict[str, Any], runtime: Runtime[RunContext]) -
     plain: list[
         str
     ] = []  # 絞ったとき、絞らずに探す元のクエリ（「新版と比べて」のように他の文書も要るとき用）
-    if u.refers_prior and not first_turn and u.kind == "docs":
+    if u.refers_prior and not first_turn and u.kind != "chat":
         scope = last_cited_scope(history)
         if scope[0]:
             record_system(
@@ -502,7 +516,9 @@ async def understand_node(state: dict[str, Any], runtime: Runtime[RunContext]) -
             plain = list(extra)
             extra = [strip_documents(q, scope[1]) for q in extra]
     understanding = {
-        "kind": u.kind,
+        # 導く流れでは、探索（specs/039 R3）は資料の質問と同じに扱い、勧めるための印だけ残す
+        "kind": "chat" if u.kind == "chat" else "docs",
+        "explore": u.kind == "explore",
         "queries": list(u.queries),
         "table": u.table,
         "extra": extra,

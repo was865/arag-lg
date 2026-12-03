@@ -13,6 +13,8 @@ NoAnswerReason = Literal[
     "tool_failed",
     "generation_failed",
     "empty_generation",
+    # 深く調べるの予算を使い切った（specs/039 R6）
+    "budget",
 ]
 
 
@@ -100,6 +102,8 @@ class RunCompleted(BaseModel):
     suggestions: list[str] = []
     # true なら、この後に `followups` が届く（ストリームはそこで閉じる）。false ならここで閉じる
     followups_pending: bool = False
+    # 「深く調べる」の勧め（specs/039 R3・R4）。suggest: 回答の上・fallback: 回答の下
+    deep_offer: Literal["suggest", "fallback"] | None = None
 
 
 class FollowupsEvent(BaseModel):
@@ -116,6 +120,13 @@ class RunFailed(BaseModel):
     message: str
 
 
+class RunQueued(BaseModel):
+    """深く調べるの実行が、同時の枠の空きを待っている（specs/039 R14）。position は 1 から。"""
+
+    type: Literal["run.queued"] = "run.queued"
+    position: int
+
+
 class RunCancelled(BaseModel):
     type: Literal["run.cancelled"] = "run.cancelled"
     message_id: str
@@ -130,7 +141,8 @@ RunEvent = Annotated[
     | RunCompleted
     | FollowupsEvent
     | RunFailed
-    | RunCancelled,
+    | RunCancelled
+    | RunQueued,
     Field(discriminator="type"),
 ]
 RUN_EVENT = TypeAdapter(RunEvent)
