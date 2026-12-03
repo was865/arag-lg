@@ -1,0 +1,16 @@
+# 保留の題（specs/039 R22）。調整に使わない。12 / 35 題。
+# arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。
+# answer --split dev で調整し、--split holdout で確かめる。
+cases:
+- hp02-docs-supplier-grade
+- hp05-docs-top-issued
+- hp07-overdue-all
+- hp09-unit
+- hp10-similar-retired
+- hp14-perm-cost-hidden
+- hp17-so-overdue
+- hp21-ledger-vs-now
+- hp26-conflict-leadtime
+- hp29-grade-c-overdue
+- hp30-report-overdue-change
+- hp31-scrapped-sensor

@@ -1,0 +1,32 @@
+# 039 — タスク
+
+状態: 着手（2026-12-03）。評価の土台（E）を先に入れ、導く流れの基準を取ってから C を作る。各項目は先に失敗するテストを書く。
+
+## E. 評価の土台（先に入れる）
+
+- [x] T1 `--repeat`・平均と幅・`--budget-gate` — R19・R20
+- [x] T2 期待の出典に `system:<name>`・引用精度の数え方の修正・既存の報告を数え直す — R21
+- [x] T3 保留の題を選ぶ（`eval/suites/<題集>/holdout.yaml`・`arag.eval holdout`・`--split`） — R22
+- [ ] T4 今の導く流れの基準を取る（harukaze_mix・plant・systems・保留、各 3 回）
+
+## C. 自律の調査
+
+- [ ] T5 要求の `mode`・`understand` の種類 `explore`・`suggest_deep`・`flow.py` の `explore` の部分グラフと辺・`prompts/explore`・`make graph` — R2・R3・R5
+  - テスト: `mode=deep` は `primer_search`・`guard`・`review` を通らず `finalize` を通る・`mode` 無しの経路は今のスナップショットと同じ
+- [ ] T6 `BudgetMiddleware`（残りの通知・使い切りの書き上げ・`no_answer_reason="budget"`・記録） — R6
+- [ ] T7 `update_plan`・`plan.updated`・状態の `plan` — R7
+- [ ] T8 結果の退避と `read_note`・数字の照合が退避した本文を使う — R8
+- [ ] T9 `delegate`（子の予算・`domain/citations.renumber`・入れ子の記録・同時 3 つ） — R9
+  - テスト: 子の `[1][2]` が親の番号に正しく替わる・子のステップが親の下に入る・子の出典の数字が照合で見つかる
+- [ ] T10 `compare_documents`・`grep_sections`・`list_documents` の絞り込み — R10
+- [ ] T11 聞き返しの後の続き（計画・退避・出典の引き継ぎ） — R11
+- [ ] T12 runner: deep の同時の枠・順番のイベント・再開・上限時間・月の上限の見込み — R12〜R15
+- [ ] T13 記録の表示（`system-fields.tsx` ほか）— R16
+- [ ] T14 画面: 入力欄の切り替え・勧めのボタン・実行中の計画と予算と順番・「詳細」の表示・`/dev/ui` の見本・`make up-prod` で見る — R2〜R4
+
+## D. 新しい場面の評価
+
+- [ ] T15 `harukaze_explore`（場面ごとに 4〜5 題、rubric と期待の出典。足りない資料を足す） — R1・R17
+- [ ] T16 rubric の採点（評価者モデル・重み・人の抜き取りの一致率） — R18
+- [ ] T17 比べる表（導く / 深く調べる × モデル × explore / 保留、各 3 回）と、導く流れが T4 の基準から変わらないことを `report.md` に残す — R23
+- [ ] T18 `make lint test`・3100 で R1 の場面を 1 つずつ実際に質問して確かめ、ぎこちない点を報告する

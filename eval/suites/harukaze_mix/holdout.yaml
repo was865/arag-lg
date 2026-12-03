@@ -1,0 +1,27 @@
+# 保留の題（specs/039 R22）。調整に使わない。23 / 69 題。
+# arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。
+# answer --split dev で調整し、--split holdout で確かめる。
+cases:
+- hm02-docx
+- hm05-docx
+- hm08-docx
+- hm11-version
+- hm14-version
+- hm15-xlsx
+- hm18-xlsx
+- hm21-xlsx
+- hm24-xlsx
+- hm26-xlsx
+- hm31-pptx
+- hm34-pptx
+- hm37-similar
+- hm40-similar
+- hm41-scan
+- hm44-scan
+- hm48-cross
+- hm49-en
+- hm57-noans
+- hm62-turn
+- hm65-turn
+- hm66-turn
+- hm69-turn

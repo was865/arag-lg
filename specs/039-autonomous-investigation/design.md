@@ -1,0 +1,122 @@
+# 039 — 設計
+
+導く流れ（`investigate` と確認の規則）は変えない。深く調べるを選ばない限り、今と同じ節点・同じ辺を通る。
+
+## 流れ（`flow.py`）
+
+```
+read_image → understand ─┬─ mode=deep ─────→ explore ─→ finalize ─→ followups
+                         ├─ chat ──────────→ investigate …（今のまま）
+                         └─ docs ─→ primer_search …（今のまま）
+```
+
+- `route_after_understand` は、要求の `mode == "deep"` を最初に見る。`understand` は deep のときも走らせ（問いの種類と検索語は `explore` のシステムの文に参考として渡す）、
+  導くときに `kind == "explore"` なら完了のイベントに `suggest_deep: true` を載せる（R3）。
+- `understand` の `Kind` に `"explore"` を足す。導く流れでは `explore` を `docs` と同じに扱う（今の振る舞いを変えない）。プロンプト `prompts/understand` に R1 の場面の説明を足す。
+- `explore` は `create_agent` の部分グラフ。`investigate` と道具の実装（`ops.py`）・ステップの記録（`StepMiddleware`）・要約・モデルの切り替えを共有し、次を替える:
+
+| | investigate（導く） | explore（自律） |
+|---|---|---|
+| 最初の検索 | primer が必ず行う | 行わない。システムの文に範囲の KB の概要（023）・文書の数・`understand` の検索語を参考として入れる |
+| ツールの強制 | 最初は `tool_choice="any"` | 強制しない |
+| 区切り | `max_steps`（5〜20） | 予算（トークン・時間・呼び出し数） |
+| 確認 | `guard`・`review` の差し戻し | 無し。`explore` の後はそのまま `finalize` |
+| 道具 | 9 + 社内システム | 9 + 社内システム + `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`・絞り込みつき `list_documents` |
+| 要約の閾値 | 今の値 | モデルの文脈長の 60% |
+| システムの文 | `prompts/agent` | `prompts/explore`（計画を立てる・出典を付ける・資料に無いことは無いと書く・推測を分ける・予算の読み方） |
+
+- 空の生成のやり直しは `explore` の中の middleware で 1 度だけ行う（`guard` を通らないため）。記録は今の `empty_retry` と同じ。
+
+## 状態（checkpoint に入るもの）
+
+`ExploreState(AgentState)` に足す。runner の停止から続けるとき（R12）と、聞き返しの後に続けるとき（R11）に要るので、`RunContext` ではなく状態に置く。
+
+| 欄 | 中身 |
+|---|---|
+| `plan` | `[{id, text, status: todo|doing|done|dropped}]` |
+| `notes` | `{n: {tool, args, text, artifact}}`（退避したツールの結果。R8） |
+| `budget_used` | `{tokens, calls, started_at}`（再開しても時間を数え直さないため） |
+
+- 出典（`CitationRegistry`）は今どおり実行の文脈で持ち、確定のときに保存する。再開・続きのターンでは、保存した出典と `notes` から組み直す（`prior.cited_documents` と同じやり方）。
+
+## 予算（`BudgetMiddleware`、R6）
+
+- 既定は `settings` の `ARAG_DEEP_BUDGET_TOKENS`・`ARAG_DEEP_BUDGET_SECONDS`・`ARAG_DEEP_BUDGET_CALLS`（値は Q2）。管理者の設定画面で変えられる。
+- `awrap_model_call`: 使った量を `budget_used` に足し、システムの文の末尾に「残り: 約 N トークン・M 分・K 回」を付ける。
+  残りが 15% を切ったら「新しい調査を始めず、集めたもので回答を書く」を足し、ツールを渡さずに呼ぶ。
+- 使い切ったら、最後の下書き（無ければ計画と集めた出典の一覧から「途中まで」の回答）で `finalize` に進み、`no_answer_reason = "budget"`（下書きがあれば `partial = true`）。
+- 記録: `budget_status`（25% ごと）・`budget_exhausted`。
+
+## 計画（`update_plan`、R7）
+
+- 引数は項目の一覧。`plan` を置き換え、custom イベント `plan.updated` を送り、ステップ `plan_updated`（前と後の差）を記録する。
+- 計画は回答の一部ではない。確定のときに保存し、「詳細」で見られる。
+
+## 結果の退避（`read_note`、R8）
+
+- `explore` 用の `NoteMiddleware.awrap_tool_call`: ツールの文が閾値（既定 2,000 トークン）を超えたら、本文を `notes[n]` に入れ、
+  モデルには `ToolOutput` の構造から作る要約（件数・文書名・見出し・出典番号）と「全文は read_note("note:n")」を返す。ステップの出力には本文を残す。
+- `read_note(ref, start=0, length=4000)`。
+- 数字の照合（`record_number_check` → `draft_of`）は、ターンのメッセージに加えて `notes` の本文と出典の本文を資料として数える
+  （退避で照合が「見当たらない」と誤らないため）。`draft_of` に資料の追加の引数を足す（`domain` の純関数のまま）。
+
+## 子の調査（`delegate`、R9）
+
+- `delegate(task: str, document_ids?: list[str], kb_ids?: list[str], budget_share: float = 0.2)`。
+  ツールの中で子の `create_agent`（`explore` と同じ道具から `delegate` を除いたもの）を `ainvoke` する。親の文脈を持ち込まず、結果だけ返すため。
+  子の checkpoint は取らない（runner が止まったら、親の再開で子はやり直しになる。記録に残す）。
+- 子の予算は親の残りから `budget_share` を切り出し、使った分を親に足す。同時に 3 つまで（`parallel_tools` とは別の Semaphore）。
+- 出典: 子は自分の `CitationRegistry` を持ち、`{summary, citations}` を返す。親は `domain/citations.renumber(summary, child, parent)` で
+  子の `[n]` を親の番号に付け直してからモデルに渡す（純関数、テストする）。子の出典の本文は数字の照合にも使う。
+- 記録: 子のステップは `parent_id = delegate の呼び出し ID` で入れ子にする（`StageEmitter` と同じやり方）。
+
+## 新しい道具（R10）
+
+- `compare_documents(a, b)`: 2 つの文書の章を見出しで突き合わせ（正規化した見出しの一致 → 残りは `difflib` の近さ）、
+  増えた・消えた・変わった章と、変わった章の行の差分を返す。`DocumentStore.sections` を使う。出典は両方の文書の章。
+- `grep_sections(pattern, document_ids?)`: 範囲の章の本文を Postgres の正規表現（`~`）で探す。100 件・1 文書 10 件まで。
+  パターンは 200 字まで、入れ子の量指定（`(a+)+` の形）を弾く。`statement_timeout` を 3 秒にする。
+- `list_documents(query?, kind?, updated_after?, folder?)`: 今の `list_documents` に絞り込みを足す（導く流れでも使える。説明だけ増える）。
+
+## 実行（runner）
+
+- `Run.request.mode`（`"guided"` 既定 / `"deep"`）。
+- 同時の数（R14）: `Runner.tick` が `mode` を見て、deep は `ARAG_DEEP_CONCURRENCY`（既定 2）の枠でしか取らない。
+  取る問い合わせを 2 つに分ける（`claim(kind="guided")` を先に、枠に空きがあるときだけ `claim(kind="deep")`）。待っている deep の run には順番のイベントを送る。
+- 再開（R12）: `reap_stale` は `mode == "deep"` の run を `failed` にせず `queued` に戻し、`request.resume_count` を増やす（3 回まで）。
+  runner は checkpoint の最後から `ainvoke(None, config)` で続ける。記録: `run_resumed`。
+- 1 つの run の上限時間は `mode` ごと（deep は予算の時間 + 60 秒）。
+- 月の上限（R15）: `router` の `monthly_token_limit` の確かめに、deep なら予算のトークンを見込んで足す。足りなければ 409 `deep_quota_short`（残りを添える）を返し、
+  画面で確かめた後に `confirm_partial: true` を付けて送り直す。
+
+## 画面
+
+- 入力欄: モデル選びの隣に「深く調べる」の切り替え（1 つのトグル）。押すと予算の目安（「最大 10 分ほど」）を出す。
+- 回答: `suggest_deep` のとき回答の上に「深く調べる」のボタン。資料なし・差し戻しの使い切りのとき回答の下にも出す（R3・R4）。
+- 実行中: 今の計画（`ListGroup` + 状態の `Badge`）・予算の残り（細い棒）・子の調査の数・待っているときは順番。
+- 「詳細」: 経路の `explore` の下に、計画の移り変わり・子の調査（入れ子）・退避した結果。
+- 文言は `ja/chat.ts`（会話の部品は辞書を使う）。新しい部品の形は `/dev/ui` の見本に足す。
+
+## 評価
+
+- `harukaze_explore`: R1 の場面ごとに題を作る。題の書式に `rubric: [{fact, weight}]`・`expected_sources: [文書名 | system:<name>]`・`scenario` を足す。
+  資料は harukaze_mix・plant の資料と模擬の社内システム（`make up-mock`）をそのまま使う。足りない場面（影響の洗い出し・調査の報告）は資料を 2〜3 点足す。
+- 採点: rubric の各項目を評価者モデルで「書かれている / 書かれていない / 誤り」に判定し、重みつきで網羅を出す。抜き取り（各回 5 題）を人が確かめ、一致率を報告に残す。
+- `arag.eval answer` に `--mode deep`・`--repeat N`・`--budget-gate <基準の json> --max-token-increase 0.10 --max-p95-increase 0.15` を足す。
+  N 回のときは各回を `answer__<model>__r<k>.{json,md}`、平均と最小〜最大を `answer__<model>.{json,md}` に書く（基準にはどちらの json も使える）。
+- 引用精度: 引用したシステムの出典は `system:<サーバ>` と数え（出典の ID は `system_source_id(サーバ)`）、題の `expect_tools` のシステムなら当たりにする。
+  期待の出典に `system:<name>` を直接書いてもよい。数え直した値（2026-12-03）: hs-037-after 0.209 → 0.652・hp-037-after 0.357 → 0.752。
+  残りの差は、題が期待していない文書（在庫の題で部品台帳を添えるなど）を引用したもので、題の注記の問題として 039 では扱わない。
+- 保留の題: `eval/suites/<題集>/holdout.yaml`（harukaze_mix 23・plant 12・systems 10 題。`arag.eval holdout` が tags の組ごとに並べて 3 つに 1 つを選ぶ）。
+  題は動かさない（plant の題は sim が書き出すので動かせず、過去の 69 題の報告とも比べられなくなるため）。`answer --split dev|holdout|all`。
+- 既存の報告の数え直し: `arag.eval rescore --suite <題集> <報告.json>…`（文書の一覧に無い出典名をシステムの出典とみなす）。
+
+## 記録（AGENTS.md「後端の動きはすべて記録に出す」）
+
+新しい `input.kind`: `budget_status`・`budget_exhausted`・`plan_updated`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
+新しいツール: `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`。
+それぞれ `system-fields.tsx`・`step-input.tsx`・`step-output.tsx`・`ja/chat.ts` に読みやすい表示を足す。
+
+## 依存
+
+新しい依存は無い（`difflib`・`re` は標準）。

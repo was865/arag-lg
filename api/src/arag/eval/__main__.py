@@ -24,7 +24,7 @@ from arag.cli import ingest_dir
 from arag.db.engine import make_engine, make_sessionmaker
 from arag.db.models import KnowledgeBase
 from arag.devapi import DEV_API_URL, check_dev_api
-from arag.eval.dataset import Case, GoldenSuite, load_suite
+from arag.eval.dataset import Case, GoldenSuite, load_holdout, load_suite, pick_holdout, split_cases
 from arag.eval.report import compare_table, diff_baseline, gate_failures, to_markdown
 from arag.eval.runner import run_suite
 from arag.eval.variants import build_collection, collection_drift, kb_chunk_ids, load_variants, search_deps
@@ -242,7 +242,15 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
     from dotenv import load_dotenv
 
     from arag.agent.config import ModelCatalog
-    from arag.eval.answer import HttpRunApi, make_judge, result_json, run_case
+    from arag.eval.answer import (
+        HttpRunApi,
+        budget_gate,
+        combine_repeats,
+        make_judge,
+        repeat_markdown,
+        result_json,
+        run_case,
+    )
     from arag.eval.answer import to_markdown as answer_markdown
     from arag.eval.users import load_users, user_headers
 
@@ -257,7 +265,14 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             file=sys.stderr,
         )
         return 2
-    cases = [c for c in suite.cases if not args.only or c.id in args.only][: args.limit or None]
+    hold = load_holdout(suite_dir(root, args.suite) / "holdout.yaml")
+    cases = [c for c in split_cases(suite.cases, hold, args.split) if not args.only or c.id in args.only]
+    cases = cases[: args.limit or None]
+    base = None
+    if args.budget_gate:
+        base = json.loads(await asyncio.to_thread(Path(args.budget_gate).read_text, encoding="utf-8"))[
+            "summary"
+        ]
     judge = None
     if args.judge:
         spec = next(
@@ -273,7 +288,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
     if missing := sorted({c.as_user for c in cases if c.as_user and c.as_user not in users}):
         print(f"利用者 {', '.join(missing)} が {suite.users} にありません", file=sys.stderr)
         return 2
-    results = []
+    runs: list[dict[str, Any]] = []
     async with (
         httpx.AsyncClient(base_url=args.api, headers=headers, timeout=60) as c,
         httpx.AsyncClient(base_url=args.mock_url, timeout=10) as mock,
@@ -288,25 +303,87 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
                 print(f"障害を戻した。死活の記憶が切れるまで {SETTLE_SEC:.0f} 秒待つ", file=sys.stderr)
                 await asyncio.sleep(SETTLE_SEC)
 
-        for i, case in enumerate(cases, 1):
-            api = HttpRunApi(c, user_headers(users[case.as_user]) if case.as_user else None)
-            r = await run_case(api, case, kb_id=kb, model_id=args.model, judge=judge, faults=faults)
-            results.append(r)
-            faith = "—" if r.faithfulness is None else f"{r.faithfulness:.2f}"
-            print(
-                f"[{i}/{len(cases)}] {case.id} {r.status} "
-                f"再現 {r.citation_recall:.2f} 精度 {r.citation_precision:.2f} "
-                f"網羅 {r.fact_coverage:.2f} 忠実 {faith} ツール {r.tool_calls} {r.duration_ms}ms",
-                flush=True,
+        out_dir = Path(args.out) if args.out else root / "eval" / ".reports" / args.suite
+        out_dir.mkdir(parents=True, exist_ok=True)
+        name = f"answer__{args.model or 'default'}" + ("" if args.split == "all" else f"__{args.split}")
+        for k in range(1, args.repeat + 1):
+            results = []
+            for i, case in enumerate(cases, 1):
+                api = HttpRunApi(c, user_headers(users[case.as_user]) if case.as_user else None)
+                r = await run_case(api, case, kb_id=kb, model_id=args.model, judge=judge, faults=faults)
+                results.append(r)
+                faith = "—" if r.faithfulness is None else f"{r.faithfulness:.2f}"
+                print(
+                    (f"({k}/{args.repeat}) " if args.repeat > 1 else "")
+                    + f"[{i}/{len(cases)}] {case.id} {r.status} "
+                    f"再現 {r.citation_recall:.2f} 精度 {r.citation_precision:.2f} "
+                    f"網羅 {r.fact_coverage:.2f} 忠実 {faith} ツール {r.tool_calls} {r.duration_ms}ms",
+                    flush=True,
+                )
+            result = result_json(args.suite, args.model, args.judge, results)
+            result["split"] = args.split
+            runs.append(result)
+            run_name = name if args.repeat == 1 else f"{name}__r{k}"
+            (out_dir / f"{run_name}.json").write_text(
+                json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-    result = result_json(args.suite, args.model, args.judge, results)
-    out_dir = Path(args.out) if args.out else root / "eval" / ".reports" / args.suite
-    out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"answer__{args.model or 'default'}"
-    (out_dir / f"{name}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    (out_dir / f"{name}.md").write_text(answer_markdown(result), encoding="utf-8")
-    print(answer_markdown(result).split("## 題ごと")[0])
-    print(f"レポート: {out_dir / name}.md")
+            (out_dir / f"{run_name}.md").write_text(answer_markdown(result), encoding="utf-8")
+    if args.repeat == 1:
+        summary = runs[0]["summary"]
+        print(answer_markdown(runs[0]).split("## 題ごと")[0])
+        print(f"レポート: {out_dir / name}.md")
+    else:
+        combined = combine_repeats(runs) | {"split": args.split}
+        summary = combined["summary"]
+        (out_dir / f"{name}.json").write_text(
+            json.dumps(combined, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        (out_dir / f"{name}.md").write_text(repeat_markdown(combined), encoding="utf-8")
+        print(repeat_markdown(combined))
+        print(f"レポート: {out_dir / name}.md（各回は {name}__r<k>.md）")
+    if base is not None:
+        fails = budget_gate(summary, base, args.max_token_increase, args.max_p95_increase)
+        for f in fails:
+            print(f"予算の門で不合格: {f}", file=sys.stderr)
+        if fails:
+            return 1
+    return 0
+
+
+def cmd_holdout(args: argparse.Namespace) -> int:
+    """保留の題（specs/039 R22）を選んで <題集>/holdout.yaml に書く。既にあれば書き換えない。"""
+    root = repo_root()
+    path = suite_dir(root, args.suite) / "holdout.yaml"
+    if path.exists() and not args.force:
+        print(f"{path} は既にあります（--force で選び直す）", file=sys.stderr)
+        return 1
+    suite = load_suite(golden_path(root, args.suite))
+    ids = pick_holdout(suite.cases)
+    head = (
+        f"# 保留の題（specs/039 R22）。調整に使わない。{len(ids)} / {len(suite.cases)} 題。\n"
+        "# arag.eval holdout が種類（tags）ごとに 1/3 を選んだ。\n"
+        "# answer --split dev で調整し、--split holdout で確かめる。\n"
+    )
+    import yaml
+
+    path.write_text(head + yaml.safe_dump({"cases": ids}, allow_unicode=True), encoding="utf-8")
+    print(f"{path}: {len(ids)} 題")
+    return 0
+
+
+def cmd_rescore(args: argparse.Namespace) -> int:
+    """既存の回答評価の報告の引用精度を、システムの出典を数える形で数え直す（specs/039 R21）。"""
+    from arag.eval.answer import _mean, rescore_precision
+
+    root = repo_root()
+    suite = load_suite(golden_path(root, args.suite))
+    by_id = {c.id: c for c in suite.cases}
+    docs = set(suite.documents)
+    for p in args.report:
+        data = json.loads(Path(p).read_text(encoding="utf-8"))
+        before = data["summary"]["citation_precision"]
+        xs = [rescore_precision(by_id[c["id"]], c, documents=docs) for c in data["cases"] if c["id"] in by_id]
+        print(f"{p}: 引用精度 {before:.3f} → {_mean(xs) or 0:.3f}（{len(xs)} 題）")
     return 0
 
 
@@ -341,6 +418,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     a.add_argument("--limit", type=int, default=0)
     a.add_argument("--out")
+    a.add_argument(
+        "--split", choices=["all", "dev", "holdout"], default="all", help="保留の題で分ける（039 R22）"
+    )
+    a.add_argument("--repeat", type=int, default=1, help="同じ構成を N 回流して平均と幅を出す（039 R19）")
+    a.add_argument(
+        "--budget-gate", help="基準の報告（answer の json）。増分が上限を超えたら失敗で終える（039 R20）"
+    )
+    a.add_argument("--max-token-increase", type=float, default=0.10)
+    a.add_argument("--max-p95-increase", type=float, default=0.15)
+    h = sub.add_parser("holdout", help="保留の題を選んで holdout.yaml に書く")
+    h.add_argument("--suite", required=True)
+    h.add_argument("--force", action="store_true")
+    rs = sub.add_parser("rescore", help="既存の回答評価の引用精度を数え直す（システムの出典を当たりに）")
+    rs.add_argument("--suite", required=True)
+    rs.add_argument("report", nargs="+")
     args = p.parse_args(argv)
     settings = Settings()
     if args.cmd == "ingest":
@@ -349,6 +441,10 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(cmd_index(args, settings))
     if args.cmd == "answer":
         return asyncio.run(cmd_answer(args, settings))
+    if args.cmd == "holdout":
+        return cmd_holdout(args)
+    if args.cmd == "rescore":
+        return cmd_rescore(args)
     if args.cmd == "prepare":
         from arag.eval.public import prepare
 

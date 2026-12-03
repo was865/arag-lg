@@ -1,9 +1,15 @@
 """評価題集（golden.yaml）。旧版 rag/eval/dataset.py を移植。"""
 
+from collections.abc import Collection
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
+
+SYSTEM_PREFIX = "system:"
+
+Split = Literal["all", "dev", "holdout"]
 
 
 class KeyFact(BaseModel):
@@ -67,7 +73,8 @@ class GoldenSuite(BaseModel):
         for case in self.cases:
             for field in ("relevant_documents", "acceptable_documents"):
                 for fn in getattr(case, field):
-                    if fn not in known:
+                    # 社内システムの出典は「system:<サーバ>」で書く（specs/039 R21）
+                    if fn not in known and not fn.startswith(SYSTEM_PREFIX):
                         raise ValueError(f"case {case.id}: {field} に未登録の {fn} があります")
         return self
 
@@ -75,3 +82,23 @@ class GoldenSuite(BaseModel):
 def load_suite(path: str | Path) -> GoldenSuite:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return GoldenSuite.model_validate(data)
+
+
+def pick_holdout(cases: list[Case]) -> list[str]:
+    """保留にする題（specs/039 R22）。種類（tags）ごとにおよそ 1/3 を、題の並びによらず同じに選ぶ。"""
+    ordered = sorted(cases, key=lambda c: (tuple(c.tags), c.id))
+    return sorted(c.id for i, c in enumerate(ordered) if i % 3 == 1)
+
+
+def load_holdout(path: str | Path) -> set[str]:
+    p = Path(path)
+    if not p.exists():
+        return set()
+    return set(yaml.safe_load(p.read_text(encoding="utf-8")).get("cases") or [])
+
+
+def split_cases(cases: list[Case], holdout: Collection[str], split: Split) -> list[Case]:
+    """all: 全部 / dev: 調整に使う題 / holdout: 調整に使わない題。"""
+    if split == "all":
+        return cases
+    return [c for c in cases if (c.id in holdout) == (split == "holdout")]
