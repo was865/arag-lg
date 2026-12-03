@@ -43,11 +43,12 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 予算（`BudgetMiddleware`、R6）
 
-- 既定は `settings` の `ARAG_DEEP_BUDGET_TOKENS`・`ARAG_DEEP_BUDGET_SECONDS`・`ARAG_DEEP_BUDGET_CALLS`（値は Q2）。管理者の設定画面で変えられる。
-- `awrap_model_call`: 使った量を `budget_used` に足し、システムの文の末尾に「残り: 約 N トークン・M 分・K 回」を付ける。
-  残りが 15% を切ったら「新しい調査を始めず、集めたもので回答を書く」を足し、ツールを渡さずに呼ぶ。
-- 使い切ったら、最後の下書き（無ければ計画と集めた出典の一覧から「途中まで」の回答）で `finalize` に進み、`no_answer_reason = "budget"`（下書きがあれば `partial = true`）。
-- 記録: `budget_status`（25% ごと）・`budget_exhausted`。
+- 既定は `settings` の `ARAG_DEEP_BUDGET_TOKENS`・`ARAG_DEEP_BUDGET_SECONDS`・`ARAG_DEEP_BUDGET_CALLS`（値は Q2。範囲の外は `DeepBudget.clamped` で丸める）。
+  管理者は `.env` で変える（実行時の設定を持つ画面がまだ無いので、設定画面は作らない。要るようになったら別の仕様で）。
+- `awrap_model_call`: システムの文の末尾に「残りの予算: 約 N トークン・M 分・ツール K 回」を付け、応答の後に使ったトークンとツールの呼び出し数を `budget_used` に足す。
+  使った割合（3 つのうち最大）が 85% を超えたら「新しい調査を始めず、集めたもので回答を書く」を足し、ツールを渡さずに呼ぶ（その 1 回は予算を少し超えてよい）。
+- それでも回答が空なら `no_answer_reason = "budget"`。回答があれば普通に確定する（予算で打ち切ったことは記録に残る）。
+- 記録: `budget_status`（25%・50%・75% を超えたとき）・`budget_final`（ツールを外して回答を求めたとき）。
 
 ## 計画（`update_plan`、R7）
 
@@ -115,7 +116,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 記録（AGENTS.md「後端の動きはすべて記録に出す」）
 
-新しい `input.kind`: `budget_status`・`budget_exhausted`・`plan_updated`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
+新しい `input.kind`: `budget_status`・`budget_final`・`plan_updated`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
 新しいツール: `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`。
 それぞれ `system-fields.tsx`・`step-input.tsx`・`step-output.tsx`・`ja/chat.ts` に読みやすい表示を足す。
 

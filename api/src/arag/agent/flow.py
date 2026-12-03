@@ -164,6 +164,8 @@ class FlowState(TypedDict):
 # ターンの始めに戻す値
 FRESH: dict[str, Any] = {
     "understanding": None,
+    # 深く調べるの予算はターンごと（runner の停止から続けるときは read_image を通らないので戻さない）
+    "budget_used": None,
     "send_back": None,
     "draft": None,
     "draft_kind": None,
@@ -372,6 +374,9 @@ def classify(answer: str, ctx: RunContext, *, deep: bool = False) -> str | None:
             if ctx.cfg.require_citations:
                 return "no_relevant_sources"
         return None
+    if deep and ctx.stats.budget_final:
+        # 予算が尽きかけて回答を求めたが、書けなかった（specs/039 R6）
+        return "budget"
     if ctx.stats.tool_errors and len(ctx.registry) == 0:
         return "tool_failed"
     if len(ctx.registry) == 0:

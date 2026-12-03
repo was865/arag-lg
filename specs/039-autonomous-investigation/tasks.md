@@ -13,7 +13,7 @@
 
 - [x] T5 要求の `mode`・`understand` の種類 `explore`・`suggest_deep`・`flow.py` の `explore` の部分グラフと辺・`prompts/explore`・`make graph` — R2・R3・R5
   - テスト: `mode=deep` は `primer_search`・`guard`・`review` を通らず `finalize` を通る・`mode` 無しの経路は今のスナップショットと同じ
-- [ ] T6 `BudgetMiddleware`（残りの通知・使い切りの書き上げ・`no_answer_reason="budget"`・記録） — R6
+- [x] T6 `BudgetMiddleware`（残りの通知・使い切りの書き上げ・`no_answer_reason="budget"`・記録） — R6
 - [ ] T7 `update_plan`・`plan.updated`・状態の `plan` — R7
 - [ ] T8 結果の退避と `read_note`・数字の照合が退避した本文を使う — R8
 - [ ] T9 `delegate`（子の予算・`domain/citations.renumber`・入れ子の記録・同時 3 つ） — R9

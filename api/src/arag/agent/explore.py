@@ -10,9 +10,16 @@ from collections.abc import Awaitable, Callable
 from typing import Any, NotRequired, cast
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    AgentState,
+    ExtendedModelResponse,
+    ModelRequest,
+    ModelResponse,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
+from langgraph.types import Command
 
 from arag.agent.context import RunContext
 from arag.agent.middleware import (
@@ -29,6 +36,7 @@ from arag.agent.middleware import (
     usable_tools,
 )
 from arag.agent.model_switch import ModelSwitchMiddleware
+from arag.agent.steps import record_system
 from arag.agent.tools import TOOLS
 from arag.prompts import load_prompt
 
@@ -121,6 +129,90 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         return response
 
 
+# 使った割合がこれを超えたら、ツールを外して回答を求める（残り 15%。specs/039 design）
+BUDGET_FINAL = 0.85
+# 使った割合がこれを超えるたびに記録する
+BUDGET_MARKS = (0.25, 0.5, 0.75)
+BUDGET_FINAL_NOTE = (
+    "\n\n予算が残りわずかです。新しい調査を始めず、集めたもので回答を書く。"
+    "調べきれなかった点は、調べきれなかったと回答に書く。"
+)
+
+
+class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
+    """深く調べるの予算（specs/039 R6）。呼ぶたびに残りを伝え、残りが少なければツールを外して回答を求め、
+    使ったトークンとツールの呼び出し数を状態（budget_used）に足す。時間は始めた時刻から数える。"""
+
+    state_schema = ExploreState
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[RunContext],
+        handler: Callable[[ModelRequest[RunContext]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any] | ExtendedModelResponse[Any]:
+        ctx = request.runtime.context
+        budget = ctx.budget
+        emit = request.runtime.stream_writer
+        state = cast(dict[str, Any], request.state)
+        now = time.time()
+        used: dict[str, Any] = dict(state.get("budget_used") or {})
+        if not used.get("started_at"):
+            used = {"tokens": 0, "calls": 0, "started_at": now, "marks": []}
+        before = budget.used_fraction(used, now=now)
+        prompt = request.system_message.text if request.system_message is not None else ""
+        prompt += f"\n\n## 残りの予算\n\n- {budget.remaining_text(used, now=now)}"
+        overrides: dict[str, Any] = {}
+        if before >= BUDGET_FINAL:
+            prompt += BUDGET_FINAL_NOTE
+            overrides["tools"] = []
+            if not ctx.stats.budget_final:
+                ctx.stats.budget_final = True
+                record_system(
+                    emit,
+                    "system-budget-final",
+                    "budget_final",
+                    "予算の残りわずか",
+                    f"予算の {before:.0%} を使ったため、ツールを外して集めたもので回答を求めた",
+                    input=_budget_input(budget, used, now),
+                    output={"note": BUDGET_FINAL_NOTE.strip()},
+                )
+        response = await handler(request.override(system_message=SystemMessage(prompt), **overrides))
+        last = response.result[-1] if response.result else None
+        if isinstance(last, AIMessage):
+            usage: dict[str, Any] = dict(last.usage_metadata or {})
+            used["tokens"] = int(used.get("tokens", 0)) + int(
+                usage.get("total_tokens") or (usage.get("input_tokens", 0) + usage.get("output_tokens", 0))
+            )
+            used["calls"] = int(used.get("calls", 0)) + len(last.tool_calls)
+        after = budget.used_fraction(used, now=time.time())
+        marks = list(used.get("marks") or [])
+        for m in BUDGET_MARKS:
+            if after >= m and m not in marks:
+                marks.append(m)
+                record_system(
+                    emit,
+                    f"system-budget-{int(m * 100)}",
+                    "budget_status",
+                    "予算の消費",
+                    f"予算の {m:.0%} を超えた（{budget.remaining_text(used, now=time.time())} が残り）",
+                    input=_budget_input(budget, used, time.time()),
+                    output={"mark": m},
+                )
+        used["marks"] = marks
+        return ExtendedModelResponse(response, Command(update={"budget_used": used}))
+
+
+def _budget_input(budget: Any, used: dict[str, Any], now: float) -> dict[str, Any]:
+    return {
+        "limit": {"tokens": budget.tokens, "seconds": budget.seconds, "calls": budget.calls},
+        "used": {
+            "tokens": used.get("tokens", 0),
+            "seconds": round(now - float(used.get("started_at") or now), 1),
+            "calls": used.get("calls", 0),
+        },
+    }
+
+
 def build_explore(
     model: BaseChatModel,
     *,
@@ -138,6 +230,7 @@ def build_explore(
             utility or model, trigger=("tokens", summarize_at_tokens), keep=("messages", 12)
         ),
         ExplorePolicyMiddleware(),
+        BudgetMiddleware(),
         ModelSwitchMiddleware(model_label, fallbacks),
         StepMiddleware(),
     ]

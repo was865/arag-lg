@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -44,6 +44,8 @@ class RunStats:
     # 見張りが何もせず通した回数（ステップの ID を周回ごとに分ける。specs/029 T41）
     guard_passes: int = 0
     empty_failed: bool = False
+    # 深く調べるで、予算が尽きかけてツールを外し、回答を求めた（specs/039 R6）
+    budget_final: bool = False
 
     @property
     def reviews(self) -> int:
@@ -54,6 +56,46 @@ class RunStats:
 
     def count_review(self, kind: str) -> None:
         self.review_counts[kind] = self.reviewed(kind) + 1
+
+
+@dataclass(frozen=True, slots=True)
+class DeepBudget:
+    """深く調べるの予算（specs/039 R6・Q2）。トークン（入力 + 出力）・経過秒・ツールの呼び出し数。"""
+
+    tokens: int = 200_000
+    seconds: int = 600
+    calls: int = 80
+
+    # 管理者が変えられる範囲（Q2）
+    LIMITS: ClassVar[dict[str, tuple[int, int]]] = {
+        "tokens": (20_000, 1_000_000),
+        "seconds": (60, 1800),
+        "calls": (10, 200),
+    }
+
+    @classmethod
+    def clamped(cls, *, tokens: int, seconds: int, calls: int) -> "DeepBudget":
+        def c(k: str, v: int) -> int:
+            lo, hi = cls.LIMITS[k]
+            return max(lo, min(hi, int(v)))
+
+        return cls(tokens=c("tokens", tokens), seconds=c("seconds", seconds), calls=c("calls", calls))
+
+    def used_fraction(self, used: dict[str, Any], *, now: float) -> float:
+        """使った割合（3 つのうち最も大きいもの）。"""
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        return max(
+            float(used.get("tokens", 0)) / self.tokens,
+            elapsed / self.seconds,
+            float(used.get("calls", 0)) / self.calls,
+        )
+
+    def remaining_text(self, used: dict[str, Any], *, now: float) -> str:
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        tokens = max(0, self.tokens - int(used.get("tokens", 0)))
+        minutes = max(0.0, (self.seconds - elapsed) / 60)
+        calls = max(0, self.calls - int(used.get("calls", 0)))
+        return f"約 {tokens:,} トークン・{minutes:.1f} 分・ツール {calls} 回"
 
 
 @dataclass
@@ -158,6 +200,7 @@ class RunContext:
     cfg: AgentCfg = field(default_factory=AgentCfg)
     # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
     mode: str = "guided"
+    budget: DeepBudget = field(default_factory=DeepBudget)
     registry: CitationRegistry = field(default_factory=CitationRegistry)
     utility_model: BaseChatModel | None = None
     stats: RunStats = field(default_factory=RunStats)

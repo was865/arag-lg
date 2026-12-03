@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from arag.agent.context import Completion, RunContext, RunHooks
+from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks
 from arag.agent.graph import build_agent
 from arag.auth.principal import Principal
 
@@ -134,3 +134,64 @@ async def test_chat_never_offers_deep() -> None:
     got = completions(c)
     await run(agent, c, "こんにちは")
     assert got[0].deep_offer is None
+
+
+# ── 予算（specs/039 R6） ──
+
+
+def system_kinds(custom: list[Any]) -> list[str]:
+    return [
+        e["step"]["input"].get("kind")
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "system"
+    ]
+
+
+async def test_budget_remaining_is_told_to_the_model() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="まとめです")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=100_000, seconds=600, calls=40))
+    state, _ = await run(agent, c, "まとめて")
+    sys = model.calls[0][0]
+    assert isinstance(sys, SystemMessage) and "残りの予算" in sys.text and "40 回" in sys.text
+    used = state["budget_used"]
+    assert used["tokens"] > 0 and used["calls"] == 0 and used["started_at"] > 0
+
+
+async def test_budget_nearly_used_asks_for_the_answer_without_tools() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="a"),
+            tool_call("search", query="b"),
+            AIMessage(content="集めたもので書きました"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=2))
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "集めたもので書きました"
+    # 3 回目は呼び出しを使い切ったので、ツールを渡さずに回答を求める
+    assert model.tool_counts[0] > 0 and model.tool_counts[2] == 0
+    assert "集めたもので回答を書く" in model.calls[2][0].text
+    kinds = system_kinds(custom)
+    assert "budget_final" in kinds and "budget_status" in kinds
+    assert state["budget_used"]["calls"] == 2
+
+
+async def test_budget_empty_final_answer_is_classified_as_budget() -> None:
+    model = FakeToolModel(
+        messages=script(tool_call("search", query="a"), AIMessage(content=""), AIMessage(content=""))
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=10_000_000, seconds=600, calls=1))
+    got = completions(c)
+    await run(agent, c, "まとめて")
+    assert got[0].reason == "budget"
+
+
+def test_budget_fraction_and_clamp() -> None:
+    b = DeepBudget(tokens=1000, seconds=100, calls=10)
+    assert b.used_fraction({"tokens": 500, "calls": 2, "started_at": 0.0}, now=10.0) == 0.5
+    assert b.used_fraction({"tokens": 0, "calls": 9, "started_at": 0.0}, now=1.0) == 0.9
+    c = DeepBudget.clamped(tokens=1, seconds=99_999, calls=50)
+    assert (c.tokens, c.seconds, c.calls) == (20_000, 1800, 50)

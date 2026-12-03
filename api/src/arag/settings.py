@@ -116,3 +116,7 @@ class Settings(BaseSettings):
     run_events_ttl_sec: int = 3600
     rate_limit_runs_per_min: int = 20
     monthly_token_limit: int = 0  # 0 は無制限
+    # 深く調べるの予算（specs/039 R6・Q2）。範囲の外は丸める（トークン 20k〜1M・60〜1800 秒・10〜200 回）
+    deep_budget_tokens: int = 200_000
+    deep_budget_seconds: int = 600
+    deep_budget_calls: int = 80

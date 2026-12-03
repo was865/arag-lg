@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from arag.agent.adapters.redis_stream import EventSink, is_cancelled, redis_client
 from arag.agent.config import AgentCfg
-from arag.agent.context import Completion, RunContext, RunHooks, SearchFn
+from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks, SearchFn
 from arag.agent.domain.citations import CitationRegistry, Cited, FinalCitations, finalize_citations
 from arag.agent.domain.thinking import ThinkSplitter
 from arag.agent.flow import NO_ANSWER_TEXT
@@ -83,6 +83,8 @@ class RunnerDeps:
     followups_timeout_sec: float = TIMEOUT_SEC
     # 引用の刈り込み（ARAG_CITATION_PRUNE、specs/026 T31）
     citation_prune: bool = True
+    # 深く調べるの予算（ARAG_DEEP_BUDGET_*、specs/039 R6）
+    deep_budget: DeepBudget = field(default_factory=DeepBudget)
 
     def agent_for(self, m: ResolvedModels, tools: list[ToolSpec] | None = None) -> Any:
         # 社内システムのツールの目録が変わったら作り直す（登録の変更を次の実行から効かせる）
@@ -177,6 +179,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
         mode="deep" if req.get("mode") == "deep" else "guided",
+        budget=deps.deep_budget,
         citation_prune=deps.citation_prune,
     )
 
@@ -943,6 +946,11 @@ async def main() -> None:
             image_reader=build_query_image_reader(settings),
             followups_timeout_sec=settings.followups_timeout_sec,
             citation_prune=settings.citation_prune,
+            deep_budget=DeepBudget.clamped(
+                tokens=settings.deep_budget_tokens,
+                seconds=settings.deep_budget_seconds,
+                calls=settings.deep_budget_calls,
+            ),
             mcp=McpDeps(
                 identity_key=settings.mcp_identity_key.get_secret_value(),
                 box=SecretBox.from_setting(settings.secret_key.get_secret_value()),
