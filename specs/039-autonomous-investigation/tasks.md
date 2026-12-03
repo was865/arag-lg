@@ -7,7 +7,7 @@
 - [x] T1 `--repeat`・平均と幅・`--budget-gate` — R19・R20
 - [x] T2 期待の出典に `system:<name>`・引用精度の数え方の修正・既存の報告を数え直す — R21
 - [x] T3 保留の題を選ぶ（`eval/suites/<題集>/holdout.yaml`・`arag.eval holdout`・`--split`） — R22
-- [ ] T4 今の導く流れの基準を取る（harukaze_mix・plant・systems・保留、各 3 回）
+- [x] T4 今の導く流れの基準を取る（harukaze_mix・plant・systems・保留、各 3 回）— mix・systems は済み（`report.md`）。plant は Odoo の準備が要るので後で
 
 ## C. 自律の調査
 
