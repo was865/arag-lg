@@ -985,3 +985,167 @@ async def _table_query(
 
 def now_ms() -> int:
     return round(time.time() * 1000)
+
+
+# ── 深く調べるの道具（specs/039 R10） ──
+
+# compare_documents で並べる変わった章・増えた章・消えた章の上限
+COMPARE_MAX = 30
+# grep_sections の件数の上限（全体・1 文書）
+GREP_MAX = 100
+GREP_PER_DOC = 10
+
+
+async def op_list_filtered(
+    ctx: RunContext,
+    query: str | None = None,
+    kind: str | None = None,
+    registered_after: str | None = None,
+    folder: str | None = None,
+) -> ToolOutput:
+    from datetime import date
+
+    after = None
+    if registered_after:
+        try:
+            after = date.fromisoformat(registered_after.strip()[:10])
+        except ValueError:
+            return ToolOutput(
+                f"registered_after は 2026-10-01 の形で指定してください（受け取った値: {registered_after}）。"
+            )
+    rows = await ctx.docs.list_filtered(query, LIST_MAX + 1, kind=kind, registered_after=after, folder=folder)
+    if rows is None:
+        return ToolOutput("検索範囲に文書がありません。")
+    cond = "・".join(
+        x
+        for x in (
+            f"名前に「{query}」" if query else "",
+            f"形式 {kind}" if kind else "",
+            f"{registered_after} 以降に登録" if registered_after else "",
+            f"フォルダ「{folder}」" if folder else "",
+        )
+        if x
+    )
+    if not rows:
+        return ToolOutput(f"条件（{cond or 'なし'}）に当てはまる文書はありません。")
+    lines = [
+        f"文書 {min(len(rows), LIST_MAX)} 件{'（先頭 50 件）' if len(rows) > LIST_MAX else ''}"
+        f"（条件: {cond or 'なし'}）:"
+    ]
+    for r in rows[:LIST_MAX]:
+        pages = f"{r.page_count} ページ、" if r.page_count else ""
+        lines.append(f"- {r.filename}（ID: {r.id}、{pages}{r.created_at:%Y-%m-%d}）")
+    return ToolOutput("\n".join(lines))
+
+
+def _cite_section(ctx: RunContext, doc: Document, sec: Section) -> int:
+    return ctx.registry.add_section(
+        document_id=doc.id,
+        document_name=doc.filename,
+        section_id=sec.id,
+        heading_path=sec.heading_path,
+        page=sec.page_start,
+        text=sec.text[:SECTION_MAX_CHARS],
+    )
+
+
+async def op_compare_documents(ctx: RunContext, a: str, b: str) -> ToolOutput:
+    """2 つの文書の章を見出しで突き合わせ、増えた・消えた・変わった章と行の差を返す。"""
+    from arag.agent.domain.compare import Part, compare
+
+    doc_a, why = await _find_document(ctx, a)
+    if doc_a is None:
+        return ToolOutput(why)
+    doc_b, why = await _find_document(ctx, b)
+    if doc_b is None:
+        return ToolOutput(why)
+    secs_a = await ctx.docs.sections(doc_a.content_hash)
+    secs_b = await ctx.docs.sections(doc_b.content_hash)
+    if not secs_a or not secs_b:
+        return ToolOutput("どちらかの文書に読める本文がありません。")
+    c = compare(
+        [Part(s.heading_path, s.text) for s in secs_a], [Part(s.heading_path, s.text) for s in secs_b]
+    )
+    head = (
+        f"「{doc_a.filename}」（前）と「{doc_b.filename}」（後）の比較: "
+        f"同じ章 {c.same}・変わった章 {len(c.changed)}・増えた章 {len(c.added)}・消えた章 {len(c.removed)}"
+    )
+    parts = [head]
+    cited = 0
+    if c.changed:
+        parts.append("\n## 変わった章（- は前だけ、+ は後だけの行）")
+        for i, j, lines in c.changed[:COMPARE_MAX]:
+            na, nb = _cite_section(ctx, doc_a, secs_a[i]), _cite_section(ctx, doc_b, secs_b[j])
+            cited += 2
+            parts.append(f"### {secs_b[j].heading_path or '（見出しなし）'}（前 [{na}]・後 [{nb}]）")
+            parts.append("\n".join(lines) or "（行の違いは空白・表記だけ）")
+    if c.added:
+        parts.append("\n## 後の文書にだけある章")
+        for j in c.added[:COMPARE_MAX]:
+            n = _cite_section(ctx, doc_b, secs_b[j])
+            cited += 1
+            reg = ctx.registry.get(n)
+            assert reg is not None
+            parts.append(wrap_material(n, reg, secs_b[j].text[:1500]))
+    if c.removed:
+        parts.append("\n## 前の文書にだけある章")
+        for i in c.removed[:COMPARE_MAX]:
+            n = _cite_section(ctx, doc_a, secs_a[i])
+            cited += 1
+            parts.append(f"- [{n}] {secs_a[i].heading_path or '（見出しなし）'}")
+    over = (
+        max(0, len(c.changed) - COMPARE_MAX)
+        + max(0, len(c.added) - COMPARE_MAX)
+        + max(0, len(c.removed) - COMPARE_MAX)
+    )
+    if over:
+        parts.append(f"\n（ほか {over} 章は省略。get_outline と read_section で確かめてください）")
+    return ToolOutput("\n".join(parts), materials=cited, omitted=bool(over))
+
+
+async def op_grep_sections(
+    ctx: RunContext, pattern: str, document_ids: list[str] | None = None
+) -> ToolOutput:
+    """範囲の章の本文を正規表現で探す（件数の上限つき）。"""
+    from arag.agent.domain.compare import check_pattern, snippet
+
+    if why := check_pattern(pattern):
+        return ToolOutput(f"パターン「{pattern[:60]}」は使えません: {why}。")
+    ids, unknown = _doc_ids_for_search(ctx, document_ids)
+    try:
+        rows = await ctx.docs.grep_sections(pattern, ids, GREP_MAX)
+    except Exception as e:  # 打ち切り・Postgres の正規表現として読めない
+        log.warning("grep_failed", error=f"{type(e).__name__}: {e}"[:200])
+        return ToolOutput(
+            f"パターン「{pattern[:60]}」で探せませんでした（時間がかかりすぎたか、正規表現として読めない）。"
+            "もっと具体的な語にしてください。"
+        )
+    if rows is None:
+        return ToolOutput("検索範囲に文書がありません。")
+    if not rows:
+        return ToolOutput(f"「{pattern}」に当てはまる箇所はありません。")
+    per_doc: dict[uuid.UUID, int] = {}
+    parts = []
+    skipped = 0
+    for sec, doc in rows:
+        per_doc[doc.id] = per_doc.get(doc.id, 0) + 1
+        if per_doc[doc.id] > GREP_PER_DOC:
+            skipped += 1
+            continue
+        n = _cite_section(ctx, doc, sec)
+        c = ctx.registry.get(n)
+        assert c is not None
+        parts.append(wrap_material(n, c, snippet(sec.text, pattern)))
+    docs = len(per_doc)
+    head = f"「{pattern}」に当てはまる章 {len(parts)} 件（{docs} 文書）"
+    if len(rows) >= GREP_MAX:
+        head += f"。上限 {GREP_MAX} 件に達したので、ほかにもある"
+    if skipped:
+        head += f"。1 文書 {GREP_PER_DOC} 件を超えた {skipped} 件は省略（document_ids で文書を絞ると読める）"
+    if unknown:
+        head += f"。文書の指定 {', '.join(unknown)} は解決できず無視した"
+    return ToolOutput(
+        head + ":\n\n" + "\n\n".join(parts),
+        materials=len(parts),
+        omitted=bool(skipped) or len(rows) >= GREP_MAX,
+    )

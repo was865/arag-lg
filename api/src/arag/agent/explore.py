@@ -30,7 +30,7 @@ from arag.agent.context import RunContext, RunHooks, RunStats
 from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
 from arag.agent.domain.citations import CitationRegistry, cited_numbers, renumber
-from arag.agent.explore_tools import EXPLORE_TOOLS, NOT_NOTED
+from arag.agent.explore_tools import EXPLORE_LIST, EXPLORE_TOOLS, NOT_NOTED
 from arag.agent.middleware import (
     RecordedSummarization,
     StepMiddleware,
@@ -430,10 +430,12 @@ def build_explore(
 ) -> Any:
     """自律の調査の部分グラフ（create_agent。checkpointer は外側のものを使う）。"""
     fallbacks = [] if fallback is None else [(fallback_label, fallback)]
+    # 導く流れの道具のうち、list_documents だけ絞り込みのある版に替える（specs/039 R10）
+    base = [EXPLORE_LIST if t.name == EXPLORE_LIST.name else t for t in TOOLS]
     # 子の調査: 同じモデルと道具（聞き返し・子の調査を除く）で、checkpoint を取らない（specs/039 R9）
     child = create_agent(
         model,
-        tools=[*(t for t in TOOLS if t.name != ASK_USER), *EXPLORE_TOOLS, *(extra_tools or [])],
+        tools=[*(t for t in base if t.name != ASK_USER), *EXPLORE_TOOLS, *(extra_tools or [])],
         middleware=_middleware(model, utility, fallbacks, model_label, summarize_at_tokens),
         context_schema=RunContext,
         name="explore_child",
@@ -441,7 +443,7 @@ def build_explore(
     )
     return create_agent(
         model,
-        tools=[*TOOLS, *EXPLORE_TOOLS, make_delegate(child), *(extra_tools or [])],
+        tools=[*base, *EXPLORE_TOOLS, make_delegate(child), *(extra_tools or [])],
         middleware=_middleware(model, utility, fallbacks, model_label, summarize_at_tokens),
         context_schema=RunContext,
         name="explore",

@@ -83,11 +83,13 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 新しい道具（R10）
 
-- `compare_documents(a, b)`: 2 つの文書の章を見出しで突き合わせ（正規化した見出しの一致 → 残りは `difflib` の近さ）、
-  増えた・消えた・変わった章と、変わった章の行の差分を返す。`DocumentStore.sections` を使う。出典は両方の文書の章。
-- `grep_sections(pattern, document_ids?)`: 範囲の章の本文を Postgres の正規表現（`~`）で探す。100 件・1 文書 10 件まで。
-  パターンは 200 字まで、入れ子の量指定（`(a+)+` の形）を弾く。`statement_timeout` を 3 秒にする。
-- `list_documents(query?, kind?, updated_after?, folder?)`: 今の `list_documents` に絞り込みを足す（導く流れでも使える。説明だけ増える）。
+- `compare_documents(a, b)`: 2 つの文書の章を見出しで突き合わせ（正規化した見出しの一致 → 残りは `difflib` の近さ。`domain/compare.py`）、
+  増えた・消えた・変わった章と、変わった章の行の差分を返す。`DocumentStore.sections` を使う。出典は両方の文書の章（変わった章は前と後の両方）。
+- `grep_sections(pattern, document_ids?)`: 範囲の章の本文を Postgres の正規表現（`~*`、大文字小文字を区別しない）で探す（`DocumentStore.grep_sections`）。
+  100 件・1 文書 10 件まで。パターンは 200 字まで、入れ子の量指定（`(a+)+` の形）と Python で読めないものを弾く。`SET LOCAL statement_timeout = '3s'`。
+  Postgres で失敗したら理由の文を返す（例外にしない）。一致した章を出典にし、一致の前後だけを見せる。
+- `list_documents(query?, kind?, registered_after?, folder?)`: 深く調べるだけ絞り込みのある版に替える（`DocumentStore.list_filtered`）。
+  導く流れのツールの説明は変えない（導く流れの評価を動かさないため）。文書に更新日は無いので、登録日で絞る。
 
 ## 実行（runner）
 

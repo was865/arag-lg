@@ -54,7 +54,7 @@ graph TD;
 	subgraph explore
 	explore\3a__start__(<p>__start__</p>)
 	explore\3amodel(モデル)
-	explore\3atools(ツール<hr/><small><em>__tools = search, keyword_search, list_documents, get_outline, read_section, read_document, table_query, calculate, ask_user, update_plan, read_note, delegate</em></small>)
+	explore\3atools(ツール<hr/><small><em>__tools = search, keyword_search, list_documents, get_outline, read_section, read_document, table_query, calculate, ask_user, update_plan, read_note, compare_documents, grep_sections, delegate</em></small>)
 	explore\3aRecordedSummarization\2ebefore_model(会話の要約)
 	explore\3a__end__(<p>__end__</p>)
 	explore\3aRecordedSummarization\2ebefore_model --> explore\3amodel;

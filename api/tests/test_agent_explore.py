@@ -406,3 +406,21 @@ def test_renumber_and_adopt() -> None:
     mapping = parent.adopt(child, [1, 2, 9])
     assert mapping == {1: 2, 2: 1}
     assert renumber("B です[1]。A です[2]。不明[9]", mapping) == "B です[2]。A です[1]。不明"
+
+
+async def test_explore_tools_and_guided_tools() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="まとめ"), AIMessage(content="答え")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    await run(agent, ctx(FakeSearch("x"), mode="deep"), "まとめて")
+    deep = set(model.tool_names[0])
+    assert {
+        "update_plan",
+        "read_note",
+        "delegate",
+        "compare_documents",
+        "grep_sections",
+        "list_documents",
+    } <= deep
+    await run(agent, ctx(FakeSearch("x")), "質問", thread="t2")
+    guided = set(model.tool_names[1])
+    assert not guided & {"update_plan", "read_note", "delegate", "compare_documents", "grep_sections"}

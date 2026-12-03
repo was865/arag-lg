@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from arag.agent.context import RunContext
 from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
+from arag.agent.ops import op_compare_documents, op_grep_sections, op_list_filtered
 
 Runtime = ToolRuntime[RunContext]
 
@@ -60,6 +61,60 @@ def read_note(ref: str, runtime: Runtime, start: int = 0, length: int = note_rul
     return note_rules.read(notes, ref, start, length)
 
 
-EXPLORE_TOOLS = [update_plan, read_note]
+@tool(response_format="content_and_artifact")
+async def compare_documents(a: str, b: str, runtime: Runtime) -> tuple[str, dict[str, Any]]:
+    """2 つの文書（版の違う手順書など）の章を見出しで突き合わせる。
+
+    増えた・消えた・変わった章と、変わった行を返す。
+
+    Args:
+        a: 前の文書（文書名・文書 ID・出典番号）
+        b: 後の文書（文書名・文書 ID・出典番号）
+    """
+    out = await op_compare_documents(runtime.context, a, b)
+    return out.text, out.artifact()
+
+
+@tool(response_format="content_and_artifact")
+async def grep_sections(
+    pattern: str, runtime: Runtime, document_ids: list[str] | None = None
+) -> tuple[str, dict[str, Any]]:
+    """範囲の文書の本文を正規表現で探し、当てはまる章を漏れなく挙げる（網羅の列挙に使う。100 件まで）。
+
+    型番・条項番号・用語が出てくる箇所を全部集めたいときに使う（意味で探すときは search）。
+
+    Args:
+        pattern: 正規表現（大文字小文字は区別しない。200 字まで。例 "SK-?300"、"保存期間|保管期間"）
+        document_ids: 文書を絞るときの文書 ID か出典番号
+    """
+    out = await op_grep_sections(runtime.context, pattern, document_ids)
+    return out.text, out.artifact()
+
+
+@tool(response_format="content_and_artifact")
+async def list_documents(
+    runtime: Runtime,
+    query: str | None = None,
+    kind: str | None = None,
+    registered_after: str | None = None,
+    folder: str | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """検索範囲の文書の一覧（名前・ID・ページ数・登録日）。名前・形式・登録日・フォルダで絞れる。
+
+    関わる文書を洗い出すときに使う（文書名しか見ないので、内容は search・grep_sections で探す）。
+
+    Args:
+        query: 文書名の一部
+        kind: 形式（拡張子。例 "pdf"、"docx"、"xlsx"、"pptx"）
+        registered_after: この日以降に登録した文書（例 "2026-10-01"）
+        folder: フォルダ名の一部
+    """
+    out = await op_list_filtered(runtime.context, query, kind, registered_after, folder)
+    return out.text, out.artifact()
+
+
+EXPLORE_TOOLS = [update_plan, read_note, compare_documents, grep_sections]
+# 導く流れの list_documents を、絞り込みのある版に替える（導く流れのツールの説明は変えない）
+EXPLORE_LIST = list_documents
 # 退避しないツール（読み直し・計画・聞き返しの結果を退避すると読めなくなる）
 NOT_NOTED = {"read_note", "update_plan", "ask_user", "calculate"}

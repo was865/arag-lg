@@ -60,6 +60,18 @@ class FakeStore:
     async def named_in(self, question_flat: str, stem_min: int, limit: int) -> list[tuple[str, str]] | None:
         return None if self.empty else [(str(DOC.id), DOC.filename)]
 
+    async def list_filtered(self, query: str | None, limit: int, **kw: Any) -> list[Listing] | None:
+        return await self.list_documents(query, limit)
+
+    async def grep_sections(
+        self, pattern: str, document_ids: Any, limit: int
+    ) -> list[tuple[Any, Any]] | None:
+        import re
+
+        if self.empty:
+            return None
+        return [(s, DOC) for s in self.secs if re.search(pattern, s.text, re.I)][:limit]
+
 
 def ctx(store: FakeStore) -> RunContext:
     return RunContext(
