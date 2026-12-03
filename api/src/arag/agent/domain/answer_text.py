@@ -2,7 +2,7 @@
 
 小さいモデルは、箇条書きのあとに同じことを言い直す締めの段落を付けがち。
 末尾の行が前のどれか 1 行とほぼ同じなら落とす。
-誤って消さないよう、見るのは末尾だけ・表とコードがある回答は触らない。
+誤って消さないよう、見るのは末尾だけ・表とコードがある回答と、箇条書きの項目は触らない。
 """
 
 import re
@@ -51,7 +51,8 @@ def drop_repeated_tail(text: str) -> str:
         if len(body) < 3:
             break
         last = body[-1]
-        if not _repeats(lines[last], [lines[i] for i in body[:-1]]):
+        # 箇条書きの項目は締めの言い直しではない（似た項目が並ぶ一覧の最後を消さない）
+        if _LIST.match(lines[last]) or not _repeats(lines[last], [lines[i] for i in body[:-1]]):
             break
         lines = lines[:last]
         while lines and not lines[-1].strip():

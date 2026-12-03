@@ -98,3 +98,30 @@ def agreement(labels: list[dict[str, Any]]) -> float | None:
     if not pairs:
         return None
     return sum(1 for m, h in pairs if m == h) / len(pairs)
+
+
+async def rescore_rubric(
+    cases: list[dict[str, Any]], by_id: dict[str, Any], judge: RubricJudge
+) -> list[dict[str, Any]]:
+    """保存した回答評価の題（asdict の dict）に rubric の判定を入れ直す（評価者を後から替えるとき）。"""
+    out = []
+    for c in cases:
+        case = by_id.get(c["id"])
+        c = dict(c)
+        if case is not None and case.rubric:
+            c["rubric_error"] = None
+            if not str(c.get("answer") or "").strip():
+                c["rubric_verdicts"], c["rubric_coverage"], c["rubric_wrong"] = (
+                    ["absent"] * len(case.rubric),
+                    0.0,
+                    0,
+                )
+            else:
+                try:
+                    v = await judge(case.query, c["answer"], case.rubric)
+                    c["rubric_verdicts"] = v
+                    c["rubric_coverage"], c["rubric_wrong"] = rubric_score(case.rubric, v)
+                except Exception as e:
+                    c["rubric_error"] = f"{type(e).__name__}: {e}"[:300]
+        out.append(c)
+    return out

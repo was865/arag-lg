@@ -426,6 +426,48 @@ def cmd_rubric_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+async def cmd_rubric_score(args: argparse.Namespace, settings: Settings) -> int:
+    """保存した回答に rubric の判定を入れ直し、要約と markdown を作り直す。"""
+    import re
+    from dataclasses import fields
+
+    from dotenv import load_dotenv
+
+    from arag.agent.config import ModelCatalog
+    from arag.eval.answer import CaseResult, combine_repeats, repeat_markdown, summarize
+    from arag.eval.answer import to_markdown as answer_markdown
+    from arag.eval.rubric import make_rubric_judge, rescore_rubric
+
+    root = repo_root()
+    load_dotenv(root / ".env", override=False)
+    spec = next((m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None)
+    if spec is None:
+        print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
+        return 2
+    judge = make_rubric_judge(spec.build())
+    by_id = {c.id: c for c in load_suite(golden_path(root, args.suite)).cases}
+    names = {f.name for f in fields(CaseResult)}
+    groups: dict[Path, list[dict[str, Any]]] = {}
+    for rp in map(Path, args.report):
+        data = json.loads(rp.read_text(encoding="utf-8"))
+        data["cases"] = await rescore_rubric(data["cases"], by_id, judge)
+        rs = [CaseResult(**{k: v for k, v in c.items() if k in names}) for c in data["cases"]]
+        data["summary"] = summarize(rs)
+        data["rubric_judge_id"] = args.judge
+        rp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        rp.with_suffix(".md").write_text(answer_markdown(data), encoding="utf-8")
+        cov = data["summary"].get("rubric_coverage")
+        print(f"{rp.name}: rubric の網羅 {'—' if cov is None else f'{cov:.3f}'}")
+        if m := re.fullmatch(r"(.+)__r\d+\.json", rp.name):
+            groups.setdefault(rp.with_name(m.group(1) + ".json"), []).append(data)
+    for out, runs in groups.items():
+        combined = combine_repeats(runs) | {k: runs[0][k] for k in ("split", "mode") if k in runs[0]}
+        out.write_text(json.dumps(combined, ensure_ascii=False, indent=2), encoding="utf-8")
+        out.with_suffix(".md").write_text(repeat_markdown(combined), encoding="utf-8")
+        print(f"平均の報告を作り直した: {out}")
+    return 0
+
+
 def cmd_rubric_agree(args: argparse.Namespace) -> int:
     import yaml
 
@@ -488,6 +530,12 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("report")
     rv.add_argument("--n", type=int, default=5)
     rv.add_argument("--seed", type=int, default=0)
+    rsc = sub.add_parser(
+        "rubric-score", help="保存した回答評価に rubric の判定を入れ直す（評価者を後から替える。039）"
+    )
+    rsc.add_argument("--suite", required=True)
+    rsc.add_argument("--judge", required=True, help="評価者（ARAG_CHAT_MODELS・目録の id）")
+    rsc.add_argument("report", nargs="+", help="answer の json（__r<k> なら平均の報告も作り直す）")
     ra = sub.add_parser("rubric-agree", help="人が埋めた yaml と評価者の判定の一致率を出す（039 R18）")
     ra.add_argument("labels")
     rs = sub.add_parser("rescore", help="既存の回答評価の引用精度を数え直す（システムの出典を当たりに）")
@@ -507,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_rescore(args)
     if args.cmd == "rubric-sample":
         return cmd_rubric_sample(args)
+    if args.cmd == "rubric-score":
+        return asyncio.run(cmd_rubric_score(args, settings))
     if args.cmd == "rubric-agree":
         return cmd_rubric_agree(args)
     if args.cmd == "prepare":

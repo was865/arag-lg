@@ -358,6 +358,8 @@ ROWS = [
     ("社内システムを呼んだ数（題あたり）", "systems_per_case"),
     ("権限の無い値の漏れ", "leak_rate"),
     ("注意（時点・権限・停止）を書いた", "caveat_rate"),
+    ("rubric の網羅（重みつき）", "rubric_coverage"),
+    ("rubric の誤りを書いた題", "rubric_wrong_rate"),
     ("失敗", "failed"),
 ]
 

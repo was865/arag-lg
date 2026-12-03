@@ -88,3 +88,21 @@ def test_review_sample_and_agreement() -> None:
     # 埋めていない項目は数えない
     labels[1]["items"][0]["human"] = None
     assert agreement(labels) == pytest.approx(8 / 9)
+
+
+async def test_rescore_rubric_fills_saved_reports() -> None:
+    from arag.eval.rubric import rescore_rubric
+
+    async def judge(query: str, answer: str, items: list[RubricItem]) -> list[str]:
+        return ["present"] * len(items)
+
+    case = Case(id="x1", query="q", rubric=RUBRIC)
+    saved = [
+        {"id": "x1", "query": "q", "answer": "52 N·m", "rubric_coverage": None, "rubric_verdicts": []},
+        {"id": "x1", "query": "q", "answer": "", "rubric_coverage": None, "rubric_verdicts": []},
+        {"id": "other", "query": "q", "answer": "a", "rubric_coverage": None, "rubric_verdicts": []},
+    ]
+    out = await rescore_rubric(saved, {"x1": case}, judge)
+    assert out[0]["rubric_coverage"] == 1.0 and out[0]["rubric_verdicts"] == ["present"] * 3
+    assert out[1]["rubric_coverage"] == 0.0  # 答えが無い題は網羅 0
+    assert out[2]["rubric_coverage"] is None  # rubric の無い題は触らない
