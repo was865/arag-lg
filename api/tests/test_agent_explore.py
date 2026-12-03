@@ -424,3 +424,22 @@ async def test_explore_tools_and_guided_tools() -> None:
     await run(agent, ctx(FakeSearch("x")), "質問", thread="t2")
     guided = set(model.tool_names[1])
     assert not guided & {"update_plan", "read_note", "delegate", "compare_documents", "grep_sections"}
+
+
+async def test_notes_from_before_clarify_are_listed_in_the_next_turn() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="SK-300"),
+            tool_call("ask_user", question="どの工場ですか？", options=["浜松", "ペナン"]),
+            AIMessage(content="浜松では 37 個です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(LONG), mode="deep")
+    completions(c)
+    await run(agent, c, "SK-300 の発注点を全部")
+    c2 = ctx(FakeSearch(LONG), mode="deep")
+    completions(c2)
+    await run(agent, c2, "浜松")
+    sys = model.calls[2][0].text
+    assert "## 退避した結果（read_note で読める）" in sys and "note:1: search（query=SK-300）" in sys

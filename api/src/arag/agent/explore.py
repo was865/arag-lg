@@ -72,7 +72,10 @@ class ExploreState(AgentState[Any]):
 
 
 def explore_prompt(
-    ctx: RunContext, understanding: dict[str, Any] | None, plan: list[dict[str, Any]] | None = None
+    ctx: RunContext,
+    understanding: dict[str, Any] | None,
+    plan: list[dict[str, Any]] | None = None,
+    notes: dict[str, dict[str, Any]] | None = None,
 ) -> str:
     """自律の調査のシステムの文。導く流れの文から「進め方」を替え、理解の検索語を参考に添える。"""
     base = system_prompt(ctx)
@@ -91,6 +94,9 @@ def explore_prompt(
     if plan:
         # 要約で古いメッセージが消えても計画を見失わないよう、呼ぶたびに今の計画を添える
         hint += f"\n\n## 今の計画\n\n{plan_rules.render(plan)}"
+    if notes:
+        # 前のターン（聞き返しの前）の結果や、要約で消えた結果も読み直せるよう、退避の一覧を添える（R8・R11）
+        hint += "\n\n## 退避した結果（read_note で読める）\n\n" + note_rules.listing(notes)
     return f"{head}{hint}\n\n{shared}"
 
 
@@ -126,7 +132,7 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         overrides: dict[str, Any] = {"messages": compact}
         if (tools := usable_tools(ctx, emit, request.tools, first)) is not None:
             overrides["tools"] = tools
-        prompt = explore_prompt(ctx, state.get("understanding"), state.get("plan"))
+        prompt = explore_prompt(ctx, state.get("understanding"), state.get("plan"), state.get("notes"))
         req = request.override(system_message=SystemMessage(prompt), **overrides)
         t0 = time.perf_counter()
         response = await handler(req)

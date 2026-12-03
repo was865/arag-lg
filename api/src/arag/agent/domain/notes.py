@@ -55,6 +55,16 @@ def digest(tool: str, text: str, n: int) -> str:
     return "\n".join(lines)
 
 
+def listing(notes: dict[str, Any]) -> str:
+    """退避した結果の一覧（参照・ツール・引数・字数）。"""
+    lines = []
+    for k in sorted(notes, key=lambda x: int(x) if x.isdigit() else 0):
+        n = notes[k]
+        args = "、".join(f"{a}={v}" for a, v in (n.get("args") or {}).items() if v not in (None, "", []))
+        lines.append(f"- {PREFIX}{k}: {n.get('tool')}（{args[:80]}）{len(str(n.get('text', ''))):,} 字")
+    return "\n".join(lines)
+
+
 def read(notes: dict[str, Any], value: str, start: int = 0, length: int = READ_LENGTH) -> str:
     key = parse_ref(value)
     note = notes.get(key)

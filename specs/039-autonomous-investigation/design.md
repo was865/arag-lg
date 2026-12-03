@@ -39,7 +39,8 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 | `notes` | `{n: {tool, args, text, artifact}}`（退避したツールの結果。R8） |
 | `budget_used` | `{tokens, calls, started_at}`（再開しても時間を数え直さないため） |
 
-- 出典（`CitationRegistry`）は今どおり実行の文脈で持ち、確定のときに保存する。再開・続きのターンでは、保存した出典と `notes` から組み直す（`prior.cited_documents` と同じやり方）。
+- 出典（`CitationRegistry`）は今どおり実行の文脈で持ち、確定のときに保存する。続きのターン（聞き返しの答え）では出典番号は振り直しになるので、
+  前のターンの結果は `notes` と計画で引き継ぐ（システムの文に「今の計画」と「退避した結果」の一覧を毎回出し、`read_note` で読み直せる）。
 
 ## 予算（`BudgetMiddleware`、R6）
 
