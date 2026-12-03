@@ -158,10 +158,12 @@ export function newTurn(
   query: string,
   ids: { runId?: string; messageId?: string } = {},
   image?: TurnImage,
+  mode: "guided" | "deep" = "guided",
 ): Turn {
   return {
     query,
     image,
+    mode,
     steps: [],
     answer: "",
     streaming: true,
@@ -230,7 +232,9 @@ export function applyEvent(turn: Turn, ev: RunEvent): Turn {
     case "run.started":
       return { ...turn, runId: ev.run_id, messageId: ev.message_id, modelId: ev.model_id };
     case "step":
-      return { ...turn, steps: upsertStep(turn.steps, toToolCall(ev.step)) };
+      return { ...turn, queuePosition: undefined, steps: upsertStep(turn.steps, toToolCall(ev.step)) };
+    case "run.queued":
+      return { ...turn, mode: "deep", queuePosition: ev.position };
     case "answer.delta":
       return relive(
         { ...turn, staleAnswer: undefined },
@@ -263,6 +267,8 @@ export function applyEvent(turn: Turn, ev: RunEvent): Turn {
         noAnswerReason: ev.no_answer_reason ?? null,
         suggestions: ev.suggestions ?? [],
         followupsPending: Boolean(ev.followups_pending),
+        deepOffer: ev.deep_offer ?? null,
+        queuePosition: undefined,
         steps: turn.steps.map(settle),
       };
     case "followups":
@@ -277,10 +283,18 @@ export function applyEvent(turn: Turn, ev: RunEvent): Turn {
         streaming: false,
         status: "error",
         error: ev.message,
+        queuePosition: undefined,
         steps: turn.steps.map(settle),
       };
     case "run.cancelled":
-      return { ...turn, staleAnswer: undefined, streaming: false, status: "cancelled", steps: turn.steps.map(settle) };
+      return {
+        ...turn,
+        staleAnswer: undefined,
+        streaming: false,
+        status: "cancelled",
+        queuePosition: undefined,
+        steps: turn.steps.map(settle),
+      };
     default:
       return turn;
   }
@@ -331,6 +345,8 @@ export function turnFromMessage(m: ApiMessage, threadId?: string): Turn {
     modelId: m.model_id ?? undefined,
     noAnswerReason: m.no_answer_reason ?? null,
     suggestions: m.suggestions ?? [],
+    mode: m.mode,
+    deepOffer: m.deep_offer ?? null,
     feedback: m.feedback
       ? {
           rating: m.feedback.rating,

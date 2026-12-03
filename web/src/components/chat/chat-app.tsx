@@ -58,6 +58,8 @@ import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { AmbientGlow } from "@/components/ambient-glow";
 import { kbGlyph } from "@/lib/home";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 // 認証を使わない開発構成（ARAG_DEV_USER_ID）のときの表示用の利用者
 const DEV_USER: AppUser = {
@@ -82,6 +84,10 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const isAdmin = sessionUser?.role === "owner" || sessionUser?.role === "admin";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // 「深く調べる」の切り替え（specs/039 R2）。送ったら戻す（時間とトークンを多く使うので、続けては使わない）
+  const [deep, setDeep] = useState(false);
+  // 今月の残りが深く調べるの予算より少ないときの確認（R15）
+  const [quotaAsk, setQuotaAsk] = useState<{ message: string; retry: () => void } | null>(null);
   const router = useRouter();
 
   // メール確認リンクから戻ってきたとき（?verified=1 / ?error=...）に知らせて、URL から消す
@@ -143,6 +149,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
 
   const { convs, load, send, cancel, setFeedback, markUnsaved, forget } = useConversations({
     onRunEnd: () => void refreshThreads(),
+    onDeepQuotaShort: (message, retry) => setQuotaAsk({ message, retry }),
     onThreadCreated: (id) => {
       setActiveId((cur) => (cur === null ? id : cur));
       if (window.location.pathname === "/") window.history.replaceState(null, "", routePath({ view: "chat", threadId: id }));
@@ -272,6 +279,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     include_archived: Boolean(scope.includeArchived),
     // 既定から変えた回答の設定だけ（specs/014-settings R4）
     agent_cfg: agentCfgPayload(agentCfg),
+    mode: deep ? ("deep" as const) : ("guided" as const),
   });
 
   const pickImage = async (f: File) => {
@@ -296,6 +304,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     if ((!q && !img) || running || imageBusy) return;
     setComposerValue("");
     setQueryImage(null);
+    setDeep(false);
     stick();
     // 画像だけのときは API が既定の質問を入れる。表示用にもここで同じ文言を使う
     void send(activeId, q || t.chat.imageDefaultQuery, {
@@ -309,6 +318,14 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     if (running || imageBusy) return;
     stick();
     void send(activeId, text, { body: { ...runBody(), image: null } });
+  };
+
+  /** 回答の下の「深く調べる」: 同じ質問を深く調べるで新しく聞く（specs/039 R3・R4）。 */
+  const askDeep = (idx: number) => {
+    const turn = turns[idx];
+    if (!turn || running || imageBusy) return;
+    stick();
+    void send(activeId, turn.query, { body: { ...runBody(), mode: "deep", image: null } });
   };
 
   /** idx のターンを作り直す（同じ質問 = 再生成、別の質問 = 編集）。 */
@@ -583,6 +600,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
                     onRegenerate={(idx) => rerun(idx)}
                     onEdit={running ? undefined : (idx, text) => rerun(idx, text)}
                     onFollowup={running ? undefined : askFollowup}
+                    onDeep={running ? undefined : askDeep}
                     onFeedback={answer.onFeedback}
                     onFeedbackDetail={answer.onFeedbackDetail}
                     feedback={{}}
@@ -613,12 +631,32 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
               imageBusy={imageBusy}
               onPickImage={imageInput ? (f) => void pickImage(f) : undefined}
               onRemoveImage={() => setQueryImage(null)}
+              deep={deep}
+              onDeepChange={setDeep}
               onChangeScope={(s) => {
                 setScope(s);
                 push(interpolate(t.feedback.scopeChanged, { label: s.label }), "info");
               }}
             />
             </m.div>
+            <Dialog open={quotaAsk != null} onOpenChange={(o) => !o && setQuotaAsk(null)}>
+              <DialogContent alert size="sm" title={t.chat.deepQuotaTitle} description={quotaAsk?.message}>
+                <DialogFooter>
+                  <Button variant="ghost" onClick={() => setQuotaAsk(null)}>
+                    {t.chat.deepQuotaCancel}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      quotaAsk?.retry();
+                      setQuotaAsk(null);
+                    }}
+                  >
+                    {t.chat.deepQuotaConfirm}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
             {home && (
               <div className="min-h-0 overflow-y-auto">
                 <HomeSuggestions

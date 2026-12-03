@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { applyEvent, newTurn } from "@/lib/chat/turn";
+import { deepProgress, isDeepTurn } from "@/lib/chat/deep";
+import type { ToolCall } from "@/lib/types";
+
+function step(p: Partial<ToolCall>): ToolCall {
+  return { id: "x", name: "system", label: "", status: "done", durationMs: 0, input: {}, output: null, summary: "", ...p };
+}
+
+describe("deepProgress（specs/039）", () => {
+  it("通常のターンには出さない", () => {
+    expect(deepProgress(newTurn("q"))).toBeNull();
+  });
+
+  it("最後の計画・最後の予算・動いている子の調査を拾う（子の中の計画は数えない）", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [
+        step({ id: "p1", name: "update_plan", output: { plan: [{ text: "a", status: "doing" }] } }),
+        step({ id: "b1", input: { kind: "budget_status", limit: { tokens: 200, seconds: 600, calls: 80 }, used: { tokens: 50, seconds: 60, calls: 10 } } }),
+        step({ id: "p2", name: "update_plan", output: { plan: [{ text: "a", status: "done" }, { text: "b", status: "todo" }] } }),
+        step({ id: "d1", name: "delegate", status: "running" }),
+        step({ id: "d1/p", name: "update_plan", parentId: "d1", output: { plan: [{ text: "子", status: "todo" }] } }),
+      ],
+    };
+    const p = deepProgress(t)!;
+    expect(p.plan.map((x) => `${x.text}:${x.status}`)).toEqual(["a:done", "b:todo"]);
+    expect(p.budget?.fraction).toBe(0.25);
+    expect(p.budget?.final).toBe(false);
+    expect(p.delegates).toBe(1);
+  });
+
+  it("順番を待っている間は順番を出し、始まったら消す", () => {
+    let t = newTurn("q");
+    t = applyEvent(t, { type: "run.queued", position: 2 });
+    expect(isDeepTurn(t)).toBe(true);
+    expect(deepProgress(t)?.queue).toBe(2);
+    t = applyEvent(t, { type: "step", step: { id: "s", name: "system", label: "", status: "done", input: { kind: "deep_queued" }, output: null, summary: "", parent_id: null, duration_ms: 0, node: "explore" } });
+    expect(t.queuePosition).toBeUndefined();
+  });
+});

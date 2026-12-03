@@ -162,6 +162,9 @@ class MessageOut(BaseModel):
     suggestions: list[str] = []
     feedback: FeedbackOut | None = None
     image: QueryImageOut | None = None
+    # 深く調べた回答か（specs/039）と、「深く調べる」の勧め（suggest / fallback。039 R3・R4）
+    mode: Literal["guided", "deep"] = "guided"
+    deep_offer: Literal["suggest", "fallback"] | None = None
 
 
 class ActiveRunOut(BaseModel):
@@ -287,6 +290,8 @@ def message_out(m: Message, f: MessageFeedback | None = None) -> MessageOut:
         no_answer_reason=m.no_answer_reason,
         created_at=m.created_at,
         image=_image_out(m.request),
+        mode="deep" if (m.request or {}).get("mode") == "deep" else "guided",
+        deep_offer=(m.request or {}).get("deep_offer"),
         feedback=FeedbackOut(rating=f.rating, reason_tags=f.reason_tags, comment=f.comment)  # type: ignore[arg-type]
         if f is not None
         else None,

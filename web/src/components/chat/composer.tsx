@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { ScopePicker } from "@/components/chat/scope-picker";
 import { SystemsChip } from "@/components/chat/systems-chip";
+import { DeepToggle } from "@/components/chat/deep";
 import { Popover, PopoverContent, PopoverTrigger, PopoverOption } from "@/components/ui/popover";
 import { AttachmentTray } from "@/components/uploads/uploads";
 import { ACCEPTED_FILE_TYPES } from "@/lib/constants";
@@ -86,6 +87,9 @@ interface Props {
   imageBusy?: boolean;
   onPickImage?: (f: File) => void;
   onRemoveImage?: () => void;
+  /** 「深く調べる」の切り替え（specs/039 R2）。onDeepChange 未指定なら出さない。 */
+  deep?: boolean;
+  onDeepChange?: (v: boolean) => void;
 }
 
 export function Composer({
@@ -117,6 +121,8 @@ export function Composer({
   imageBusy = false,
   onPickImage,
   onRemoveImage,
+  deep = false,
+  onDeepChange,
 }: Props) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
@@ -394,6 +400,7 @@ export function Composer({
           )}
           <div className="min-w-0 flex-1" />
           <SystemsChip running={running} />
+          {onDeepChange && <DeepToggle on={deep} onChange={onDeepChange} disabled={running} />}
           {hasInlineModelPicker ? (
             <ModelPicker
               open={modelOpen}

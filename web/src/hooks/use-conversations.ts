@@ -24,6 +24,7 @@ export const RUN_EVENT_TYPES: RunEvent["type"][] = [
   "followups",
   "run.failed",
   "run.cancelled",
+  "run.queued",
 ];
 
 export interface Conversation {
@@ -33,19 +34,28 @@ export interface Conversation {
   reconnecting?: boolean;
 }
 
+interface SendOpts {
+  fromIdx?: number;
+  fromMessageId?: string | null;
+  body?: Partial<StartRunBody>;
+  image?: TurnImage;
+}
+
 interface Options {
   /** run が終わった（完了・失敗・取消）。スレッド一覧の並び替えなどに使う。 */
   onRunEnd?: (threadId: string) => void;
   /** 新しいスレッドができた（最初の質問の送信後）。 */
   onThreadCreated?: (threadId: string) => void;
+  /** 深く調べるで今月の残りが予算より少ない（409 deep_quota_short。specs/039 R15）。retry で残りの分で送り直す */
+  onDeepQuotaShort?: (message: string, retry: () => void) => void;
 }
 
-export function useConversations({ onRunEnd, onThreadCreated }: Options = {}) {
+export function useConversations({ onRunEnd, onThreadCreated, onDeepQuotaShort }: Options = {}) {
   const [convs, setConvs] = useState<Record<string, Conversation>>({});
   const streams = useRef(new Map<string, EventSource>());
-  const cbs = useRef({ onRunEnd, onThreadCreated });
+  const cbs = useRef({ onRunEnd, onThreadCreated, onDeepQuotaShort });
   useEffect(() => {
-    cbs.current = { onRunEnd, onThreadCreated };
+    cbs.current = { onRunEnd, onThreadCreated, onDeepQuotaShort };
   });
 
   const update = useCallback((threadId: string, fn: (c: Conversation) => Conversation) => {
@@ -117,18 +127,23 @@ export function useConversations({ onRunEnd, onThreadCreated }: Options = {}) {
     loadRef.current = load;
   }, [load]);
 
+  // 深く調べるの確認の後に送り直すため（send は自分を参照できないので ref 経由）
+  const sendRef = useRef<(threadId: string | null, query: string, opts: SendOpts) => Promise<string | null>>(
+    async () => null,
+  );
+
   /** 質問を送る。fromIdx を渡すとそのターンから作り直す（再生成・質問の編集）。 */
   const send = useCallback(
     async (
       threadId: string | null,
       query: string,
-      opts: { fromIdx?: number; fromMessageId?: string | null; body?: Partial<StartRunBody>; image?: TurnImage } = {},
+      opts: SendOpts = {},
     ): Promise<string | null> => {
       const key = threadId ?? NEW_THREAD;
       const pending = `pending:${uid()}`;
       update(key, (c) => {
         const kept = opts.fromIdx != null ? c.turns.slice(0, opts.fromIdx) : c.turns;
-        return { ...c, loaded: true, turns: [...kept, newTurn(query, { runId: pending }, opts.image)] };
+        return { ...c, loaded: true, turns: [...kept, newTurn(query, { runId: pending }, opts.image, opts.body?.mode ?? "guided")] };
       });
       try {
         const r = await chatApi.startRun(threadId, {
@@ -153,6 +168,15 @@ export function useConversations({ onRunEnd, onThreadCreated }: Options = {}) {
         follow(realKey, r.run_id);
         return realKey;
       } catch (e) {
+        if (e instanceof ApiError && e.code === "deep_quota_short" && cbs.current.onDeepQuotaShort) {
+          // 送った体のターンを外し、確かめてから残りの分で送り直す（作り直しで畳んだ後のターンは読み直して戻す）
+          update(key, (c) => ({ ...c, turns: c.turns.filter((t) => t.runId !== pending) }));
+          if (opts.fromIdx != null && threadId) void loadRef.current(threadId);
+          cbs.current.onDeepQuotaShort(e.message, () => {
+            void sendRef.current(threadId, query, { ...opts, body: { ...opts.body, confirm_partial: true } });
+          });
+          return null;
+        }
         const message = e instanceof ApiError ? e.message : "送信に失敗しました。時間をおいてお試しください";
         patchRun(key, pending, (t) => ({ ...t, streaming: false, status: "error", error: message }));
         return null;
@@ -160,6 +184,9 @@ export function useConversations({ onRunEnd, onThreadCreated }: Options = {}) {
     },
     [update, follow, patchRun],
   );
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
 
   const cancel = useCallback(async (runId: string) => {
     await chatApi.cancelRun(runId);

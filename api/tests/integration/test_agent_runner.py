@@ -200,6 +200,15 @@ async def test_no_sources_reason(sessionmaker: async_sessionmaker[AsyncSession],
     await execute_run(deps, run.id)
     done = (await events(redis, run.id))[-1]
     assert done["no_answer_reason"] == "no_sources" and "見つかりませんでした" in done["answer"]
+    # 資料が無ければ「深く調べる」を勧め、読み直しても出せるよう保存する（specs/039 R4）
+    assert done["deep_offer"] == "fallback"
+    from arag.agent.router import message_out
+
+    async with sessionmaker() as s:
+        msg = await s.get(Message, run.message_id)
+        assert msg is not None
+        out = message_out(msg)
+        assert out.deep_offer == "fallback" and out.mode == "guided"
 
 
 async def test_reap_stale_and_conflict(sessionmaker: async_sessionmaker[AsyncSession], redis: Redis) -> None:

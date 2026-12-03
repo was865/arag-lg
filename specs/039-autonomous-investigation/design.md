@@ -108,9 +108,14 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 画面
 
-- 入力欄: モデル選びの隣に「深く調べる」の切り替え（1 つのトグル）。押すと予算の目安（「最大 10 分ほど」）を出す。
-- 回答: `suggest_deep` のとき回答の上に「深く調べる」のボタン。資料なし・差し戻しの使い切りのとき回答の下にも出す（R3・R4）。
-- 実行中: 今の計画（`ListGroup` + 状態の `Badge`）・予算の残り（細い棒）・子の調査の数・待っているときは順番。
+- 入力欄: モデル選びの隣に「深く調べる」の切り替え（`DeepToggle`、`aria-pressed`）。予算の目安（「最大 10 分ほど」）は title に出す。
+  送ったら切り替えを戻す（時間とトークンを多く使うので、続けては使わない）。
+- 回答: `deep_offer` が `suggest` なら回答の上、`fallback` なら回答の下に「深く調べる」（`DeepOffer`）。最後のターンにだけ出す。
+  押すと同じ質問を `mode: "deep"` で新しく聞く。勧めはメッセージの `request.deep_offer` に残し、`MessageOut.deep_offer` で読み直しても出す。
+- 実行中: `DeepProgressPanel`（今の計画を状態の `Badge` つきで・予算の割合の細い棒・子の調査の数・待っているときは順番）。
+  中身はステップから組み立てる（`lib/chat/deep.ts` の `deepProgress`。最後の `update_plan`・最後の `budget_status`/`budget_final`・動いている `delegate`）。
+  計画の状態は濃淡で分ける（朱は使わない）。予算が尽きてまとめに入ったら棒を `danger` にする。
+- 月の上限の確認（R15）: 409 `deep_quota_short` のとき、送った体のターンを外し、確認のダイアログ（`alert`）を出す。「残りの分で始める」で `confirm_partial: true` を付けて送り直す。
 - 「詳細」: 経路の `explore` の下に、計画の移り変わり・子の調査（入れ子）・退避した結果。
 - 文言は `ja/chat.ts`（会話の部品は辞書を使う）。新しい部品の形は `/dev/ui` の見本に足す。
 

@@ -383,6 +383,21 @@ export const chat = {
   // 引用の刈り込みの 1 文の表示（外した番号・残した番号・その文の値）
   pruneLabels: { removed: "外した", kept: "残した", values: "値", ignored: "質問の値（判断に使わない）" },
   // システムの処理の決まった値の表示名（項目名 → 値 → 名前）
+  // 深く調べる（specs/039 R2〜R4・R14・R15）
+  deepToggle: "深く調べる",
+  deepToggleTitle: "計画を立てて複数の資料・社内システムを自分で調べます（最大 10 分ほど。通常より時間とトークンを使います）",
+  deepOfferSuggest: "複数の資料を突き合わせる質問です。深く調べると、計画を立てて網羅的に調べます。",
+  deepOfferFallback: "通常の手順では答えきれませんでした。深く調べると、別の探し方も試します。",
+  deepOfferButton: "深く調べる",
+  deepQueued: "深く調べるの順番待ち（{n} 番目）",
+  deepPlan: "計画",
+  deepPlanEmpty: "計画を立てています",
+  deepBudget: "予算",
+  deepBudgetFinal: "予算に達したため、まとめています",
+  deepDelegates: "子の調査 {n} 件",
+  deepQuotaTitle: "今月の残りが少なくなっています",
+  deepQuotaConfirm: "残りの分で始める",
+  deepQuotaCancel: "やめる",
   // 深く調べるの予算の表示（specs/039 R16）
   budgetParts: { tokens: "トークン", seconds: "時間（秒）", calls: "呼び出し" } as Record<string, string>,
   // 計画の項目の状態

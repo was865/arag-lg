@@ -279,7 +279,8 @@ async def execute_run(
                     run_id,
                     thread_id,
                     message_id,
-                    req,
+                    # 「深く調べる」の勧め（039 R3・R4）は読み直した後も出すので、メッセージの request に残す
+                    {**req, "deep_offer": c.deep_offer} if c.deep_offer else req,
                     resolved.id,
                     "completed",
                     None,

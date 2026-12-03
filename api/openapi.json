@@ -2631,6 +2631,21 @@
             "title": "Created At",
             "type": "string"
           },
+          "deep_offer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "suggest",
+                  "fallback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deep Offer"
+          },
           "duration_ms": {
             "title": "Duration Ms",
             "type": "integer"
@@ -2659,6 +2674,15 @@
                 "type": "null"
               }
             ]
+          },
+          "mode": {
+            "default": "guided",
+            "enum": [
+              "guided",
+              "deep"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "model_id": {
             "anyOf": [

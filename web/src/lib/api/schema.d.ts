@@ -2369,6 +2369,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Deep Offer */
+            deep_offer?: ("suggest" | "fallback") | null;
             /** Duration Ms */
             duration_ms: number;
             feedback?: components["schemas"]["FeedbackOut"] | null;
@@ -2378,6 +2380,12 @@ export interface components {
              */
             id: string;
             image?: components["schemas"]["QueryImageOut"] | null;
+            /**
+             * Mode
+             * @default guided
+             * @enum {string}
+             */
+            mode: "guided" | "deep";
             /** Model Id */
             model_id: string | null;
             /** No Answer Reason */

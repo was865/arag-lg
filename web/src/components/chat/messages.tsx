@@ -7,6 +7,8 @@ import { Button, ICON, IconButton } from "@/components/ui/button";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { AgentActivity } from "@/components/chat/agent-activity";
+import { DeepOffer, DeepProgressPanel } from "@/components/chat/deep";
+import { deepProgress } from "@/lib/chat/deep";
 import { EvidenceRail } from "@/components/chat/evidence-rail";
 import { evidenceList } from "@/lib/chat/evidence";
 import { ActivityGlyph } from "@/components/chat/activity-glyph";
@@ -347,7 +349,7 @@ export function StaticAnswer({
 export function Transcript({
   turns, toolView, expandedSteps, onToggleStep, onCite, citationStyle,
   onCopy, onDownload, onDownloadHtml, onRegenerate, onFeedback, onFeedbackDetail, feedback,
-  liveAttachments, isLiveLastTurn, onEdit, onFollowup,
+  liveAttachments, isLiveLastTurn, onEdit, onFollowup, onDeep,
 }: {
   turns: Turn[];
   toolView: ToolView;
@@ -370,6 +372,8 @@ export function Transcript({
   onEdit?: (turnIdx: number, text: string) => void;
   /** 続けて聞く候補を押したとき（specs/028）。未指定（生成中など）なら候補を出さない。 */
   onFollowup?: (text: string) => void;
+  /** 「深く調べる」の勧めを押したとき（specs/039 R3・R4）。未指定（生成中など）なら勧めを出さない。 */
+  onDeep?: (turnIdx: number) => void;
 }) {
   const { t } = useT();
   const now = new Date();
@@ -393,6 +397,9 @@ export function Transcript({
       {turns.map((turn, idx) => {
         const isLast = idx === turns.length - 1;
         const running = turn.status === "running";
+        const progress = running ? deepProgress(turn) : null;
+        // 勧めは最後のターンにだけ出す（続けて聞く候補と同じ）
+        const offer = onDeep && isLast && turn.status === "done" ? (turn.deepOffer ?? null) : null;
         // 先頭、または前ターンと暦日が変わったら日付セパレータを挿入。
         const prev = turns[idx - 1];
         const showSeparator = !!turn.createdAt &&
@@ -435,6 +442,8 @@ export function Transcript({
                 expandedMap={expandedSteps}
                 onToggleStep={onToggleStep}
               />
+              {progress && <DeepProgressPanel progress={progress} />}
+              {offer === "suggest" && <DeepOffer kind="suggest" onDeep={() => onDeep?.(idx)} />}
               {(turn.answer.length > 0 || turn.streaming) && (
                 // 回答と根拠カード。幅が足りれば横に、足りなければ下に並べる（specs/025 R45）
                 <div className="@container">
@@ -471,6 +480,7 @@ export function Transcript({
               {turn.status === "done" && turn.noAnswerReason && canReport(turn) && (
                 <div className="-mb-1 flex">{report(turn, idx)}</div>
               )}
+              {offer === "fallback" && <DeepOffer kind="fallback" onDeep={() => onDeep?.(idx)} />}
               {/* 各 done 回答が自分の指標・操作を持つ（複数ターン対応）。 */}
               {turn.status === "done" && (
                 <AnswerFooter

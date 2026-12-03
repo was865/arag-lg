@@ -153,6 +153,7 @@ describe("turnFromMessage", () => {
       no_answer_reason: null,
       created_at: "2026-11-09T00:00:00Z",
       suggestions: ["次は？"],
+      mode: "guided",
       feedback: { rating: "down", reason_tags: ["wrong"], comment: null },
     });
     expect(t).toMatchObject({ status: "done", tokens: 15, messageId: "m1", streaming: false });
@@ -164,7 +165,7 @@ describe("turnFromMessage", () => {
     const base = {
       id: "m2", ordinal: 1, query: "この図は？", answer: "", status: "completed", model_id: null,
       tokens_in: 0, tokens_out: 0, duration_ms: 0, steps: [], sources: [], citation_map: {},
-      no_answer_reason: null, created_at: "2026-11-09T00:00:00Z", feedback: null, suggestions: [],
+      no_answer_reason: null, created_at: "2026-11-09T00:00:00Z", feedback: null, suggestions: [], mode: "guided",
     } satisfies Omit<Parameters<typeof turnFromMessage>[0], "image">;
     const t = turnFromMessage({ ...base, image: { width: 640, height: 480, description: "棒グラフ" } }, "th1");
     expect(t.image).toEqual({ url: "/api/v1/threads/th1/messages/m2/image", width: 640, height: 480, description: "棒グラフ" });
