@@ -256,6 +256,9 @@ async def execute_run(
         # グラフの節点から呼ぶ入出力（specs/029。確定 → 保存と完了、続けて聞く候補、添付画像）
         async def completed(c: Completion) -> None:
             src = _final_sources(c.citations)
+            # 子の調査のトークン（親のストリームの外で数えた分。specs/039 R9）
+            turn.tokens_in += ctx.stats.child_tokens_in
+            turn.tokens_out += ctx.stats.child_tokens_out
             turn.answer = c.answer
             for st in c.steps:  # 確定の節点のステップ（ストリームより先に保存するため）
                 turn.steps[st["id"]] = st
@@ -550,6 +553,9 @@ async def _stream(
             continue
         msg, meta = chunk
         if meta.get("langgraph_node") != "model" or not isinstance(msg, AIMessageChunk):
+            continue
+        if any(part.startswith("tools:") for part in ns):
+            # ツールの中で動く子の調査（specs/039 R9）のモデル。回答の本文ではなく、トークンは子が数える
             continue
         if msg.usage_metadata:
             turn.tokens_in += msg.usage_metadata.get("input_tokens", 0)

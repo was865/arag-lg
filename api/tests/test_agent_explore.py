@@ -333,3 +333,76 @@ def test_read_note_slices_and_reports_missing() -> None:
     assert "ここまで" in n.read(notes, "note:1", 0, 100)
     assert "note:2 はありません" in n.read(notes, "note:2")
     assert n.merge({"1": {}}, {"2": {}}) == {"1": {}, "2": {}} and n.merge({"1": {}}, {}) == {}
+
+
+# ── 子の調査（specs/039 R9） ──
+
+
+async def test_delegate_runs_child_and_renumbers_its_citations() -> None:
+    model = FakeToolModel(
+        messages=script(
+            # 親は子に任せる。子は 2 件見つけて [2] を引用する（親では最初の出典なので [1] になる）
+            tool_call("delegate", task="第3版の変更点を挙げる"),
+            # 子
+            tool_call("keyword_search", terms=["第3版"]),
+            AIMessage(content="トルクが 52 N·m に変わった[2]"),
+            # 親
+            AIMessage(content="第3版ではトルクが 52 N·m です[1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    search = FakeSearch("規程の本文", "第3版でトルクを 52 N·m に変更")
+    c = ctx(search, mode="deep")
+    got = completions(c)
+    state, custom = await run(agent, c, "第3版の変更点をまとめて")
+    tm = next(m for m in state["messages"] if isinstance(m, ToolMessage) and m.name == "delegate")
+    assert "変わった[1]" in tm.text and '<資料 n="1"' in tm.text and "52 N·m に変更" in tm.text
+    assert len(c.registry) == 1
+    # 子のステップは delegate の呼び出しの下に入る
+    steps = [e["step"] for e in custom if e["type"] == "step"]
+    call = next(s for s in steps if s["name"] == "delegate")
+    child = [s for s in steps if s["id"].startswith(call["id"] + "/")]
+    assert any(s["name"] == "keyword_search" and s["parent_id"] == call["id"] for s in child)
+    done = [s for s in steps if s["name"] == "delegate" and s["status"] == "done"][-1]
+    assert done["summary"].startswith("子の調査: 出典 1 件")
+    # 子の出典は親の出典になり、数字の照合でも見つかる
+    assert got[0].answer.startswith("第3版ではトルクが 52 N·m です")
+    assert c.stats.child_tokens_in + c.stats.child_tokens_out > 0 and c.stats.child_calls == 1
+    checks = [
+        s
+        for s in steps
+        if s["name"] == "system" and s["input"].get("kind") == "number_check" and s["status"] == "done"
+    ]
+    assert checks and checks[-1]["output"]["unverified"] == []
+
+
+async def test_child_cannot_ask_user_or_delegate() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("delegate", task="調べる"),
+            AIMessage(content="子の結果"),
+            AIMessage(content="まとめ"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    await run(agent, c, "まとめて")
+    parent_tools, child_tools = model.tool_names[0], model.tool_names[1]
+    assert "delegate" in parent_tools and "ask_user" in parent_tools
+    assert "delegate" not in child_tools and "ask_user" not in child_tools
+    assert "任された調査" in model.calls[1][0].text
+
+
+def test_renumber_and_adopt() -> None:
+    from arag.agent.domain.citations import CitationRegistry, renumber
+
+    from .agent_fakes import fake_hit
+
+    parent, child = CitationRegistry(), CitationRegistry()
+    a, b = fake_hit("A"), fake_hit("B")
+    parent.add_hit(a)
+    child.add_hit(b)
+    child.add_hit(a)
+    mapping = parent.adopt(child, [1, 2, 9])
+    assert mapping == {1: 2, 2: 1}
+    assert renumber("B です[1]。A です[2]。不明[9]", mapping) == "B です[2]。A です[1]。不明"

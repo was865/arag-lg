@@ -70,13 +70,16 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 子の調査（`delegate`、R9）
 
-- `delegate(task: str, document_ids?: list[str], kb_ids?: list[str], budget_share: float = 0.2)`。
-  ツールの中で子の `create_agent`（`explore` と同じ道具から `delegate` を除いたもの）を `ainvoke` する。親の文脈を持ち込まず、結果だけ返すため。
-  子の checkpoint は取らない（runner が止まったら、親の再開で子はやり直しになる。記録に残す）。
-- 子の予算は親の残りから `budget_share` を切り出し、使った分を親に足す。同時に 3 つまで（`parallel_tools` とは別の Semaphore）。
-- 出典: 子は自分の `CitationRegistry` を持ち、`{summary, citations}` を返す。親は `domain/citations.renumber(summary, child, parent)` で
-  子の `[n]` を親の番号に付け直してからモデルに渡す（純関数、テストする）。子の出典の本文は数字の照合にも使う。
-- 記録: 子のステップは `parent_id = delegate の呼び出し ID` で入れ子にする（`StageEmitter` と同じやり方）。
+- `delegate(task: str, document_ids?: list[str], budget_share: float = 0.2)`（`explore.make_delegate`）。
+  ツールの中で子の `create_agent`（`explore` と同じ道具から `delegate`・`ask_user` を除いたもの、`checkpointer=False`）を `astream` する。
+  親の会話を持ち込まず、結果だけ返す。子の実行文脈は親の写し（出典・統計・予算を別にし、`child=True` でシステムの文に「任された調査」を足す）。
+  子の checkpoint は取らない（runner が止まったら、親の再開で子はやり直しになる）。`kb_ids` の絞り込みは入れない（文書の絞り込みで足りる）。
+- 子の予算は親の残りから `budget_share` を切り出す（時間は親の残りすべて）。子が使ったトークンと呼び出し数は親の実行文脈（`RunStats.child_*`）に足し、
+  親の予算の判断と run のトークン（月の上限）に入れる。同時に 3 つまで（`RunContext.delegate_slots`）。
+- 子のモデルの出力はツールの中で動くので、親のストリームには `tools:` の名前空間で届く。runner はそれを回答の本文・トークンに数えない。
+- 出典: 子は自分の `CitationRegistry` を持つ。親は `CitationRegistry.adopt` で子の引用した資料を登録し、`domain/citations.renumber` で
+  子の `[n]` を親の番号に付け直してからモデルに渡す（資料の抜粋も添える）。子の出典は親の出典になるので、数字の照合にも使われる。
+- 記録: 子のステップは ID を `<delegate の呼び出し ID>/<子の ID>` にし、`parent_id` を delegate の呼び出し（子の中の入れ子はその下）にする。
 
 ## 新しい道具（R10）
 
@@ -121,7 +124,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 記録（AGENTS.md「後端の動きはすべて記録に出す」）
 
-新しい `input.kind`: `budget_status`・`budget_final`・`deep_continue`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
+新しい `input.kind`: `budget_status`・`budget_final`・`deep_continue`・`note_saved`・`run_resumed`・`deep_queued`。
 新しいツール: `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`。
 それぞれ `system-fields.tsx`・`step-input.tsx`・`step-output.tsx`・`ja/chat.ts` に読みやすい表示を足す。
 

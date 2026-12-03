@@ -46,6 +46,11 @@ class RunStats:
     empty_failed: bool = False
     # 深く調べるで、予算が尽きかけてツールを外し、回答を求めた（specs/039 R6）
     budget_final: bool = False
+    # 子の調査（specs/039 R9）が使ったトークンとツールの呼び出し数。親の予算と利用量に足す
+    # （子は親のストリームの外で動くので、runner のトークンの集計に入らない）
+    child_tokens_in: int = 0
+    child_tokens_out: int = 0
+    child_calls: int = 0
 
     @property
     def reviews(self) -> int:
@@ -88,6 +93,15 @@ class DeepBudget:
             float(used.get("tokens", 0)) / self.tokens,
             elapsed / self.seconds,
             float(used.get("calls", 0)) / self.calls,
+        )
+
+    def share(self, used: dict[str, Any], share: float, *, now: float) -> "DeepBudget":
+        """子の調査に渡す予算（残りの share。時間は残りすべて。specs/039 R9）。"""
+        elapsed = max(0.0, now - float(used.get("started_at") or now))
+        return DeepBudget(
+            tokens=max(1000, int((self.tokens - int(used.get("tokens", 0))) * share)),
+            seconds=max(30, int(self.seconds - elapsed)),
+            calls=max(3, int((self.calls - int(used.get("calls", 0))) * share)),
         )
 
     def remaining_text(self, used: dict[str, Any], *, now: float) -> str:
@@ -201,6 +215,10 @@ class RunContext:
     # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
     mode: str = "guided"
     budget: DeepBudget = field(default_factory=DeepBudget)
+    # 子の調査の実行文脈か（聞き返し・子の調査はできない。specs/039 R9）
+    child: bool = False
+    # 同時に動かす子の調査の数の枠（run ごと。最初の delegate で作る）
+    delegate_slots: Any = None
     registry: CitationRegistry = field(default_factory=CitationRegistry)
     utility_model: BaseChatModel | None = None
     stats: RunStats = field(default_factory=RunStats)

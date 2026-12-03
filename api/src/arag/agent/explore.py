@@ -5,8 +5,10 @@
 空の生成のやり直しは、見張り（guard）を通らないので、この中の middleware で 1 度だけ行う。
 """
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Annotated, Any, NotRequired, cast
 
 from langchain.agents import create_agent
@@ -18,13 +20,16 @@ from langchain.agents.middleware import (
     ModelResponse,
 )
 from langchain.agents.middleware.types import ToolCallRequest
+from langchain.tools import ToolRuntime, tool
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import BaseTool
 from langgraph.types import Command
 
-from arag.agent.context import RunContext
+from arag.agent.context import RunContext, RunHooks, RunStats
 from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
+from arag.agent.domain.citations import CitationRegistry, cited_numbers, renumber
 from arag.agent.explore_tools import EXPLORE_TOOLS, NOT_NOTED
 from arag.agent.middleware import (
     RecordedSummarization,
@@ -41,8 +46,9 @@ from arag.agent.middleware import (
     usable_tools,
 )
 from arag.agent.model_switch import ModelSwitchMiddleware
+from arag.agent.ops import _doc_ids_for_search
 from arag.agent.steps import record_system
-from arag.agent.tools import TOOLS
+from arag.agent.tools import ASK_USER, TOOLS
 from arag.prompts import load_prompt
 
 # 導く流れのシステムの文のうち、ツールの使い分けから後ろ（資料の扱い・回答の決まり）をそのまま使う
@@ -80,6 +86,8 @@ def explore_prompt(
     if understanding and understanding.get("queries"):
         qs = "・".join(f"「{q}」" for q in understanding["queries"])
         hint = f"\n\n## 参考\n\n- 質問を整理した検索語の案: {qs}（使うかどうかは自分で決める）"
+    if ctx.child:
+        hint += CHILD_NOTE
     if plan:
         # 要約で古いメッセージが消えても計画を見失わないよう、呼ぶたびに今の計画を添える
         hint += f"\n\n## 今の計画\n\n{plan_rules.render(plan)}"
@@ -168,9 +176,11 @@ class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
         used: dict[str, Any] = dict(state.get("budget_used") or {})
         if not used.get("started_at"):
             used = {"tokens": 0, "calls": 0, "started_at": now, "marks": []}
-        before = budget.used_fraction(used, now=now)
+        # 子の調査が使った分も数える（specs/039 R9。状態の budget_used には足さない）
+        view = _with_children(used, ctx)
+        before = budget.used_fraction(view, now=now)
         prompt = request.system_message.text if request.system_message is not None else ""
-        prompt += f"\n\n## 残りの予算\n\n- {budget.remaining_text(used, now=now)}"
+        prompt += f"\n\n## 残りの予算\n\n- {budget.remaining_text(view, now=now)}"
         overrides: dict[str, Any] = {}
         if before >= BUDGET_FINAL:
             prompt += BUDGET_FINAL_NOTE
@@ -183,7 +193,7 @@ class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
                     "budget_final",
                     "予算の残りわずか",
                     f"予算の {before:.0%} を使ったため、ツールを外して集めたもので回答を求めた",
-                    input=_budget_input(budget, used, now),
+                    input=_budget_input(budget, view, now),
                     output={"note": BUDGET_FINAL_NOTE.strip()},
                 )
         response = await handler(request.override(system_message=SystemMessage(prompt), **overrides))
@@ -194,7 +204,7 @@ class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
                 usage.get("total_tokens") or (usage.get("input_tokens", 0) + usage.get("output_tokens", 0))
             )
             used["calls"] = int(used.get("calls", 0)) + len(last.tool_calls)
-        after = budget.used_fraction(used, now=time.time())
+        after = budget.used_fraction(_with_children(used, ctx), now=time.time())
         marks = list(used.get("marks") or [])
         for m in BUDGET_MARKS:
             if after >= m and m not in marks:
@@ -210,6 +220,19 @@ class BudgetMiddleware(AgentMiddleware[ExploreState, RunContext]):
                 )
         used["marks"] = marks
         return ExtendedModelResponse(response, Command(update={"budget_used": used}))
+
+
+def _with_children(used: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
+    """子の調査の利用を足した使用量（状態には入れない。子の分は実行文脈で数える）。"""
+    s = ctx.stats
+    if not (s.child_tokens_in or s.child_tokens_out or s.child_calls):
+        return used
+    extra = s.child_tokens_in + s.child_tokens_out
+    return {
+        **used,
+        "tokens": int(used.get("tokens", 0)) + extra,
+        "calls": int(used.get("calls", 0)) + s.child_calls,
+    }
 
 
 def _budget_input(budget: Any, used: dict[str, Any], now: float) -> dict[str, Any]:
@@ -266,6 +289,135 @@ class NoteMiddleware(AgentMiddleware[ExploreState, RunContext]):
         return Command(update={"notes": {str(n): body}, "messages": [short]})
 
 
+CHILD_NOTE = (
+    "\n\n## 任された調査\n\n"
+    "あなたは大きな調査の一部を任された担当です。任された範囲だけを調べ、分かったことを出典番号付きで短くまとめる"
+    "（前置き・挨拶・計画の説明は書かない）。利用者には聞き返せない。分からなかったことは分からなかったと書く。"
+)
+# 同時に動かす子の調査の数（run ごと）
+DELEGATE_MAX = 3
+# 子の調査の結果に添える出典の本文の長さ
+CHILD_SOURCE_CHARS = 300
+
+
+def make_delegate(child: Any) -> BaseTool:
+    """子の調査のツール（specs/039 R9）。子は親の会話を持ち込まず、任された調査の結果と出典だけを返す。"""
+
+    @tool
+    async def delegate(
+        task: str,
+        runtime: ToolRuntime[RunContext],
+        document_ids: list[str] | None = None,
+        budget_share: float = 0.2,
+    ) -> str:
+        """小さな調査を子の担当に任せる。
+
+        互いに関係しない調べ物（文書ごと・版ごと・システムごと）を分けて、同時に 3 つまで任せられる。
+        子は親の会話を見ないので、task に何を・どの範囲で・何を返してほしいかを書く。
+        結果は要約と出典番号（この調査の番号に付け直したもの）で返る。
+
+        Args:
+            task: 任せる調査（単独で意味が通る文。
+                例「HP-300 分解手順書の第3版で、第2版から変わった章と値をすべて挙げる」）
+            document_ids: 調べる文書を絞るときの文書 ID か出典番号
+            budget_share: 残りの予算のうち子に渡す割合（0.05〜0.5。既定 0.2）
+        """
+        ctx = runtime.context
+        cid = runtime.tool_call_id or ""
+        emit = runtime.stream_writer
+        state = runtime.state or {}
+        share = min(0.5, max(0.05, float(budget_share)))
+        budget = ctx.budget.share(state.get("budget_used") or {}, share, now=time.time())
+        ids, _unknown = _doc_ids_for_search(ctx, document_ids)
+        sub = replace(
+            ctx,
+            registry=CitationRegistry(),
+            stats=RunStats(),
+            tool_seen=set(),
+            tool_extras={},
+            table_failures={},
+            table_outputs={},
+            primer=None,
+            primer_texts=[],
+            hooks=RunHooks(),
+            notes_used=0,
+            budget=budget,
+            child=True,
+            document_ids=ids,
+            document_store=ctx.document_store if ids == ctx.document_ids else None,
+        )
+        if ctx.delegate_slots is None:
+            ctx.delegate_slots = asyncio.Semaphore(DELEGATE_MAX)
+        async with ctx.delegate_slots:
+            try:
+                final = await asyncio.wait_for(
+                    _run_child(child, sub, task, emit, cid), timeout=budget.seconds + 30
+                )
+            except TimeoutError:
+                final = None
+        s = sub.stats
+        ctx.stats.child_tokens_in += s.child_tokens_in
+        ctx.stats.child_tokens_out += s.child_tokens_out
+        ctx.stats.child_calls += s.tool_calls
+        if final is None:
+            ctx.tool_extras[cid] = {"summary": "時間内に終わらなかった", "child_calls": s.tool_calls}
+            return (
+                f"子の調査「{task}」は時間内に終わりませんでした。"
+                "範囲を狭めて任せ直すか、自分で調べてください。"
+            )
+        answer = final.text if isinstance(final, AIMessage) else ""
+        mapping = ctx.registry.adopt(sub.registry, cited_numbers(answer))
+        summary = renumber(answer, mapping).strip() or "（子の調査は結果を書けませんでした）"
+        lines = []
+        for n in sorted(set(mapping.values())):
+            c = ctx.registry.get(n)
+            if c is not None:
+                body = c.text[:CHILD_SOURCE_CHARS].replace("\n", " ")
+                lines.append(
+                    f'<資料 n="{n}" 文書="{c.document_name}" 見出し="{c.heading_path}">\n{body}\n</資料>'
+                )
+        ctx.tool_extras[cid] = {
+            "summary": f"子の調査: 出典 {len(mapping)} 件・ツール {s.tool_calls} 回",
+            "sources": sorted(set(mapping.values())),
+            "child_calls": s.tool_calls,
+            "child_tokens": s.child_tokens_in + s.child_tokens_out,
+        }
+        out = f"子の調査「{task}」の結果:\n{summary}"
+        return out + ("\n\n子が使った資料（抜粋）:\n" + "\n".join(lines) if lines else "")
+
+    return delegate
+
+
+async def _run_child(child: Any, sub: RunContext, task: str, emit: Any, cid: str) -> AnyMessage | None:
+    """子を動かし、子のステップを親の delegate の呼び出しの下に入れて送る。
+
+    使ったトークンは sub.stats に入れる。"""
+    last: dict[str, Any] = {}
+    config = {"recursion_limit": sub.budget.calls * 3 + 20}
+    async for mode, chunk in child.astream(
+        {"messages": [HumanMessage(task)]}, config, context=sub, stream_mode=["custom", "values"]
+    ):
+        if mode == "values":
+            last = chunk
+            continue
+        if chunk.get("type") != "step":
+            continue
+        step = chunk["step"]
+        pid = step.get("parent_id")
+        emit(
+            {
+                **chunk,
+                "step": {**step, "id": f"{cid}/{step['id']}", "parent_id": f"{cid}/{pid}" if pid else cid},
+            }
+        )
+    msgs = last.get("messages") or []
+    for m in msgs:
+        if isinstance(m, AIMessage) and m.usage_metadata:
+            sub.stats.child_tokens_in += m.usage_metadata.get("input_tokens", 0)
+            sub.stats.child_tokens_out += m.usage_metadata.get("output_tokens", 0)
+    return msgs[-1] if msgs else None
+
+
 def build_explore(
     model: BaseChatModel,
     *,
@@ -278,7 +430,32 @@ def build_explore(
 ) -> Any:
     """自律の調査の部分グラフ（create_agent。checkpointer は外側のものを使う）。"""
     fallbacks = [] if fallback is None else [(fallback_label, fallback)]
-    middleware: list[Any] = [
+    # 子の調査: 同じモデルと道具（聞き返し・子の調査を除く）で、checkpoint を取らない（specs/039 R9）
+    child = create_agent(
+        model,
+        tools=[*(t for t in TOOLS if t.name != ASK_USER), *EXPLORE_TOOLS, *(extra_tools or [])],
+        middleware=_middleware(model, utility, fallbacks, model_label, summarize_at_tokens),
+        context_schema=RunContext,
+        name="explore_child",
+        checkpointer=False,
+    )
+    return create_agent(
+        model,
+        tools=[*TOOLS, *EXPLORE_TOOLS, make_delegate(child), *(extra_tools or [])],
+        middleware=_middleware(model, utility, fallbacks, model_label, summarize_at_tokens),
+        context_schema=RunContext,
+        name="explore",
+    )
+
+
+def _middleware(
+    model: BaseChatModel,
+    utility: BaseChatModel | None,
+    fallbacks: list[tuple[str, BaseChatModel]],
+    model_label: str,
+    summarize_at_tokens: int,
+) -> list[Any]:
+    return [
         RecordedSummarization(
             utility or model, trigger=("tokens", summarize_at_tokens), keep=("messages", 12)
         ),
@@ -288,10 +465,3 @@ def build_explore(
         NoteMiddleware(),
         StepMiddleware(),
     ]
-    return create_agent(
-        model,
-        tools=[*TOOLS, *EXPLORE_TOOLS, *(extra_tools or [])],
-        middleware=middleware,
-        context_schema=RunContext,
-        name="explore",
-    )

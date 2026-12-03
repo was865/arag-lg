@@ -194,4 +194,5 @@ LABELS = {
     # 深く調べるだけのツール（specs/039。explore_tools.py）
     "update_plan": ("計画", "計画を更新中"),
     "read_note": ("退避した結果を読む", "退避した結果を読み込み中"),
+    "delegate": ("子の調査", "子の調査を実行中"),
 }

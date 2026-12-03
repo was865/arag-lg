@@ -16,7 +16,7 @@
 - [x] T6 `BudgetMiddleware`（残りの通知・使い切りの書き上げ・`no_answer_reason="budget"`・記録） — R6
 - [x] T7 `update_plan`・状態の `plan`・聞き返しの答えで深く調べるを続ける（R11 の一部） — R7
 - [x] T8 結果の退避と `read_note`・数字の照合が退避した本文を使う — R8
-- [ ] T9 `delegate`（子の予算・`domain/citations.renumber`・入れ子の記録・同時 3 つ） — R9
+- [x] T9 `delegate`（子の予算・`domain/citations.renumber`・入れ子の記録・同時 3 つ） — R9
   - テスト: 子の `[1][2]` が親の番号に正しく替わる・子のステップが親の下に入る・子の出典の数字が照合で見つかる
 - [ ] T10 `compare_documents`・`grep_sections`・`list_documents` の絞り込み — R10
 - [ ] T11 聞き返しの後の続き（計画・退避・出典の引き継ぎ） — R11

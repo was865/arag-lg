@@ -3,7 +3,7 @@
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from arag.search.schemas import SearchHit
@@ -68,6 +68,18 @@ class CitationRegistry:
         self._by_key[key] = n
         self._items[n] = make(n)
         return n
+
+    def adopt(self, other: "CitationRegistry", numbers: list[int]) -> dict[int, int]:
+        """別の登録（子の調査。specs/039 R9）の番号の資料をこちらに登録し、子の番号 → こちらの番号を返す。
+        同じ資料はこちらの既存の番号になる。"""
+        keys = {n: k for k, n in other._by_key.items()}
+        out: dict[int, int] = {}
+        for n in numbers:
+            c = other._items.get(n)
+            if c is None:
+                continue
+            out[n] = self._add(keys[n], lambda m, c=c: replace(c, n=m))
+        return out
 
     def add_hit(self, h: SearchHit) -> int:
         return self._add(
@@ -281,6 +293,11 @@ def cited_numbers(text: str) -> list[int]:
         if n not in seen:
             seen.append(n)
     return seen
+
+
+def renumber(text: str, mapping: dict[int, int]) -> str:
+    """引用の番号を付け直す（子の調査の [n] を親の番号に。specs/039 R9）。対応の無い番号は外す。"""
+    return _MARK.sub(lambda m: f"[{mapping[int(m.group(1))]}]" if int(m.group(1)) in mapping else "", text)
 
 
 def strip_unknown(text: str, valid: set[int]) -> str:
