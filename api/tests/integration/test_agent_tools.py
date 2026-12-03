@@ -382,6 +382,8 @@ async def test_list_filtered_by_kind_and_date(
     md = (await ops.op_list_filtered(ctx, kind="md")).text
     assert "a.md" in md and "org.md" in md and "bob.md" not in md
     assert "当てはまる文書はありません" in (await ops.op_list_filtered(ctx, kind="pdf")).text
+    # 名前で見つからなければ、本文を探す道具を案内する（同じ呼び出しの繰り返しを防ぐ）
+    assert "grep_sections" in (await ops.op_list_filtered(ctx, query="存在しない語")).text
     assert (
         "当てはまる文書はありません" in (await ops.op_list_filtered(ctx, registered_after="2999-01-01")).text
     )

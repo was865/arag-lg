@@ -1011,6 +1011,12 @@ GREP_MAX = 100
 GREP_PER_DOC = 10
 
 
+# list_documents は文書名だけを見る。名前に無い語は本文を探す
+NAME_ONLY_HINT = (
+    "（list_documents は文書名だけを見ます。本文に出てくる文書は search か grep_sections で探してください）"
+)
+
+
 async def op_list_filtered(
     ctx: RunContext,
     query: str | None = None,
@@ -1042,7 +1048,9 @@ async def op_list_filtered(
         if x
     )
     if not rows:
-        return ToolOutput(f"条件（{cond or 'なし'}）に当てはまる文書はありません。")
+        # 名前で探しても本文には出てくることがある（同じ呼び出しを繰り返さず、本文を探すよう案内する）
+        hint = NAME_ONLY_HINT if query else ""
+        return ToolOutput(f"条件（{cond or 'なし'}）に当てはまる文書はありません。{hint}")
     lines = [
         f"文書 {min(len(rows), LIST_MAX)} 件{'（先頭 50 件）' if len(rows) > LIST_MAX else ''}"
         f"（条件: {cond or 'なし'}）:"
