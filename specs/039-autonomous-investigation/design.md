@@ -52,8 +52,11 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 計画（`update_plan`、R7）
 
-- 引数は項目の一覧。`plan` を置き換え、custom イベント `plan.updated` を送り、ステップ `plan_updated`（前と後の差）を記録する。
-- 計画は回答の一部ではない。確定のときに保存し、「詳細」で見られる。
+- `explore_tools.update_plan(items)`。`plan` を置き換える（`Command` で状態を更新。項目の整えと差は `domain/plan.py` の純関数）。
+- 記録: ツールのステップ（`update_plan`）の出力に、今の計画と前との差（足した・外した・状態が変わった）を入れる。
+  画面は最後の `update_plan` のステップから今の計画を出す（別のイベントは足さない）。ツールの記録に構造を足す口は `RunContext.tool_extras`。
+- 計画は呼ぶたびにシステムの文の「今の計画」に出す（要約で古いメッセージが消えても見失わない）。
+- 計画は回答の一部ではない。ターンの始めに空にする。深く調べるの聞き返しに答えたターンだけ引き継ぐ（R11、`deep_continue` を記録）。
 
 ## 結果の退避（`read_note`、R8）
 
@@ -116,7 +119,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 
 ## 記録（AGENTS.md「後端の動きはすべて記録に出す」）
 
-新しい `input.kind`: `budget_status`・`budget_final`・`plan_updated`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
+新しい `input.kind`: `budget_status`・`budget_final`・`deep_continue`・`note_saved`・`delegate_restarted`・`run_resumed`・`deep_queued`。
 新しいツール: `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`。
 それぞれ `system-fields.tsx`・`step-input.tsx`・`step-output.tsx`・`ja/chat.ts` に読みやすい表示を足す。
 

@@ -793,8 +793,9 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
                 name=name,
                 status="error",
             )
-        text = result.text if isinstance(result, ToolMessage) else ""
-        out = ToolOutput.from_artifact(text, result.artifact if isinstance(result, ToolMessage) else None)
+        tm = result if isinstance(result, ToolMessage) else _command_tool_message(result)
+        text = tm.text if tm is not None else ""
+        out = ToolOutput.from_artifact(text, tm.artifact if tm is not None else None)
         n = out.materials
         summary = f"資料 {n} 件" if n else (text[:120] if name == "calculate" else "完了")
         # 何を探した・読んだかを要約の頭に（システムが行った検索と同じ形「…」・資料 n 件）
@@ -816,12 +817,23 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
                 if rec and "columns" in rec
                 else text[:120]
             )
+        if extra := ctx.tool_extras.pop(cid, None):
+            # 深く調べるのツール（計画・退避・子の調査など）が記録に足す構造（specs/039 R16）
+            summary = extra.pop("summary", None) or summary
+            output.update(extra)
         if n and out.fallback == "semantic":
             summary = f"完全一致 0 件 → セマンティック検索で資料 {n} 件"
         elif n and out.fallback == "codes":
             summary = f"完全一致 0 件 → 型番のみで資料 {n} 件"
         clock.done(summary, output)
         return result
+
+
+def _command_tool_message(result: Any) -> ToolMessage | None:
+    """状態も変えるツール（Command を返す）の、モデルに渡す結果。"""
+    update = getattr(result, "update", None)
+    msgs = update.get("messages", []) if isinstance(update, dict) else []
+    return next((m for m in msgs if isinstance(m, ToolMessage)), None)
 
 
 def clean_answer(ctx: RunContext, emit: Any, last: AIMessage) -> AIMessage | None:

@@ -191,4 +191,6 @@ LABELS = {
     "table_query": ("表の集計", "表を集計中"),
     "calculate": ("計算", "計算中"),
     "ask_user": ("聞き返し", "聞き返しを用意中"),
+    # 深く調べるだけのツール（specs/039。explore_tools.py）
+    "update_plan": ("計画", "計画を更新中"),
 }

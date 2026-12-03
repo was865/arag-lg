@@ -164,8 +164,12 @@ class FlowState(TypedDict):
 # ターンの始めに戻す値
 FRESH: dict[str, Any] = {
     "understanding": None,
-    # 深く調べるの予算はターンごと（runner の停止から続けるときは read_image を通らないので戻さない）
+    # 深く調べるの予算・計画・退避はターンごと
+    # （runner の停止から続けるときは read_image を通らないので戻さない。
+    # 深く調べるの聞き返しに答えたターンは、計画と退避を引き継ぐ。specs/039 R11）
     "budget_used": None,
+    "plan": [],
+    "notes": {},
     "send_back": None,
     "draft": None,
     "draft_kind": None,
@@ -193,9 +197,10 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
     """添付画像を文章にして質問に添える（specs/017 R4・R5）。画像が無ければ流れの状態を戻すだけ。"""
     ctx = runtime.context
     ctx.tool_seen.clear()  # 同じ呼び出しの繰り返しはターンの中だけで見る
+    fresh = _fresh_turn(state, ctx, runtime.stream_writer)
     hook = ctx.hooks.read_image
     if hook is None:
-        return {**FRESH, "mode": ctx.mode}
+        return fresh
     emit = tag_node(runtime.stream_writer, "read_image")
     question = state["messages"][-1]
     clock = StepClock(
@@ -211,7 +216,30 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
         clock.done("画像を読み取れませんでした", {"error": str(e)[:200]}, error=True)
     query = with_image_description(question.text, description)
     ctx.question = query  # 検索語の書き換えでも画像の内容を踏まえる（R5）
-    return {**FRESH, "mode": ctx.mode, "messages": [HumanMessage(content=query, id=question.id)]}
+    return {**fresh, "messages": [HumanMessage(content=query, id=question.id)]}
+
+
+def _fresh_turn(state: FlowState, ctx: RunContext, writer: Any) -> dict[str, Any]:
+    """ターンの始めの状態。前のターンが深く調べるの聞き返しなら、深く調べるのまま計画と退避を引き継ぐ（R11）。"""
+    prev = next(
+        (m for m in reversed(state["messages"][:-1]) if isinstance(m, AIMessage) and not m.tool_calls), None
+    )
+    if prev is None or not (prev.additional_kwargs.get("clarify") and prev.additional_kwargs.get("deep")):
+        return {**FRESH, "mode": ctx.mode}
+    switched = ctx.mode != "deep"
+    ctx.mode = "deep"
+    plan, notes = state.get("plan") or [], state.get("notes") or {}
+    record_system(
+        tag_node(writer, "read_image"),
+        "system-deep-continue",
+        "deep_continue",
+        "深く調べるの続き",
+        "前のターンの聞き返しへの答えとして、深く調べるを続ける"
+        f"（計画 {len(plan)} 項目・退避 {len(notes)} 件を引き継ぐ）",
+        input={"requested_mode": "guided" if switched else "deep"},
+        output={"plan": len(plan), "notes": len(notes)},
+    )
+    return {**FRESH, "mode": "deep", "plan": plan, "notes": notes}
 
 
 async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:
@@ -409,7 +437,8 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
     if isinstance(last, ToolMessage) and last.name == ASK_USER:
         # 聞き返しで終えた（導く流れは見張りが、深く調べるは調査が ask_user で止まる）
         question, options = _ask_user_args(msgs, last)
-        return await _finish_clarify(ctx, question, options, "ask_user", capture, recorded)
+        deep = state.get("mode") == "deep"
+        return await _finish_clarify(ctx, question, options, "ask_user", capture, recorded, deep=deep)
     if (pre := state.get("clarify")) is not None:
         # 最初の検索の後に、システムが決めた聞き返し（specs/031 R14）
         return await _finish_clarify(ctx, pre["question"], pre["options"], pre["reason"], capture, recorded)
@@ -521,6 +550,8 @@ async def _finish_clarify(
     reason: str,
     capture: Any,
     recorded: list[dict[str, Any]],
+    *,
+    deep: bool = False,
 ) -> dict[str, Any]:
     """聞き返しを回答として確定する。問いを回答に、選択肢を候補にする（続けて聞く候補は作らない）。
 
@@ -536,7 +567,10 @@ async def _finish_clarify(
         input={"question": question, "reason": reason},
         output={"options": options},
     )
-    answer = AIMessage(content=question, additional_kwargs={"clarify": True, "options": options})
+    kwargs: dict[str, Any] = {"clarify": True, "options": options}
+    if deep:
+        kwargs["deep"] = True  # 答えのターンで深く調べるを続ける（specs/039 R11）
+    answer = AIMessage(content=question, additional_kwargs=kwargs)
     if ctx.hooks.completed is not None:
         await ctx.hooks.completed(
             Completion(

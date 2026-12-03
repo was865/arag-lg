@@ -212,6 +212,9 @@ class RunContext:
     model_label: str = ""
     # このターンで失敗した table_query の指定（source・where・compute・table）→ 返した誤り（specs/026 T12）
     table_failures: dict[tuple[str, str, str, int], str] = field(default_factory=dict)
+    # ツールの記録（ステップの出力）に足す構造（呼び出し ID → {..., summary?}）。
+    # 深く調べるのツールが使う（specs/039）
+    tool_extras: dict[str, dict[str, Any]] = field(default_factory=dict)
     # table_query の結果の構造（ツールの呼び出し ID → table.summarize）。記録にだけ出す（specs/028 T8）
     table_outputs: dict[str, dict[str, Any]] = field(default_factory=dict)
     # 最初の検索の結果の文（understand と primer_search の間で渡す。会話の状態には入れない）

@@ -195,3 +195,77 @@ def test_budget_fraction_and_clamp() -> None:
     assert b.used_fraction({"tokens": 0, "calls": 9, "started_at": 0.0}, now=1.0) == 0.9
     c = DeepBudget.clamped(tokens=1, seconds=99_999, calls=50)
     assert (c.tokens, c.seconds, c.calls) == (20_000, 1800, 50)
+
+
+# ── 計画（specs/039 R7）と聞き返しの後の続き（R11） ──
+
+
+def plan_call(*items: tuple[str, str]) -> AIMessage:
+    return tool_call("update_plan", items=[{"text": t, "status": s} for t, s in items])
+
+
+async def test_update_plan_is_kept_in_state_and_shown_every_call() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "todo"), ("第3版を読む", "todo")),
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "doing"), ("差を表にする", "todo")),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    assert [(p["text"], p["status"]) for p in state["plan"]] == [
+        ("第2版を読む", "done"),
+        ("第3版を読む", "doing"),
+        ("差を表にする", "todo"),
+    ]
+    steps = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "update_plan"]
+    done = [s for s in steps if s["status"] == "done"]
+    assert done[-1]["output"]["diff"] == {
+        "added": ["差を表にする"],
+        "removed": [],
+        "changed": ["第2版を読む: todo → done", "第3版を読む: todo → doing"],
+    }
+    assert done[-1]["summary"].startswith("計画 3 項目")
+    # 計画は次のモデル呼び出しのシステムの文に出る
+    assert "## 今の計画" in model.calls[2][0].text and "[x] 第2版を読む" in model.calls[2][0].text
+    assert "## 今の計画" not in model.calls[0][0].text
+
+
+async def test_answer_to_deep_clarify_continues_deep_with_plan() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("拠点を確かめる", "doing")),
+            tool_call("ask_user", question="どの拠点ですか？", options=["浜松", "ペナン"]),
+            AIMessage(content="浜松の規程をまとめました"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    completions(c)
+    await run(agent, c, "規程の違いをまとめて")
+    # 答えのターンは、画面が深く調べるを外していても続ける
+    c2 = ctx(FakeSearch("x"))
+    completions(c2)
+    state, custom = await run(agent, c2, "浜松")
+    assert state["messages"][-1].text == "浜松の規程をまとめました"
+    assert state["mode"] == "deep" and c2.mode == "deep"
+    assert [p["text"] for p in state["plan"]] == ["拠点を確かめる"]
+    assert "deep_continue" in system_kinds(custom)
+    assert "primer_search" not in nodes(custom)
+
+
+async def test_new_turn_after_deep_answer_starts_a_fresh_plan() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("A", "done")),
+            AIMessage(content="答え 1"),
+            AIMessage(content="答え 2"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    await run(agent, c, "1 つ目")
+    state, _ = await run(agent, ctx(FakeSearch("x"), mode="deep"), "2 つ目")
+    assert state["plan"] == []

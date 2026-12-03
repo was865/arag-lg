@@ -22,6 +22,8 @@ from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
 from langgraph.types import Command
 
 from arag.agent.context import RunContext
+from arag.agent.domain import plan as plan_rules
+from arag.agent.explore_tools import EXPLORE_TOOLS
 from arag.agent.middleware import (
     RecordedSummarization,
     StepMiddleware,
@@ -60,7 +62,9 @@ class ExploreState(AgentState[Any]):
     understanding: NotRequired[dict[str, Any] | None]
 
 
-def explore_prompt(ctx: RunContext, understanding: dict[str, Any] | None) -> str:
+def explore_prompt(
+    ctx: RunContext, understanding: dict[str, Any] | None, plan: list[dict[str, Any]] | None = None
+) -> str:
     """自律の調査のシステムの文。導く流れの文から「進め方」を替え、理解の検索語を参考に添える。"""
     base = system_prompt(ctx)
     shared = base[base.index(SHARED_FROM) :] if SHARED_FROM in base else base
@@ -73,6 +77,9 @@ def explore_prompt(ctx: RunContext, understanding: dict[str, Any] | None) -> str
     if understanding and understanding.get("queries"):
         qs = "・".join(f"「{q}」" for q in understanding["queries"])
         hint = f"\n\n## 参考\n\n- 質問を整理した検索語の案: {qs}（使うかどうかは自分で決める）"
+    if plan:
+        # 要約で古いメッセージが消えても計画を見失わないよう、呼ぶたびに今の計画を添える
+        hint += f"\n\n## 今の計画\n\n{plan_rules.render(plan)}"
     return f"{head}{hint}\n\n{shared}"
 
 
@@ -108,7 +115,7 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         overrides: dict[str, Any] = {"messages": compact}
         if (tools := usable_tools(ctx, emit, request.tools, first)) is not None:
             overrides["tools"] = tools
-        prompt = explore_prompt(ctx, state.get("understanding"))
+        prompt = explore_prompt(ctx, state.get("understanding"), state.get("plan"))
         req = request.override(system_message=SystemMessage(prompt), **overrides)
         t0 = time.perf_counter()
         response = await handler(req)
@@ -236,7 +243,7 @@ def build_explore(
     ]
     return create_agent(
         model,
-        tools=[*TOOLS, *(extra_tools or [])],
+        tools=[*TOOLS, *EXPLORE_TOOLS, *(extra_tools or [])],
         middleware=middleware,
         context_schema=RunContext,
         name="explore",
