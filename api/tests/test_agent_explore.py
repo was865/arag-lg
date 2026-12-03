@@ -1,0 +1,136 @@
+"""自律の調査（深く調べる。specs/039 R2〜R5）の流れ（偽モデル）。"""
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+from arag.agent.context import Completion, RunContext, RunHooks
+from arag.agent.graph import build_agent
+from arag.auth.principal import Principal
+
+from .agent_fakes import FakeSearch, FakeToolModel, null_sessionmaker, prompt_script, script, tool_call
+
+
+def ctx(search: FakeSearch, **kw: Any) -> RunContext:
+    return RunContext(
+        principal=Principal(user_id="u"), sessionmaker=null_sessionmaker, search=search, question="q", **kw
+    )
+
+
+async def run(agent: Any, c: RunContext, q: str, thread: str = "t") -> tuple[dict[str, Any], list[Any]]:
+    custom: list[Any] = []
+    cfg = {"configurable": {"thread_id": thread}}
+    async for ns, mode, chunk in agent.astream(
+        {"messages": [HumanMessage(q)]}, cfg, context=c, stream_mode=["messages", "custom"], subgraphs=True
+    ):
+        if mode == "custom":
+            # 部分グラフの中のステップは、runner と同じく名前空間から節点を決める
+            if chunk.get("type") == "step" and not chunk["step"].get("node") and ns:
+                chunk = {**chunk, "step": {**chunk["step"], "node": ns[0].split(":")[0]}}
+            custom.append(chunk)
+    return (await agent.aget_state(cfg)).values, custom
+
+
+def nodes(custom: list[Any]) -> set[str]:
+    return {e["step"].get("node") for e in custom if e["type"] == "step"}
+
+
+def completions(c: RunContext) -> list[Completion]:
+    got: list[Completion] = []
+
+    async def completed(x: Completion) -> None:
+        got.append(x)
+
+    c.hooks = RunHooks(completed=completed)
+    return got
+
+
+def understand_model(kind: str) -> FakeToolModel:
+    # 最初の検索の書き換えと並行に呼ばれるので、プロンプトで答えを選ぶ
+    return prompt_script(
+        agent_understand=[AIMessage(content=f'{{"kind": "{kind}", "queries": ["HP-300 版"]}}')],
+        agent_rewrite=[AIMessage(content="言い換え")] * 3,
+    )
+
+
+async def test_deep_goes_through_explore_and_finalize_only() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="HP-300 第2版 第3版"), AIMessage(content="違いは 3 点です[1]")
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(
+        FakeSearch("第3版でトルクを 52 N·m に変更"), mode="deep", utility_model=understand_model("explore")
+    )
+    got = completions(c)
+    state, custom = await run(agent, c, "HP-300 の第2版と第3版の違いをすべて挙げて")
+    assert state["messages"][-1].text == "違いは 3 点です[1]"
+    seen = nodes(custom)
+    assert {"understand", "explore", "finalize"} <= seen
+    assert not seen & {"primer_search", "guard", "review", "investigate"}
+    # 最初の検索はしない（質問文での検索も）。モデルが自分で調べる
+    assert c.stats.primer_searches == 0 and c.stats.tool_calls == 1
+    human = next(m for m in model.calls[0] if isinstance(m, HumanMessage))
+    assert "<検索結果>" not in human.text
+    sys = model.calls[0][0]
+    assert isinstance(sys, SystemMessage) and "計画" in sys.text
+    # 理解の検索語は参考としてシステムの文に入る
+    assert "HP-300 版" in sys.text
+    assert got and got[0].deep_offer is None
+
+
+async def test_deep_ask_user_ends_as_clarify() -> None:
+    model = FakeToolModel(
+        messages=script(tool_call("ask_user", question="どの拠点ですか？", options=["浜松", "ペナン"]))
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    got = completions(c)
+    state, _ = await run(agent, c, "規程の違いをまとめて")
+    assert got[0].answer == "どの拠点ですか？" and got[0].suggestions == ["浜松", "ペナン"]
+    assert state["messages"][-1].additional_kwargs.get("clarify") is True
+
+
+async def test_deep_retries_empty_generation_once() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content=""), AIMessage(content="まとめです[1]")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "まとめて")
+    assert state["messages"][-1].text == "まとめです" and len(model.calls) == 2
+    kinds = [
+        e["step"]["input"].get("kind")
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "system"
+    ]
+    assert "empty_generation" in kinds and c.stats.empty_retries == 1
+
+
+async def test_guided_explore_kind_suggests_deep_without_switching() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="第3版ではトルクが変わりました[1]")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("第3版でトルクを 52 N·m に変更"), utility_model=understand_model("explore"))
+    got = completions(c)
+    _, custom = await run(agent, c, "HP-300 の第2版と第3版の違いをすべて挙げて")
+    # 導く流れのまま（最初の検索・見張り・確認を通る）
+    assert {"primer_search", "investigate", "guard", "review"} <= nodes(custom)
+    assert got[0].deep_offer == "suggest"
+
+
+async def test_guided_no_sources_offers_deep_below() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content=""), AIMessage(content="")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch())
+    got = completions(c)
+    await run(agent, c, "保存期間は？")
+    assert got[0].reason == "no_sources" and got[0].deep_offer == "fallback"
+
+
+async def test_chat_never_offers_deep() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="こんにちは")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch(), utility_model=understand_model("chat"))
+    got = completions(c)
+    await run(agent, c, "こんにちは")
+    assert got[0].deep_offer is None

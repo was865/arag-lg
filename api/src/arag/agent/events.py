@@ -13,6 +13,8 @@ NoAnswerReason = Literal[
     "tool_failed",
     "generation_failed",
     "empty_generation",
+    # 深く調べるの予算を使い切った（specs/039 R6）
+    "budget",
 ]
 
 
@@ -100,6 +102,8 @@ class RunCompleted(BaseModel):
     suggestions: list[str] = []
     # true なら、この後に `followups` が届く（ストリームはそこで閉じる）。false ならここで閉じる
     followups_pending: bool = False
+    # 「深く調べる」の勧め（specs/039 R3・R4）。suggest: 回答の上・fallback: 回答の下
+    deep_offer: Literal["suggest", "fallback"] | None = None
 
 
 class FollowupsEvent(BaseModel):

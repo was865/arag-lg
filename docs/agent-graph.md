@@ -21,6 +21,7 @@ graph TD;
 	followups(続けて聞く)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> read_image;
+	explore\3a__end__ --> finalize;
 	finalize -. &nbsp;なし&nbsp; .-> __end__;
 	finalize -. &nbsp;候補あり&nbsp; .-> followups;
 	guard -. &nbsp;下書き・聞き返し&nbsp; .-> finalize;
@@ -32,6 +33,7 @@ graph TD;
 	read_image --> understand;
 	review -. &nbsp;通過&nbsp; .-> finalize;
 	review -. &nbsp;差し戻し&nbsp; .-> investigate\3a__start__;
+	understand -. &nbsp;深く調べる&nbsp; .-> explore\3a__start__;
 	understand -. &nbsp;雑談&nbsp; .-> investigate\3a__start__;
 	understand -. &nbsp;資料&nbsp; .-> primer_search;
 	followups --> __end__;
@@ -49,6 +51,20 @@ graph TD;
 	investigate\3atools -.-> investigate\3aRecordedSummarization\2ebefore_model;
 	investigate\3atools -.-> investigate\3a__end__;
 	end
+	subgraph explore
+	explore\3a__start__(<p>__start__</p>)
+	explore\3amodel(モデル)
+	explore\3atools(ツール<hr/><small><em>__tools = search, keyword_search, list_documents, get_outline, read_section, read_document, table_query, calculate, ask_user</em></small>)
+	explore\3aRecordedSummarization\2ebefore_model(会話の要約)
+	explore\3a__end__(<p>__end__</p>)
+	explore\3aRecordedSummarization\2ebefore_model --> explore\3amodel;
+	explore\3a__start__ --> explore\3aRecordedSummarization\2ebefore_model;
+	explore\3amodel -. &nbsp;explore&nbsp; .-> explore\3aRecordedSummarization\2ebefore_model;
+	explore\3amodel -. &nbsp;explore&nbsp; .-> explore\3a__end__;
+	explore\3amodel -. &nbsp;explore&nbsp; .-> explore\3atools;
+	explore\3atools -. &nbsp;explore&nbsp; .-> explore\3aRecordedSummarization\2ebefore_model;
+	explore\3atools -. &nbsp;explore&nbsp; .-> explore\3a__end__;
+	end
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc
@@ -60,9 +76,10 @@ graph TD;
 | `understand` | 理解 | 質問の種類・検索語・表の集計の要否を整理する（初回は質問文での検索と並行） |
 | `primer_search` | 最初の検索 | 整理した検索語で検索し、結果を質問に添える用意をする |
 | `investigate` | 調査 | モデルとツールの輪（create_agent。要約・モデルの切り替え・回数の上限を含む） |
+| `explore` | 深く調べる | 自律の調査（create_agent。計画・予算・結果の退避。最初の検索・確認の差し戻しは無い） |
 | `guard` | 見張り | 空の生成のやり直し・差し戻しへの返事や引用の消えた書き直しの取り消し |
 | `review` | 確認 | 調べ残し・表の集計・数字を確かめ、当てはまれば差し戻す（種類ごとに 1 度） |
 | `finalize` | 確定 | 数字の照合・引用の整形と刈り込み・回答の分類をして、完了を送る |
 | `followups` | 続けて聞く | 完了の後に、続けて聞く質問の候補を作って届ける |
 
-辺の札: `chat` = 雑談・`docs` = 資料・`retry` = やり直し・`use_draft` = 下書き・聞き返し・`investigate` = 調査へ・`clarify` = 聞き返し・`ok` = 通過・`send_back` = 差し戻し・`pass` = 通過・`followups` = 候補あり・`end` = なし
+辺の札: `chat` = 雑談・`docs` = 資料・`deep` = 深く調べる・`retry` = やり直し・`use_draft` = 下書き・聞き返し・`investigate` = 調査へ・`clarify` = 聞き返し・`ok` = 通過・`send_back` = 差し戻し・`pass` = 通過・`followups` = 候補あり・`end` = なし

@@ -85,6 +85,9 @@ class Completion:
     steps: list[dict[str, Any]] = field(default_factory=list)
     # 聞き返し（ask_user）の選択肢。続けて聞く候補の代わりに出す（specs/031 R7）
     suggestions: list[str] = field(default_factory=list)
+    # 「深く調べる」を勧めるか（specs/039 R3・R4）。suggest: 探索の質問（回答の上）・
+    # fallback: 資料なし・確認を使い切った（回答の下）・None: 出さない
+    deep_offer: str | None = None
 
 
 @dataclass
@@ -153,6 +156,8 @@ class RunContext:
     document_ids: list[uuid.UUID] | None = None
     include_archived: bool = False
     cfg: AgentCfg = field(default_factory=AgentCfg)
+    # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
+    mode: str = "guided"
     registry: CitationRegistry = field(default_factory=CitationRegistry)
     utility_model: BaseChatModel | None = None
     stats: RunStats = field(default_factory=RunStats)

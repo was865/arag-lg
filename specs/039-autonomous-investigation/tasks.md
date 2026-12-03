@@ -11,7 +11,7 @@
 
 ## C. 自律の調査
 
-- [ ] T5 要求の `mode`・`understand` の種類 `explore`・`suggest_deep`・`flow.py` の `explore` の部分グラフと辺・`prompts/explore`・`make graph` — R2・R3・R5
+- [x] T5 要求の `mode`・`understand` の種類 `explore`・`suggest_deep`・`flow.py` の `explore` の部分グラフと辺・`prompts/explore`・`make graph` — R2・R3・R5
   - テスト: `mode=deep` は `primer_search`・`guard`・`review` を通らず `finalize` を通る・`mode` 無しの経路は今のスナップショットと同じ
 - [ ] T6 `BudgetMiddleware`（残りの通知・使い切りの書き上げ・`no_answer_reason="budget"`・記録） — R6
 - [ ] T7 `update_plan`・`plan.updated`・状態の `plan` — R7

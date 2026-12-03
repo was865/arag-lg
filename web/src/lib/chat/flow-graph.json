@@ -21,6 +21,11 @@
       "description": "モデルとツールの輪（create_agent。要約・モデルの切り替え・回数の上限を含む）"
     },
     {
+      "id": "explore",
+      "label": "深く調べる",
+      "description": "自律の調査（create_agent。計画・予算・結果の退避。最初の検索・確認の差し戻しは無い）"
+    },
+    {
       "id": "guard",
       "label": "見張り",
       "description": "空の生成のやり直し・差し戻しへの返事や引用の消えた書き直しの取り消し"
@@ -62,6 +67,13 @@
       "label": "雑談"
     },
     {
+      "source": "understand",
+      "target": "explore",
+      "kind": "skip",
+      "key": "deep",
+      "label": "深く調べる"
+    },
+    {
       "source": "primer_search",
       "target": "investigate",
       "kind": "next",
@@ -78,7 +90,12 @@
     {
       "source": "investigate",
       "target": "guard",
-      "kind": "next"
+      "kind": "skip"
+    },
+    {
+      "source": "explore",
+      "target": "finalize",
+      "kind": "skip"
     },
     {
       "source": "guard",

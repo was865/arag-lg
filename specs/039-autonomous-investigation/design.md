@@ -22,10 +22,12 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 | 区切り | `max_steps`（5〜20） | 予算（トークン・時間・呼び出し数） |
 | 確認 | `guard`・`review` の差し戻し | 無し。`explore` の後はそのまま `finalize` |
 | 道具 | 9 + 社内システム | 9 + 社内システム + `update_plan`・`read_note`・`delegate`・`compare_documents`・`grep_sections`・絞り込みつき `list_documents` |
-| 要約の閾値 | 今の値 | モデルの文脈長の 60% |
-| システムの文 | `prompts/agent` | `prompts/explore`（計画を立てる・出典を付ける・資料に無いことは無いと書く・推測を分ける・予算の読み方） |
+| 要約の閾値 | 今の値 | 今の値の 2 倍（モデルごとの文脈長は目録に無いため） |
+| システムの文 | `prompts/agent_system` | `prompts/agent_explore` の「進め方」＋ `agent_system` の「ツールの使い分け」から後ろ（資料の扱い・回答の決まりは同じ）。理解の検索語を参考に添える |
 
-- 空の生成のやり直しは `explore` の中の middleware で 1 度だけ行う（`guard` を通らないため）。記録は今の `empty_retry` と同じ。
+- 空の生成のやり直しは `explore` の中の middleware（`ExplorePolicyMiddleware`）で 1 度だけ行う（`guard` を通らないため）。記録は今の `empty_generation` と同じ。
+- `understand` は deep のとき質問文での検索を並行に走らせない。`ask_user` で止まったら、`finalize` は経路によらず聞き返しで確定する。
+- 勧め: 完了のイベントの `deep_offer`（`suggest` = 探索の質問・回答の上 / `fallback` = 資料なし・回数の上限・下書きへの退避・回答の下）。
 
 ## 状態（checkpoint に入るもの）
 

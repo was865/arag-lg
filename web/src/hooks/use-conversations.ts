@@ -133,6 +133,7 @@ export function useConversations({ onRunEnd, onThreadCreated }: Options = {}) {
       try {
         const r = await chatApi.startRun(threadId, {
           include_archived: false,
+          mode: "guided",
           ...opts.body,
           query,
           from_message_id: opts.fromMessageId ?? null,

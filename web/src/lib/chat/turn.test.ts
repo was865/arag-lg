@@ -63,7 +63,7 @@ describe("applyEvent", () => {
         no_answer_reason: null,
         citation_map: { "1": { source_id: "d1", section_id: "x1" } },
         sources: [source],
-        suggestions: ["続きの質問は？"], followups_pending: false,
+        suggestions: ["続きの質問は？"], followups_pending: false, deep_offer: null,
       },
     ]);
     expect(t).toMatchObject({ answer: "最終の回答[1]", tokens: 120, durationMs: 1500, status: "done", streaming: false });
@@ -83,7 +83,7 @@ describe("applyEvent", () => {
       citation_map: {},
       sources: [],
       suggestions: [],
-      followups_pending: true,
+      followups_pending: true, deep_offer: null,
     };
     const done = play([completed]);
     // 完了の時点で回答は確定し、入力欄と操作は使える（実行中の扱いにしない）
@@ -220,7 +220,7 @@ describe("liveCitations（生成中の番号）", () => {
       no_answer_reason: null,
       sources: [],
       citation_map: { "1": { source_id: "d2", section_id: "c" }, "2": { source_id: "d1", section_id: "x1" } },
-      suggestions: [], followups_pending: false,
+      suggestions: [], followups_pending: false, deep_offer: null,
     });
     expect(done.answer).toBe("停止する[1]。根拠[2]");
     expect(done.rawAnswer).toBeUndefined();
@@ -262,7 +262,7 @@ describe("差し戻しのあいだの下書き（staleAnswer、specs/026 T27）"
     no_answer_reason: null,
     citation_map: {},
     sources: [],
-    suggestions: [], followups_pending: false,
+    suggestions: [], followups_pending: false, deep_offer: null,
   };
 
   it("reset でそれまでの回答を staleAnswer に残し、answer は空にする", () => {

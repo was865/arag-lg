@@ -205,15 +205,7 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         again = bool(send_back or state.get("empty_pending") or state.get("announce_pending"))
         msgs = list(request.messages)
         start = turn_start(msgs)
-        # 前のターンのツール結果は文脈を圧迫するので置き換える（checkpoint の状態は変えない）
-        first_prior = next((i for i, m in enumerate(msgs[:start]) if isinstance(m, ToolMessage)), None)
-        names = cited_documents(msgs[:start], limit=50)
-        compact: list[AnyMessage] = [
-            m.model_copy(update={"content": prior_placeholder(names if i == first_prior else None)})
-            if i < start and isinstance(m, ToolMessage)
-            else m
-            for i, m in enumerate(msgs)
-        ]
+        compact = compact_prior(msgs, start)
         # システムが最初に検索した結果を、このターンの質問に添える（状態には保存しない）
         if (
             ctx.primer
@@ -226,21 +218,8 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         calls = sum(1 for m in msgs[start:] if isinstance(m, AIMessage)) + 1
         ctx.stats.model_calls = calls
         emit = request.runtime.stream_writer
-        replaced = sum(1 for m in msgs[:start] if isinstance(m, ToolMessage))
-        if replaced and calls == 1 and not again:  # 呼び出しのたびに置き換えるが、記録はターンに 1 回
-            record_system(
-                emit,
-                "system-compact",
-                "compact_history",
-                "前のターンの資料を省略",
-                f"前のターンのツール結果 {replaced} 件を、モデルには省略の案内に置き換えて渡した",
-                input={"replaced": replaced},
-                output={
-                    "placeholders": list(
-                        dict.fromkeys(m.text for m in compact[:start] if isinstance(m, ToolMessage))
-                    ),
-                },
-            )
+        if calls == 1 and not again:  # 呼び出しのたびに置き換えるが、記録はターンに 1 回
+            record_compact(emit, msgs, compact, start)
         prompt = system_prompt(ctx)
         overrides: dict[str, Any] = {"messages": compact}
         if why := no_ask_reason(ctx, msgs[:start], again):
@@ -256,20 +235,10 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
                     input={"reason": why},
                     output={"removed_tool": ASK_USER},
                 )
-        if ctx.mcp is not None:
-            # 社内システムのツールは、このターンで使えるものだけを渡す（specs/032 R10・R14・R17）
-            base = overrides.get("tools", request.tools)
-            overrides["tools"] = [
-                t
-                for t in base
-                if not is_mcp_tool(getattr(t, "name", "")) or getattr(t, "name", "") in ctx.mcp.usable
-            ]
-            if calls == 1 and not again:
-                record_removed(ctx, emit)
-        elif any(is_mcp_tool(getattr(t, "name", "")) for t in request.tools):
-            overrides["tools"] = [
-                t for t in overrides.get("tools", request.tools) if not is_mcp_tool(getattr(t, "name", ""))
-            ]
+        if (
+            tools := usable_tools(ctx, emit, overrides.get("tools", request.tools), calls == 1 and not again)
+        ) is not None:
+            overrides["tools"] = tools
         if calls >= ctx.cfg.max_steps:
             prompt += FINAL_NOTE
             overrides["tools"] = []
@@ -326,6 +295,53 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         if last.tool_calls and state.get("chain"):
             update["chain"] = 0
         return update
+
+
+def compact_prior(msgs: list[AnyMessage], start: int) -> list[AnyMessage]:
+    """前のターンのツール結果は文脈を圧迫するので置き換える（checkpoint の状態は変えない）。"""
+    first_prior = next((i for i, m in enumerate(msgs[:start]) if isinstance(m, ToolMessage)), None)
+    names = cited_documents(msgs[:start], limit=50)
+    return [
+        m.model_copy(update={"content": prior_placeholder(names if i == first_prior else None)})
+        if i < start and isinstance(m, ToolMessage)
+        else m
+        for i, m in enumerate(msgs)
+    ]
+
+
+def record_compact(emit: Any, msgs: list[AnyMessage], compact: list[AnyMessage], start: int) -> None:
+    replaced = sum(1 for m in msgs[:start] if isinstance(m, ToolMessage))
+    if not replaced:
+        return
+    record_system(
+        emit,
+        "system-compact",
+        "compact_history",
+        "前のターンの資料を省略",
+        f"前のターンのツール結果 {replaced} 件を、モデルには省略の案内に置き換えて渡した",
+        input={"replaced": replaced},
+        output={
+            "placeholders": list(
+                dict.fromkeys(m.text for m in compact[:start] if isinstance(m, ToolMessage))
+            ),
+        },
+    )
+
+
+def usable_tools(ctx: RunContext, emit: Any, tools: list[Any], first: bool) -> list[Any] | None:
+    """社内システムのツールは、このターンで使えるものだけを渡す（specs/032 R10・R14・R17）。
+    変えなければ None。first はターンの最初の呼び出し（外したサーバを記録する）。"""
+    if ctx.mcp is not None:
+        if first:
+            record_removed(ctx, emit)
+        return [
+            t
+            for t in tools
+            if not is_mcp_tool(getattr(t, "name", "")) or getattr(t, "name", "") in ctx.mcp.usable
+        ]
+    if any(is_mcp_tool(getattr(t, "name", "")) for t in tools):
+        return [t for t in tools if not is_mcp_tool(getattr(t, "name", ""))]
+    return None
 
 
 def tool_target(name: str, args: dict[str, Any]) -> str:

@@ -176,6 +176,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         document_ids=_uuids(req.get("document_ids")),
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
+        mode="deep" if req.get("mode") == "deep" else "guided",
         citation_prune=deps.citation_prune,
     )
 
@@ -291,6 +292,7 @@ async def execute_run(
                     # 聞き返しの選択肢（specs/031 R7）。続けて聞く候補はこの後に届く
                     "suggestions": c.suggestions,
                     "followups_pending": c.followups,
+                    **({"deep_offer": c.deep_offer} if c.deep_offer else {}),
                 }
             )
             if on_answered is not None:

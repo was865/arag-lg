@@ -25,7 +25,7 @@ const visits = (steps: FlowStep[], id: FlowNodeId) => flowOf(steps).nodes.find((
 describe("flowOf（ステップの列 → 通った節点と辺）", () => {
   it("グラフの形は make graph の書き出しに従う", () => {
     expect(FLOW_GRAPH.nodes.map((n) => n.id)).toEqual([
-      "read_image", "understand", "primer_search", "investigate", "guard", "review", "finalize", "followups",
+      "read_image", "understand", "primer_search", "investigate", "explore", "guard", "review", "finalize", "followups",
     ]);
     expect(FLOW_GRAPH.edges.find((e) => e.key === "send_back")).toMatchObject({ source: "review", target: "investigate", kind: "back" });
   });

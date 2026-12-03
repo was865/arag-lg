@@ -1,7 +1,7 @@
 """スレッドと run の作成・取得（specs/005-agent R1〜R6・R26・R27）。"""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select, text
@@ -28,6 +28,8 @@ class QueryImageIn(BaseModel):
 class RunRequest(BaseModel):
     query: str
     model_id: str | None = None
+    # 導く流れ（guided）か、深く調べる（deep。specs/039 R2）か
+    mode: Literal["guided", "deep"] = "guided"
     kb_ids: list[uuid.UUID] | None = None
     include_archived: bool = False
     document_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
@@ -113,6 +115,7 @@ async def create_run(
             "kb_ids": [str(k) for k in req.kb_ids] if req.kb_ids is not None else None,
             "document_ids": [str(d) for d in req.document_ids] if req.document_ids is not None else None,
             "include_archived": req.include_archived,
+            "mode": req.mode,
             "agent_cfg": cfg.as_dict(),
             "ordinal": ordinal,
             "branch": branch,

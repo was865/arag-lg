@@ -2717,6 +2717,11 @@ export interface components {
             citation_map: {
                 [key: string]: components["schemas"]["CitationRef"];
             };
+            /**
+             * Deep Offer
+             * @default null
+             */
+            deep_offer: ("suggest" | "fallback") | null;
             /** Duration Ms */
             duration_ms: number;
             /**
@@ -2730,7 +2735,7 @@ export interface components {
              * No Answer Reason
              * @default null
              */
-            no_answer_reason: ("no_sources" | "no_relevant_sources" | "step_budget_exhausted" | "tool_failed" | "generation_failed" | "empty_generation") | null;
+            no_answer_reason: ("no_sources" | "no_relevant_sources" | "step_budget_exhausted" | "tool_failed" | "generation_failed" | "empty_generation" | "budget") | null;
             /** Sources */
             sources: components["schemas"]["SourceView"][];
             /**
@@ -2797,6 +2802,12 @@ export interface components {
             include_archived: boolean;
             /** Kb Ids */
             kb_ids?: string[] | null;
+            /**
+             * Mode
+             * @default guided
+             * @enum {string}
+             */
+            mode: "guided" | "deep";
             /** Model Id */
             model_id?: string | null;
             /** Query */
