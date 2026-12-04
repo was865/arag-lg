@@ -1,5 +1,6 @@
 """自律の調査（深く調べる。specs/039 R2〜R5）の流れ（偽モデル）。"""
 
+import itertools
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -522,3 +523,42 @@ async def test_answer_with_unfinished_plan_is_recorded() -> None:
     assert len(left) == 1
     assert left[0]["output"]["left"] == ["第3版を読む", "差を表にする"]
     assert left[0]["input"]["plan_done"] == 1 and left[0]["input"]["plan_items"] == 3
+
+
+async def test_unfinished_plan_is_closed_by_asking_the_utility_model() -> None:
+    # 済まないまま回答した → 補助モデルにツールと突き合わせて済んだ項目を聞き、計画を閉じて記録する（R26）
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "doing"), ("旧版を読む", "todo")),
+            tool_call("search", query="第3版"),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    u = FakeToolModel(messages=itertools.repeat(AIMessage(content='{"done": [2], "why": "第3版を検索した"}')))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", utility_model=u)
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    closed = system_steps(custom, "plan_close")
+    assert len(closed) == 1
+    assert [(p["text"], p["status"]) for p in closed[0]["output"]["plan"]] == [
+        ("第2版を読む", "done"),
+        ("第3版を読む", "done"),
+        ("旧版を読む", "todo"),
+    ]
+    # 補助モデルには、済んでいない項目と呼んだツールを渡す
+    asked = u.calls[-1][-1].text
+    assert "2. 第3版を読む" in asked and "3. 旧版を読む" in asked and "search" in asked
+    assert state["plan"][1]["status"] == "done"
+    # 済まなかった項目だけが残りとして記録される
+    left = system_steps(custom, "plan_unfinished")
+    assert left[0]["output"]["left"] == ["旧版を読む"]
+
+
+async def test_closing_the_plan_ignores_unknown_ids_and_bad_json() -> None:
+    from arag.agent.domain import plan as plan_rules
+
+    plan = plan_rules.normalize([{"text": "a", "status": "done"}, {"text": "b", "status": "todo"}])
+    assert [it["status"] for it in plan_rules.close(plan, [1, 2, 9])] == ["done", "done"]
+    assert plan_rules.parse_close('説明 {"done": [2]} です') == [2]
+    assert plan_rules.parse_close("わかりません") is None
+    assert plan_rules.parse_close('{"done": ["x", 2]}') == [2]

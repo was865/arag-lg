@@ -65,7 +65,7 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("版を比べる");
     expect(html).not.toContain("46%");
-    expect(html).toContain("1 項目は、モデルが済みにしないまま回答しました");
+    expect(html).toContain("1 項目は、調べたことを確かめられないまま回答しました");
   });
 
   it("終わった後の調べ中の項目は回る輪にしない", () => {

@@ -62,3 +62,30 @@ def stale_note(rounds: int) -> str:
 def unfinished(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """済んでいない（まだ・調べ中の）項目。"""
     return [it for it in plan if it["status"] in ("todo", "doing")]
+
+
+def close(plan: list[dict[str, Any]], done_ids: list[int]) -> list[dict[str, Any]]:
+    """回答を書いた後の締め（specs/039 R26）: 済んだと確かめた項目（まだ・調べ中のもの）を done にする。"""
+    ids = set(done_ids)
+    return [
+        {**it, "status": "done"} if it["id"] in ids and it["status"] in ("todo", "doing") else dict(it)
+        for it in plan
+    ]
+
+
+def parse_close(text: str) -> list[int] | None:
+    """補助モデルの答え（{"done": [番号…]}）から番号を取り出す。読めなければ None。"""
+    import json
+    import re
+
+    m = re.search(r"\{.*\}", text or "", re.DOTALL)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return None
+    done = data.get("done") if isinstance(data, dict) else None
+    if not isinstance(done, list):
+        return None
+    return [n for n in done if isinstance(n, int) and not isinstance(n, bool)]

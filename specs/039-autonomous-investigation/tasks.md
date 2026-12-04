@@ -40,3 +40,6 @@
 - [x] T20 計画の進み方を見せる（R24・R25）: 計画を直さないまま調べ続けたら更新を求める（`plan_stale`）・済まないまま回答したら記録する（`plan_unfinished`）・プロンプトで項目ごとに直すよう頼む・画面の計画を印と「済み n/m」にし、終わった後も畳んで残す
   - テスト: `test_stale_plan_is_nudged_and_recorded`・`test_answer_with_unfinished_plan_is_recorded`・`deep.test.ts`・`deep.test.tsx`
   - 3100 で確かめた: 報告の題は計画の更新 1 回 → 4 回（済み 2/4、最後の 2 項目は済まないまま回答し、そのことを記録した）
+- [x] T21 計画を閉じる（R26）: 済まないまま回答したら、補助モデルにツールの記録と突き合わせて済んだ項目だけを済みにする（`plan_close`）・「回答を書く」を計画に入れない
+  - テスト: `test_unfinished_plan_is_closed_by_asking_the_utility_model`・`test_closing_the_plan_ignores_unknown_ids_and_bad_json`・`deep.test.ts`
+  - 3100 で確かめた: 報告の題は済み 3/4（更新を求めたあとモデルが直した。残りの 1 項目は検索語が違い、閉じる確認でも済みにならなかった）

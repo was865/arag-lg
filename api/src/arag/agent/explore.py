@@ -47,6 +47,7 @@ from arag.agent.middleware import (
 )
 from arag.agent.model_switch import ModelSwitchMiddleware
 from arag.agent.ops import _doc_ids_for_search
+from arag.agent.plan_close import close_plan
 from arag.agent.steps import record_system
 from arag.agent.tools import ASK_USER, TOOLS
 from arag.prompts import load_prompt
@@ -126,6 +127,36 @@ def record_plan_stale(emit: Any, calls: int, rounds: int, plan: list[dict[str, A
     )
 
 
+async def close_unfinished(
+    ctx: RunContext, emit: Any, msgs: list[AnyMessage], plan: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """済んでいない項目を、補助モデルにツールの記録と突き合わせて締める。補助モデルが無い・子の調査では締めない。"""
+    model = ctx.utility_model
+    if model is None or ctx.child:
+        return plan
+    left = plan_rules.unfinished(plan)
+    got = await close_plan(model, ctx.user_question or ctx.question, left, msgs)
+    closed = plan if got.done is None else plan_rules.close(plan, got.done)
+    names = [it["text"] for it in left if got.done and it["id"] in got.done]
+    record_system(
+        emit,
+        "system-plan-close",
+        "plan_close",
+        "計画を閉じた",
+        (
+            f"済まないまま回答した {len(left)} 項目をツールの記録と突き合わせた（済み {len(names)} 項目）"
+            if got.done is not None
+            else "計画を閉じようとしたが、判断を読めなかった"
+        ),
+        duration_ms=max(1, got.ms),
+        input={"plan_items": len(plan), "left": [it["text"] for it in left], "tool_calls": len(got.calls)},
+        output={"closed": names, "why": got.why, "plan": closed}
+        | ({"error": got.error} if got.error else {})
+        | ({"raw": got.raw} if got.done is None and got.raw else {}),
+    )
+    return closed
+
+
 def record_plan_unfinished(emit: Any, plan: list[dict[str, Any]], left: list[dict[str, Any]]) -> None:
     c = plan_rules.counts(plan)
     record_system(
@@ -156,7 +187,7 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         self,
         request: ModelRequest[RunContext],
         handler: Callable[[ModelRequest[RunContext]], Awaitable[ModelResponse[Any]]],
-    ) -> ModelResponse[Any]:
+    ) -> ModelResponse[Any] | ExtendedModelResponse[Any]:
         ctx = request.runtime.context
         state = cast(dict[str, Any], request.state)
         msgs = list(request.messages)
@@ -201,10 +232,15 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
             if not ok:
                 ctx.stats.empty_failed = True
             record_empty(ctx, emit, {**detail, "retried": True}, {"result": "retried_ok" if ok else "failed"})
-        if isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last):
-            # 回答を書いた: 計画に済んでいない項目が残っていれば記録に残す（画面は「更新されなかった」と出す）
-            if left := plan_rules.unfinished(plan):
-                record_plan_unfinished(emit, plan, left)
+        answered = isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last)
+        if answered and plan_rules.unfinished(plan):
+            # 回答を書いた: 済んでいない項目が残っていれば、補助モデルに呼んだツールと突き合わせて
+            # 締め（R26）、それでも残った項目を記録に残す（画面は「済みにならなかった」と出す）
+            closed = await close_unfinished(ctx, emit, msgs[start:], plan)
+            if left := plan_rules.unfinished(closed):
+                record_plan_unfinished(emit, closed, left)
+            if closed != plan:
+                return ExtendedModelResponse(response, Command(update={"plan": closed}))
         return response
 
 

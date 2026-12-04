@@ -27,6 +27,7 @@ def update_plan(items: list[PlanItem], runtime: Runtime) -> Command[Any]:
     """調べる計画を立てる・直す。今の計画をまるごと渡す（前の計画は置き換わる）。
 
     調べ始める前に項目を並べ、調べ終えた項目は done、やめた項目は dropped にして渡し直す。
+    項目は調べることだけにする（「回答を書く」「報告書にまとめる」は入れない）。
 
     Args:
         items: 計画の項目（上から順に。20 個まで）

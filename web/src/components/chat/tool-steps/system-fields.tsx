@@ -19,6 +19,8 @@ export function SystemFields({ data, t }: { data: Record<string, unknown>; t: Di
     if (k === "kind" || v === null || v === undefined) continue;
     if (budget && (k === "limit" || k === "used")) continue;
     if ((k === "record" && rec) || (k === "changes" && changes)) continue;
+    // 閉じた後の計画（plan_close の出力、specs/039 R26）は回答の上の計画のカードに出す。ここでは済みにした項目だけを見せる
+    if (k === "plan" && Array.isArray(v)) continue;
     if (typeof v === "string" && (v.length > 60 || v.includes("\n"))) texts.push([k, v]);
     else rows.push({ k: systemFieldLabel(k, t), v: systemValueLabel(k, v, t) });
   }

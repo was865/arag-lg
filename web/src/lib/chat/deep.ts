@@ -65,7 +65,8 @@ export function deepProgress(turn: Turn): DeepProgress | null {
   let unfinished: string[] = [];
   for (const s of turn.steps) {
     if (s.parentId) continue;
-    if (s.name === "update_plan") plan = planOf(s) ?? plan;
+    // 計画: 最後の update_plan か、回答の後に閉じた計画（plan_close、specs/039 R26）
+    if (s.name === "update_plan" || (s.name === "system" && s.input?.kind === "plan_close")) plan = planOf(s) ?? plan;
     budget = budgetOf(s) ?? budget;
     if (s.name === "delegate" && s.status === "running") delegates += 1;
     if (s.name === "system" && s.input?.kind === "plan_unfinished" && Array.isArray(s.output?.left)) {

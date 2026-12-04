@@ -42,6 +42,17 @@ describe("deepProgress（specs/039）", () => {
     expect(deepProgress({ ...t, steps: t.steps.slice(0, 1) })!.unfinished).toEqual([]);
   });
 
+  it("回答の後に閉じた計画（plan_close）を最後の計画とする", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [
+        step({ id: "p1", name: "update_plan", output: { plan: [{ text: "a", status: "done" }, { text: "b", status: "doing" }] } }),
+        step({ id: "c", input: { kind: "plan_close" }, output: { closed: ["b"], plan: [{ text: "a", status: "done" }, { text: "b", status: "done" }] } }),
+      ],
+    };
+    expect(deepProgress(t)!.plan.map((x) => x.status)).toEqual(["done", "done"]);
+  });
+
   it("順番を待っている間は順番を出し、始まったら消す", () => {
     let t = newTurn("q");
     t = applyEvent(t, { type: "run.queued", position: 2 });
