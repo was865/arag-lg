@@ -45,3 +45,7 @@
   - 3100 で確かめた: 報告の題は済み 3/4（更新を求めたあとモデルが直した。残りの 1 項目は検索語が違い、閉じる確認でも済みにならなかった）
 - [x] T22 調べ残しを調べてから回答する（R27）: 閉じた後も調べ残しがあれば、回答を採らずに残りを調べるよう求める（ターンに 1 度、予算とツールを外した後は求めない）
   - テスト: `test_unfinished_plan_is_investigated_before_answering`・`test_investigating_the_rest_happens_only_once`
+- [x] T23 上限と費用の予算を分ける（R28）: ローカルのモデルはトークンの予算と月の上限を外し、時間と回数の上限だけにする・画面は経過と最大の時間を出す
+  - テスト: `test_budget_without_tokens_is_bounded_by_time_and_calls`・`test_model_is_metered_unless_tagged_local`・
+    `test_local_model_tokens_do_not_count_toward_the_monthly_limit`・`test_monthly_token_limit`・`test_deep_asks_before_starting_with_less_quota_than_the_budget`・`deep.test.ts`・`deep.test.tsx`
+  - 3100 で確かめた: Gemma 4 12B（local）の深く調べるは「経過 0:14（最大 10 分）」、開始の記録の上限は秒と回数だけ

@@ -71,9 +71,13 @@ class RunStats:
 
 @dataclass(frozen=True, slots=True)
 class DeepBudget:
-    """深く調べるの予算（specs/039 R6・Q2）。トークン（入力 + 出力）・経過秒・ツールの呼び出し数。"""
+    """深く調べるの上限（specs/039 R6・R28・Q2）。
 
-    tokens: int = 200_000
+    経過秒とツールの呼び出し数は、すべてのモデルで待ち時間と共有の GPU を守る上限。
+    トークン（入力 + 出力）は費用の予算で、従量のモデルだけが持つ（ローカルは None）。
+    """
+
+    tokens: int | None = 200_000
     seconds: int = 600
     calls: int = 80
 
@@ -95,26 +99,29 @@ class DeepBudget:
     def used_fraction(self, used: dict[str, Any], *, now: float) -> float:
         """使った割合（3 つのうち最も大きいもの）。"""
         elapsed = max(0.0, now - float(used.get("started_at") or now))
-        return max(
-            float(used.get("tokens", 0)) / self.tokens,
-            elapsed / self.seconds,
-            float(used.get("calls", 0)) / self.calls,
-        )
+        parts = [elapsed / self.seconds, float(used.get("calls", 0)) / self.calls]
+        if self.tokens is not None:
+            parts.append(float(used.get("tokens", 0)) / self.tokens)
+        return max(parts)
 
     def share(self, used: dict[str, Any], share: float, *, now: float) -> "DeepBudget":
         """子の調査に渡す予算（残りの share。時間は残りすべて。specs/039 R9）。"""
         elapsed = max(0.0, now - float(used.get("started_at") or now))
         return DeepBudget(
-            tokens=max(1000, int((self.tokens - int(used.get("tokens", 0))) * share)),
+            tokens=None
+            if self.tokens is None
+            else max(1000, int((self.tokens - int(used.get("tokens", 0))) * share)),
             seconds=max(30, int(self.seconds - elapsed)),
             calls=max(3, int((self.calls - int(used.get("calls", 0))) * share)),
         )
 
     def remaining_text(self, used: dict[str, Any], *, now: float) -> str:
         elapsed = max(0.0, now - float(used.get("started_at") or now))
-        tokens = max(0, self.tokens - int(used.get("tokens", 0)))
         minutes = max(0.0, (self.seconds - elapsed) / 60)
         calls = max(0, self.calls - int(used.get("calls", 0)))
+        if self.tokens is None:
+            return f"約 {minutes:.1f} 分・ツール {calls} 回"
+        tokens = max(0, self.tokens - int(used.get("tokens", 0)))
         return f"約 {tokens:,} トークン・{minutes:.1f} 分・ツール {calls} 回"
 
 

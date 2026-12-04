@@ -1,13 +1,13 @@
 "use client";
 /** 深く調べる（specs/039）の画面の部品: 入力欄の切り替え・実行中の計画と予算・勧めの操作。 */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
-import type { DeepProgress, PlanItem } from "@/lib/chat/deep";
+import type { DeepBudgetView, DeepProgress, PlanItem } from "@/lib/chat/deep";
 import { cn } from "@/lib/utils";
 
 /** 入力欄の「深く調べる」（押した状態を保つ切り替え）。 */
@@ -167,26 +167,61 @@ export function DeepProgressPanel({
         ) : (
           running && <div className="text-footnote text-muted">{t.chat.deepPlanEmpty}</div>
         ))}
-      {b && (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between text-caption text-muted">
-            <span>{b.final ? t.chat.deepBudgetFinal : t.chat.deepBudget}</span>
-            <span className="font-mono">{Math.round(b.fraction * 100)}%</span>
-          </div>
-          <div
-            className="h-1 overflow-hidden rounded-full bg-divider"
-            role="progressbar"
-            aria-label={t.chat.deepBudget}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(b.fraction * 100)}
-          >
-            <div className={cn("h-full rounded-full transition-[width]", b.final ? "bg-danger" : "bg-fg-2")} style={{ width: `${Math.round(b.fraction * 100)}%` }} />
-          </div>
-        </div>
-      )}
+      {b && (b.metered ? <BudgetBar b={b} /> : <TimeBar b={b} startedAt={progress.startedAt} />)}
     </div>
   );
+}
+
+function Bar({ fraction, final, label }: { fraction: number; final: boolean; label: string }) {
+  const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+  return (
+    <div className="h-1 overflow-hidden rounded-full bg-divider" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <div className={cn("h-full rounded-full transition-[width]", final ? "bg-danger" : "bg-fg-2")} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** 従量のモデル: トークンを含む予算の使った割合（費用の予算。specs/039 R6）。 */
+function BudgetBar({ b }: { b: DeepBudgetView }) {
+  const { t } = useT();
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between text-caption text-muted">
+        <span>{b.final ? t.chat.deepBudgetFinal : t.chat.deepBudget}</span>
+        <span className="font-mono">{Math.round(b.fraction * 100)}%</span>
+      </div>
+      <Bar fraction={b.fraction} final={b.final} label={t.chat.deepBudget} />
+    </div>
+  );
+}
+
+/** ローカルのモデル: 費用は掛からないので、待ち時間の上限に対する経過を出す（specs/039 R28）。1 秒ごとに進める。 */
+function TimeBar({ b, startedAt }: { b: DeepBudgetView; startedAt?: number }) {
+  const { t } = useT();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const elapsed = startedAt ? Math.max(0, (now - startedAt) / 1000) : 0;
+  // 時間と呼び出し数のうち進んだ方（記録の割合）と、時計の割合の大きい方
+  const fraction = Math.max(b.fraction, b.seconds ? elapsed / b.seconds : 0);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between text-caption text-muted">
+        <span>{b.final ? t.chat.deepLimitFinal : t.chat.deepTime}</span>
+        <span className="font-mono">
+          {interpolate(t.chat.deepTimeOf, { elapsed: clock(elapsed), max: String(Math.round(b.seconds / 60)) })}
+        </span>
+      </div>
+      <Bar fraction={fraction} final={b.final} label={t.chat.deepTime} />
+    </div>
+  );
+}
+
+function clock(sec: number): string {
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** 「深く調べる」の勧め（suggest は回答の上、fallback は回答の下に置く）。 */

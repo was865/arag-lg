@@ -62,6 +62,8 @@ class ResolvedModels:
     label: str = ""
     fallback_label: str = ""
     utility_label: str = ""
+    # 従量で課金されるモデルか（specs/039 R28。ローカルなら深く調べるにトークンの予算を持たせない）
+    metered: bool = True
 
 
 @dataclass
@@ -195,7 +197,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
 def _budget_for(budget: DeepBudget, req: dict[str, Any]) -> DeepBudget:
     """今月の残りに合わせて減らしたトークンの予算（039 R15。下限の 20k より小さくてもよい）。"""
     left = req.get("budget_tokens")
-    if left is None:
+    if left is None or budget.tokens is None:
         return budget
     return replace(budget, tokens=max(1, min(budget.tokens, int(left))))
 
@@ -239,6 +241,9 @@ async def execute_run(
         resolved = models
         # 書き換え（CRAG）は utility が無ければ会話モデルで行う
         ctx.utility_model = models.utility or models.model
+        if not models.metered:
+            # ローカルのモデルは費用が掛からないので、深く調べるにトークンの予算を持たせない（R28）
+            ctx.budget = replace(ctx.budget, tokens=None)
         mcp_tools: list[ToolSpec] = []
         if deps.mcp is not None:
             try:
@@ -347,7 +352,7 @@ async def execute_run(
             elif ctx.mode == "deep":
                 await _remember_start(deps, run_id, req, checkpoint_id)
             if ctx.mode == "deep":
-                await _record_deep_start(sink, turn, waited)
+                await _record_deep_start(sink, turn, waited, ctx.budget)
             config = {
                 **base,
                 "max_concurrency": cfg.parallel_tools,
@@ -668,8 +673,13 @@ async def _resumed(
     )
 
 
-async def _record_deep_start(sink: EventSink, turn: _Turn, waited: float) -> None:
-    """深く調べるの開始と、枠の空きを待った時間を記録する（specs/039 R14）。"""
+async def _record_deep_start(sink: EventSink, turn: _Turn, waited: float, budget: DeepBudget) -> None:
+    """深く調べるの開始と、枠の空きを待った時間・上限を記録する（specs/039 R14・R28）。
+
+    画面は上限（秒）から「経過 / 最大」を始めから出す。トークンの予算は従量のモデルだけ。"""
+    limit: dict[str, int] = {"seconds": budget.seconds, "calls": budget.calls}
+    if budget.tokens is not None:
+        limit["tokens"] = budget.tokens
     await _system_step(
         sink,
         turn,
@@ -677,7 +687,7 @@ async def _record_deep_start(sink: EventSink, turn: _Turn, waited: float) -> Non
         "deep_queued",
         "深く調べるの開始",
         f"同時の枠の空きを {waited:.0f} 秒待ってから始めた" if waited >= 1 else "待たずに始めた",
-        {"waited_sec": round(waited, 1)},
+        {"waited_sec": round(waited, 1), "limit": limit},
     )
 
 
@@ -1110,6 +1120,7 @@ async def main() -> None:
             label=spec.label,
             fallback_label=fb.label if fb else "",
             utility_label=settings.utility_model,
+            metered=spec.metered,
         )
 
     stop = asyncio.Event()

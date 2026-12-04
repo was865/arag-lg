@@ -13,6 +13,10 @@ export interface DeepBudgetView {
   fraction: number;
   /** 予算が尽き、まとめに入った */
   final: boolean;
+  /** 従量のモデル（トークンの予算がある）か。ローカルなら時間で見せる（specs/039 R28） */
+  metered: boolean;
+  /** 時間の上限（秒） */
+  seconds: number;
 }
 
 export interface DeepProgress {
@@ -23,6 +27,8 @@ export interface DeepProgress {
   delegates: number;
   /** 済みにならないまま回答した項目（plan_unfinished の記録。specs/039 R22） */
   unfinished: string[];
+  /** 調べ始めた時刻（epoch ms。送った時刻＋枠を待った秒）。経過の時間に使う */
+  startedAt?: number;
 }
 
 const STATUSES = new Set(["todo", "doing", "done", "dropped"]);
@@ -44,12 +50,33 @@ function nums(v: unknown): Record<string, number> | null {
 
 function budgetOf(step: ToolCall): DeepBudgetView | null {
   const kind = step.input?.kind;
-  if (step.name !== "system" || (kind !== "budget_status" && kind !== "budget_final")) return null;
+  if (step.name !== "system") return null;
+  // 始まりの記録（deep_queued）は上限だけを持つ。画面は始めから「経過 / 最大」を出せる
+  if (kind === "deep_queued") {
+    const limit = nums(step.output?.limit);
+    return limit ? { limit, used: {}, fraction: 0, final: false, metered: "tokens" in limit, seconds: limit.seconds ?? 0 } : null;
+  }
+  if (kind !== "budget_status" && kind !== "budget_final") return null;
   const limit = nums(step.input.limit);
   const used = nums(step.input.used);
   if (!limit || !used) return null;
   const fraction = Math.min(1, Math.max(0, ...Object.keys(limit).map((k) => (limit[k] ? (used[k] ?? 0) / limit[k] : 0))));
-  return { limit, used, fraction: kind === "budget_final" ? Math.max(fraction, 0.85) : fraction, final: kind === "budget_final" };
+  return {
+    limit,
+    used,
+    fraction: kind === "budget_final" ? Math.max(fraction, 0.85) : fraction,
+    final: kind === "budget_final",
+    metered: "tokens" in limit,
+    seconds: limit.seconds ?? 0,
+  };
+}
+
+function startOf(turn: Turn): number | undefined {
+  const q = turn.steps.find((s) => s.name === "system" && s.input?.kind === "deep_queued");
+  const at = turn.createdAt ? Date.parse(turn.createdAt) : NaN;
+  if (Number.isNaN(at)) return undefined;
+  const waited = typeof q?.output?.waited_sec === "number" ? q.output.waited_sec : 0;
+  return at + waited * 1000;
 }
 
 export function isDeepTurn(turn: Turn): boolean {
@@ -73,5 +100,5 @@ export function deepProgress(turn: Turn): DeepProgress | null {
       unfinished = (s.output.left as unknown[]).filter((x): x is string => typeof x === "string");
     }
   }
-  return { queue: turn.queuePosition, plan, budget, delegates, unfinished };
+  return { queue: turn.queuePosition, plan, budget, delegates, unfinished, startedAt: startOf(turn) };
 }

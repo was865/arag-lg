@@ -53,6 +53,33 @@ describe("deepProgress（specs/039）", () => {
     expect(deepProgress(t)!.plan.map((x) => x.status)).toEqual(["done", "done"]);
   });
 
+  it("ローカルのモデル（トークンの予算が無い）は、始まりの記録の上限から時間で出す（specs/039 R28）", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      createdAt: "2026-12-04T05:00:00.000Z",
+      steps: [step({ id: "q", input: { kind: "deep_queued" }, output: { waited_sec: 4, limit: { seconds: 600, calls: 80 } } })],
+    };
+    const b = deepProgress(t)!.budget!;
+    expect(b.metered).toBe(false);
+    expect(b.seconds).toBe(600);
+    expect(b.fraction).toBe(0);
+    // 経過は送った時刻＋待った秒から数える
+    expect(deepProgress(t)!.startedAt).toBe(Date.parse("2026-12-04T05:00:04.000Z"));
+  });
+
+  it("従量のモデルはトークンを含む予算の割合を出す", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [
+        step({ id: "q", input: { kind: "deep_queued" }, output: { waited_sec: 0, limit: { tokens: 200, seconds: 600, calls: 80 } } }),
+        step({ id: "b", input: { kind: "budget_status", limit: { tokens: 200, seconds: 600, calls: 80 }, used: { tokens: 100, seconds: 60, calls: 10 } } }),
+      ],
+    };
+    const b = deepProgress(t)!.budget!;
+    expect(b.metered).toBe(true);
+    expect(b.fraction).toBe(0.5);
+  });
+
   it("順番を待っている間は順番を出し、始まったら消す", () => {
     let t = newTurn("q");
     t = applyEvent(t, { type: "run.queued", position: 2 });

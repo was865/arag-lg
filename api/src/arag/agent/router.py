@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from arag.agent.adapters.redis_stream import EventSink, read_events, request_cancel, stream_exists
 from arag.agent.catalog import load_catalog
-from arag.agent.config import ModelCatalog, ModelNotFound
+from arag.agent.config import ModelCatalog, ModelNotFound, ModelSpec
 from arag.agent.context import DeepBudget
 from arag.agent.events import CitationRef, SourceView
 from arag.agent.query_image import ImageRejected, decode_query_image, image_key
@@ -380,9 +380,12 @@ class RunCreated(BaseModel):
     thread_id: uuid.UUID
 
 
-async def _check_limits(request: Request, s: AsyncSession, p: Principal, body: RunRequest) -> int | None:
+async def _check_limits(
+    request: Request, s: AsyncSession, p: Principal, body: RunRequest, model: ModelSpec, catalog: ModelCatalog
+) -> int | None:
     """回数と今月の上限を確かめる。
 
+    今月の上限は費用の上限なので、従量のモデルだけに掛け、従量のモデルの使った分だけを数える（039 R28）。
     深く調べるで今月の残りが予算より少なければ、残りのトークン数を返す（039 R15）。"""
     settings = _settings(request)
     if settings.rate_limit_runs_per_min > 0:
@@ -393,12 +396,18 @@ async def _check_limits(request: Request, s: AsyncSession, p: Principal, body: R
             await r.expire(key, 70)
         if n > settings.rate_limit_runs_per_min:
             raise ApiError(429, "rate_limited", "短時間に質問が多すぎます。少し待ってからお試しください")
-    if settings.monthly_token_limit > 0:
+    if settings.monthly_token_limit > 0 and model.metered:
         month = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        local = [m.id for m in catalog.models if not m.metered]
         used = await s.scalar(
             select(func.coalesce(func.sum(Message.tokens_in + Message.tokens_out), 0))
             .join(Thread, Thread.id == Message.thread_id)
-            .where(Thread.user_id == p.user_id, Message.created_at >= month)
+            .where(
+                Thread.user_id == p.user_id,
+                Message.created_at >= month,
+                # モデルの分からない古いメッセージは数える（安全側）
+                Message.model_id.is_(None) | Message.model_id.not_in(local),
+            )
         )
         if (used or 0) >= settings.monthly_token_limit:
             raise ApiError(429, "monthly_quota_exceeded", "今月の利用上限に達しました")
@@ -409,7 +418,7 @@ async def _check_limits(request: Request, s: AsyncSession, p: Principal, body: R
                 seconds=settings.deep_budget_seconds,
                 calls=settings.deep_budget_calls,
             ).tokens
-            if left < budget:
+            if budget is not None and left < budget:
                 if not body.confirm_partial:
                     raise ApiError(
                         409,
@@ -444,11 +453,12 @@ async def _start(
 ) -> RunCreated:
     if not p.email_verified:
         raise ApiError(403, "email_not_verified", "メールアドレスの確認が必要です")
+    catalog = await _catalog(request, s)
     try:
-        model = (await _catalog(request, s)).resolve(body.model_id)
+        model = catalog.resolve(body.model_id)
     except ModelNotFound as e:
         raise ApiError(422, "model_unavailable", str(e)) from e
-    short = await _check_limits(request, s, p, body)
+    short = await _check_limits(request, s, p, body, model, catalog)
     image = await _store_image(request, p, body.image) if body.image is not None else None
     t, run = await create_run(s, p, thread, body, model.id, image=image, budget_tokens=short)
     await s.commit()

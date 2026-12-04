@@ -551,15 +551,18 @@ function DeepSamples() {
             { text: "ERP の在庫で影響する品番を洗い出す", status: "todo" },
             { text: "旧点検表の確認", status: "dropped" },
           ],
-          budget: { limit: { tokens: 200000 }, used: { tokens: 92000 }, fraction: 0.46, final: false },
+          // ローカルのモデル: 費用の予算は無く、経過と最大の時間を出す（specs/039 R28）
+          budget: { limit: { seconds: 600, calls: 80 }, used: {}, fraction: 0.2, final: false, metered: false, seconds: 600 },
           delegates: 2,
           unfinished: [],
+          startedAt: SAMPLE_START,
         }}
       />
       <DeepProgressPanel
         progress={{
           plan: [{ text: "まとめる", status: "doing" }],
-          budget: { limit: { tokens: 200000 }, used: { tokens: 176000 }, fraction: 0.88, final: true },
+          // 従量のモデル: トークンを含む予算の割合
+          budget: { limit: { tokens: 200000 }, used: { tokens: 176000 }, fraction: 0.88, final: true, metered: true, seconds: 600 },
           delegates: 0,
           unfinished: [],
         }}
@@ -606,6 +609,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 }
 
 const CHIP_AT = "2026-12-04T03:00:00Z";
+// 見本の「深く調べる」が 2 分 10 秒前に始まったことにする（開いた時刻から数える）
+const SAMPLE_START = Date.now() - 130_000;
 const chipSystems = (states: ("ok" | "slow" | "down")[]) =>
   (["ERP（Odoo）", "保全", "名簿", "課題"] as const).map((label, i) => ({
     name: `s${i}`,

@@ -395,7 +395,9 @@ def _with_children(used: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
 
 def _budget_input(budget: Any, used: dict[str, Any], now: float) -> dict[str, Any]:
     return {
-        "limit": {"tokens": budget.tokens, "seconds": budget.seconds, "calls": budget.calls},
+        # トークンの予算はローカルのモデルでは持たない（R28）ので、上限に入れない
+        "limit": {"seconds": budget.seconds, "calls": budget.calls}
+        | ({"tokens": budget.tokens} if budget.tokens is not None else {}),
         "used": {
             "tokens": used.get("tokens", 0),
             "seconds": round(now - float(used.get("started_at") or now), 1),

@@ -115,8 +115,11 @@ class Settings(BaseSettings):
     run_stale_sec: float = 60.0
     run_events_ttl_sec: int = 3600
     rate_limit_runs_per_min: int = 20
-    monthly_token_limit: int = 0  # 0 は無制限
-    # 深く調べるの予算（specs/039 R6・Q2）。範囲の外は丸める（トークン 20k〜1M・60〜1800 秒・10〜200 回）
+    # 月の上限（トークン。0 は無制限）。費用の上限なので、従量のモデル（tags に local が無いもの）だけに
+    # 掛け、その使った分だけを数える（039 R28）
+    monthly_token_limit: int = 0
+    # 深く調べるの上限（specs/039 R6・R28・Q2）。範囲の外は丸める（トークン 20k〜1M・60〜1800 秒・
+    # 10〜200 回）。時間と回数はすべてのモデル、トークンは従量のモデルだけ
     deep_budget_tokens: int = 200_000
     deep_budget_seconds: int = 600
     deep_budget_calls: int = 80

@@ -28,6 +28,14 @@ MODELS = [
         "tags": ["local"],
     },
     {"id": "nokey", "model": "nokey:some-model"},
+    # 従量で課金されるモデル（今月の上限はこれだけを数える。specs/039 R28）
+    {
+        "id": "cloud",
+        "label": "Cloud",
+        "model": "openai:gpt-x",
+        "base_url": "http://cloud/v1",
+        "tags": ["cloud"],
+    },
 ]
 
 
@@ -87,7 +95,11 @@ async def test_models_lists_availability(api: httpx.AsyncClient) -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["default_id"] == "local"
-    assert [(m["id"], m["available"]) for m in body["models"]] == [("local", True), ("nokey", False)]
+    assert [(m["id"], m["available"]) for m in body["models"]] == [
+        ("local", True),
+        ("nokey", False),
+        ("cloud", True),
+    ]
 
 
 async def test_thread_crud_and_isolation(api: httpx.AsyncClient) -> None:
@@ -310,16 +322,38 @@ async def test_monthly_token_limit(
     sessionmaker: async_sessionmaker[AsyncSession],
 ) -> None:
     c = await make_client(chat_models=MODELS, rate_limit_runs_per_min=0, monthly_token_limit=100)
-    created = await _ask(c, "質問")
+    created = await _ask(c, "質問", model_id="cloud")
     await _finish(sessionmaker, created["run_id"], 1)
     async with sessionmaker() as s:
         msg = (await s.scalars(select(Message))).one()
         msg.tokens_in, msg.tokens_out = 80, 30
         await s.commit()
-    r = await c.post("/v1/runs", json={"query": "もう一つ"}, headers=ALICE)
+    r = await c.post("/v1/runs", json={"query": "もう一つ", "model_id": "cloud"}, headers=ALICE)
     assert r.status_code == 429 and r.json()["error"]["code"] == "monthly_quota_exceeded"
     # 他の人は使える
-    assert (await c.post("/v1/runs", json={"query": "q"}, headers=BOB)).status_code == 202
+    assert (
+        await c.post("/v1/runs", json={"query": "q", "model_id": "cloud"}, headers=BOB)
+    ).status_code == 202
+    # ローカルのモデルは今月の上限で止めない（費用が掛からない。specs/039 R28）
+    assert (
+        await c.post("/v1/runs", json={"query": "q", "model_id": "local"}, headers=ALICE)
+    ).status_code == 202
+
+
+async def test_local_model_tokens_do_not_count_toward_the_monthly_limit(
+    make_client: Callable[..., Awaitable[httpx.AsyncClient]],
+    redis: Redis,
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> None:
+    c = await make_client(chat_models=MODELS, rate_limit_runs_per_min=0, monthly_token_limit=100)
+    created = await _ask(c, "質問", model_id="local")
+    await _finish(sessionmaker, created["run_id"], 1)
+    async with sessionmaker() as s:
+        msg = (await s.scalars(select(Message))).one()
+        msg.tokens_in, msg.tokens_out = 80_000, 30_000
+        await s.commit()
+    r = await c.post("/v1/runs", json={"query": "もう一つ", "model_id": "cloud"}, headers=ALICE)
+    assert r.status_code == 202
 
 
 def _parse_sse(text: str) -> list[dict[str, str]]:
@@ -381,22 +415,29 @@ async def test_deep_asks_before_starting_with_less_quota_than_the_budget(
 ) -> None:
     """今月の残りが深く調べるの予算より少なければ、確かめてから残りの分で始める（specs/039 R15）。"""
     c = await make_client(chat_models=MODELS, rate_limit_runs_per_min=0, monthly_token_limit=100_000)
-    created = await _ask(c, "質問")
+    created = await _ask(c, "質問", model_id="cloud")
     await _finish(sessionmaker, created["run_id"], 1)
     async with sessionmaker() as s:
         msg = (await s.scalars(select(Message))).one()
         msg.tokens_in, msg.tokens_out = 60_000, 10_000
         await s.commit()
     tid = created["thread_id"]
-    r = await c.post(f"/v1/threads/{tid}/runs", json={"query": "全部まとめて", "mode": "deep"}, headers=ALICE)
+    # ローカルのモデルで深く調べるなら確かめない（トークンの予算が無い。R28）
+    local = {"query": "全部まとめて", "mode": "deep", "model_id": "local"}
+    r = await c.post(f"/v1/threads/{tid}/runs", json=local, headers=ALICE)
+    assert r.status_code == 202
+    await _finish(sessionmaker, r.json()["run_id"], 2)
+    cloud = {"query": "全部まとめて", "mode": "deep", "model_id": "cloud"}
+    r = await c.post(f"/v1/threads/{tid}/runs", json=cloud, headers=ALICE)
     assert r.status_code == 409 and r.json()["error"]["code"] == "deep_quota_short"
     assert "30,000" in r.json()["error"]["message"]
-    body = {"query": "全部まとめて", "mode": "deep", "confirm_partial": True}
+    body = {**cloud, "confirm_partial": True}
     r = await c.post(f"/v1/threads/{tid}/runs", json=body, headers=ALICE)
     assert r.status_code == 202
     async with sessionmaker() as s:
         run = await s.get(Run, uuid.UUID(r.json()["run_id"]))
         assert run is not None and run.request["budget_tokens"] == 30_000
     # 通常の質問は確かめない
-    await _finish(sessionmaker, r.json()["run_id"], 2)
-    assert (await c.post(f"/v1/threads/{tid}/runs", json={"query": "q"}, headers=ALICE)).status_code == 202
+    await _finish(sessionmaker, r.json()["run_id"], 3)
+    q = {"query": "q", "model_id": "cloud"}
+    assert (await c.post(f"/v1/threads/{tid}/runs", json=q, headers=ALICE)).status_code == 202

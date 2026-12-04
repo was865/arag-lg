@@ -32,7 +32,7 @@ describe("深く調べるの部品（specs/039）", () => {
             { text: "版を比べる", status: "done" },
             { text: "在庫と突き合わせる", status: "doing" },
           ],
-          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false },
+          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false, metered: true, seconds: 600 },
           delegates: 2,
           unfinished: [],
         }}
@@ -55,7 +55,7 @@ describe("深く調べるの部品（specs/039）", () => {
             { text: "版を比べる", status: "done" },
             { text: "在庫と突き合わせる", status: "todo" },
           ],
-          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false },
+          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false, metered: true, seconds: 600 },
           delegates: 0,
           unfinished: ["在庫と突き合わせる"],
         }}
@@ -72,6 +72,24 @@ describe("深く調べるの部品（specs/039）", () => {
     const progress = { plan: [{ text: "在庫と突き合わせる", status: "doing" as const }], budget: null, delegates: 0, unfinished: [] };
     expect(r(<DeepProgressPanel running progress={progress} />)).toContain('role="status"');
     expect(r(<DeepProgressPanel running={false} progress={progress} />)).not.toContain('role="status"');
+  });
+
+  it("ローカルのモデルは予算の割合でなく、経過と最大の時間を出す（specs/039 R28）", () => {
+    const now = Date.now();
+    const html = r(
+      <DeepProgressPanel
+        progress={{
+          plan: [],
+          budget: { limit: { seconds: 600, calls: 80 }, used: {}, fraction: 0, final: false, metered: false, seconds: 600 },
+          delegates: 0,
+          unfinished: [],
+          startedAt: now - 130_000,
+        }}
+      />,
+    );
+    expect(html).toContain("2:10");
+    expect(html).toContain("最大 10 分");
+    expect(html).not.toContain("予算");
   });
 
   it("勧めは種類ごとの文とボタンを出す", () => {

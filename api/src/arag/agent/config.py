@@ -88,6 +88,11 @@ class ModelSpec:
     api_key: str = field(default="", repr=False)
     source: str = "env"  # env / db
 
+    @property
+    def metered(self) -> bool:
+        """使った分だけ費用が掛かるか（specs/039 R28）。tags に "local" が無ければ従量とみなす（安全側）。"""
+        return "local" not in self.tags
+
     def build(self) -> BaseChatModel:
         return chat_model(self.model, base_url=self.base_url, kwargs=self.kwargs, api_key=self.api_key)
 

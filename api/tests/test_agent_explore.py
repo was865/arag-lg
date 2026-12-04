@@ -606,3 +606,20 @@ async def test_investigating_the_rest_happens_only_once() -> None:
     assert len(system_steps(custom, "plan_continue")) == 1
     assert system_steps(custom, "plan_unfinished")[0]["output"]["left"] == ["第3版を読む"]
     assert state["messages"][-1].text.startswith("二度目の回答")
+
+
+def test_budget_without_tokens_is_bounded_by_time_and_calls() -> None:
+    # ローカルのモデルはトークンの予算を持たない（費用が掛からない）。時間と呼び出し数だけ（R28）
+    b = DeepBudget(tokens=None, seconds=600, calls=80)
+    used = {"tokens": 10_000_000, "calls": 20, "started_at": 1000.0}
+    assert b.used_fraction(used, now=1060.0) == 0.25
+    assert "トークン" not in b.remaining_text(used, now=1060.0)
+    assert b.share(used, 0.5, now=1060.0).tokens is None
+
+
+def test_model_is_metered_unless_tagged_local() -> None:
+    from arag.agent.config import ModelSpec
+
+    assert not ModelSpec(id="g", label="g", model="openai:g", tags=("local",)).metered
+    assert ModelSpec(id="c", label="c", model="openai:c", tags=("cloud",)).metered
+    assert ModelSpec(id="x", label="x", model="openai:x").metered
