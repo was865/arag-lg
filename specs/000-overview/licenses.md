@@ -81,6 +81,8 @@
 | google/gemma-4-12B-it（会話・補助・文脈付与・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
 | google/gemma-4-26B-A4B-it（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/google/gemma-4-26B-A4B-it |
 | Qwen/Qwen3.6-35B-A3B（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.6-35B-A3B |
+| Qwen/Qwen4-35B-A3B（Mac 1 台の候補。2026-12-03 公開。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |
+| ggml-org/Qwen4-35B-A3B-GGUF（上の GGUF。Q4_K_M・mmproj・MTP） | モデル重み | — | Apache-2.0（元と同じ） | 2026-12-05 | https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF |
 | Qwen/Qwen3.8-27B（Mac 1 台の対照。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.8-27B |
 | llama.cpp（llama-server。Mac の推論、local-inference。製品に含めず HTTP で呼ぶ） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/ggml-org/llama.cpp |
 | llama-swap（Mac の推論の入口、local-inference） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/mostlygeek/llama-swap |

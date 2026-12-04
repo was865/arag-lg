@@ -90,6 +90,34 @@ local-inference の `rerank/server.py`（sentence-transformers 6.3・torch 2.15�
 - 点は変わらない。検索の 1 回が約 0.3 秒遅くなるが、会話のモデルの prefill（15〜40 秒）に比べれば小さい。
 - FastAPI は新しい版（0.165）がテレメトリ（OpenTelemetry）を積んでおり、要求のたびに落ちた。外へ出ない決まりにも合わないので Starlette だけで書いた。
 
+## 第 2 回の 1（2026-12-05）: Qwen4-35B-A3B
+
+2026-12-03 に公開（Apache-2.0）。MoE（35B・1 トークンあたり約 3.8B）+ n-gram の表（20.5B）+ MTP。注意は線形（Gated DeltaNet）3 層 + 疎（QSA）1 層の繰り返し。画像・ツール呼び出しに対応。
+Qwen3.6-35B-A3B の後継なので、候補を入れ替えた。
+
+- 版: llama.cpp 1.1.1-dev（commit 1579b0254、`qwen4_moe` の対応 PR #33626 は 12-03 に入った。Homebrew は 1.1.0 のままなので源から build）。
+- 重み: `ggml-org/Qwen4-35B-A3B-GGUF` の Q4_K_M（計 33GB。n-gram の表は IQ4_NL で、既定の `--lazy-mode auto` でディスクから必要なところだけ読む）・mmproj Q8_0・MTP Q4_0。
+- 起動: `-c 65536 -ngl 99 -np 1 -b 2048 -ub 2048 --jinja --spec-type draft-mtp --spec-draft-n-max 3`。思考は `chat_template_kwargs.enable_thinking=false` で切れる（`reasoning_content` は空）。
+
+| 項目 | Gemma 4 12B（第 1 回） | Qwen4-35B-A3B |
+|---|---|---|
+| 1.4 万トークンの最初のトークンまで | 17.6 秒 | 14.5 秒（`-ub 2048` で 12.9 秒） |
+| prefill（キャッシュなし） | 約 740 tok/s | 約 960 tok/s（`-ub 2048` で約 1,080。2.8 万・5.6 万トークンでも落ちない） |
+| 同じ頭で 2 回目（キャッシュ） | 0.36 秒 | **0.60 秒**（線形注意の層があってもキャッシュが効く） |
+| 生成（MTP あり） | 約 27〜30 tok/s | **約 66〜77 tok/s** |
+| ツール呼び出し | 正しい引数で呼ぶ | 正しい引数で呼ぶ |
+| 画像 + ツール | 受ける | 受ける |
+| 日本語に簡体字・英語が混ざる | 0 / 5 | **1 / 5**（「后」。同じ問いを 3 回: 「变形」の变・「gas」「leaks」が混ざった） |
+| 常駐のメモリ（RSS） | — | 起動直後 24.6GB → 5.6 万トークンの後 27.4GB |
+
+- prefill は Gemma 4 12B の約 1.4 倍にとどまる。期待した「数倍」ではない。最初の呼び出しの重さ（2 万トークンで約 19 秒）は残る。
+- 生成は 2 倍以上速い。キャッシュも効く。
+- **言語の混ざり**が気になる。ARag の system プロンプト（日本語で答える指示）の下でどうかは評価（harukaze_mix）で確かめる。
+  モデルの頁は非思考で `presence_penalty=1.5` を勧めるが、高くすると言語が混ざることがあるとも書いている（今回は 0）。
+- メモリは design §4 の会話のモデルの枠（約 23GB）を 4GB ほど超える。Docker（応用）を動かしたままでも swap は 42MB、空きは 24%。
+- MLX（oMLX）は n-gram の表を SSD に置く・専用の Metal の kernel があるとされるが、mlx-lm の公式の対応はまだ（第三者の oMLX は採らない）。
+
 ## 残り
 
-- 第 2 回: 候補 3 つ（Gemma 4 26B A4B・Qwen3.6-35B-A3B・Qwen3.8-27B）の GGUF を llama.cpp で同じように測る。KV の量子化（`--cache-type-k/v q8_0`）も比べる。
+- Qwen4-35B-A3B を ARag の会話のモデルにして harukaze_mix を回し、引用・事実網羅・言語の混ざりを Gemma 4 12B（GPU 機）と比べる。
+- 第 2 回の残り: Gemma 4 26B A4B・Qwen3.8-27Bの GGUF を llama.cpp で同じように測る。KV の量子化（`--cache-type-k/v q8_0`）も比べる。
