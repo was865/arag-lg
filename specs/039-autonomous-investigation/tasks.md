@@ -37,3 +37,6 @@
 - [x] T19 T15 の実行で見つけた深く調べるの空回りを直す: `table_query` が文書名・文書 ID も受ける・同じ呼び出しが 3 回続いたら回答を求める・ツールを外した後の空の応答は依頼を足してやり直す・`list_documents` が名前で 0 件のときは本文を探す道具を案内する（繰り返しの止めだけでは、名前に無い語を繰り返して資料 0 件のまま止まった）
   - テスト: `test_table_query_takes_a_document_name_or_id`・`test_repeating_the_same_call_ends_the_investigation_with_an_answer`・`test_empty_final_answer_is_retried_with_a_request_to_write`
 - [x] T18 `make lint test`・3100 で R1 の場面を 1 つずつ実際に質問して確かめ、ぎこちない点を報告する
+- [x] T20 計画の進み方を見せる（R24・R25）: 計画を直さないまま調べ続けたら更新を求める（`plan_stale`）・済まないまま回答したら記録する（`plan_unfinished`）・プロンプトで項目ごとに直すよう頼む・画面の計画を印と「済み n/m」にし、終わった後も畳んで残す
+  - テスト: `test_stale_plan_is_nudged_and_recorded`・`test_answer_with_unfinished_plan_is_recorded`・`deep.test.ts`・`deep.test.tsx`
+  - 3100 で確かめた: 報告の題は計画の更新 1 回 → 4 回（済み 2/4、最後の 2 項目は済まないまま回答し、そのことを記録した）

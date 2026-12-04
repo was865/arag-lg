@@ -474,3 +474,51 @@ async def test_notes_from_before_clarify_are_listed_in_the_next_turn() -> None:
     await run(agent, c2, "浜松")
     sys = model.calls[2][0].text
     assert "## 退避した結果（read_note で読める）" in sys and "note:1: search（query=SK-300）" in sys
+
+
+def system_steps(custom: list[Any], kind: str) -> list[dict[str, Any]]:
+    return [
+        e["step"]
+        for e in custom
+        if e["type"] == "step" and e["step"]["name"] == "system" and e["step"]["input"].get("kind") == kind
+    ]
+
+
+async def test_stale_plan_is_nudged_and_recorded() -> None:
+    # 計画を立てたあとツールを 2 回呼んでも計画を直さない → 次の呼び出しで更新を求め、記録に残す（039 R22）
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "todo"), ("第3版を読む", "todo")),
+            tool_call("search", query="a"),
+            tool_call("search", query="b"),
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "done")),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    _, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    assert "## 計画の更新" not in model.calls[2][0].text
+    assert "## 計画の更新" in model.calls[3][0].text
+    assert "## 計画の更新" not in model.calls[4][0].text
+    stale = system_steps(custom, "plan_stale")
+    assert len(stale) == 1 and stale[0]["input"]["rounds"] == 2
+    # 最後は計画が済んでいるので、残りの記録は出ない
+    assert system_steps(custom, "plan_unfinished") == []
+
+
+async def test_answer_with_unfinished_plan_is_recorded() -> None:
+    # 計画を直さないまま回答した → 済んでいない項目を記録に残す（画面はこれで「更新されなかった」と出す）
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "todo"), ("差を表にする", "doing")),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    _, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    left = system_steps(custom, "plan_unfinished")
+    assert len(left) == 1
+    assert left[0]["output"]["left"] == ["第3版を読む", "差を表にする"]
+    assert left[0]["input"]["plan_done"] == 1 and left[0]["input"]["plan_items"] == 3

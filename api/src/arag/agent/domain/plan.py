@@ -40,3 +40,25 @@ def render(plan: list[dict[str, Any]]) -> str:
 
 def counts(plan: list[dict[str, Any]]) -> dict[str, int]:
     return {s: sum(1 for it in plan if it["status"] == s) for s in STATUSES}
+
+
+# ツールの呼び出しがこの回数続いても計画を直さなければ、次の呼び出しで更新を求める（specs/039 R22）
+STALE_AFTER = 2
+
+
+def is_stale(plan: list[dict[str, Any]], rounds: int) -> bool:
+    """計画に済んでいない項目があり、最後の更新からツールを STALE_AFTER 回以上呼んだ。"""
+    return bool(unfinished(plan)) and rounds >= STALE_AFTER
+
+
+def stale_note(rounds: int) -> str:
+    return (
+        f"\n\n## 計画の更新\n\n計画を直さないまま、ツールを {rounds} 回呼びました。"
+        "済んだ項目を done、今調べている項目を doing、やめた項目を dropped にして、"
+        "update_plan を呼んでから続けてください。"
+    )
+
+
+def unfinished(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """済んでいない（まだ・調べ中の）項目。"""
+    return [it for it in plan if it["status"] in ("todo", "doing")]

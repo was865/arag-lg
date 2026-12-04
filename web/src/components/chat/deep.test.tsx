@@ -19,7 +19,7 @@ describe("深く調べるの部品（specs/039）", () => {
   });
 
   it("順番待ちのあいだは順番だけを出す", () => {
-    const html = r(<DeepProgressPanel progress={{ queue: 3, plan: [], budget: null, delegates: 0 }} />);
+    const html = r(<DeepProgressPanel progress={{ queue: 3, plan: [], budget: null, delegates: 0, unfinished: [] }} />);
     expect(html).toContain("順番待ち（3 番目）");
     expect(html).not.toContain("計画");
   });
@@ -34,14 +34,44 @@ describe("深く調べるの部品（specs/039）", () => {
           ],
           budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false },
           delegates: 2,
+          unfinished: [],
         }}
       />,
     );
-    expect(html).toContain("済み");
-    expect(html).toContain("調べ中");
+    expect(html).toContain("済み 1/2");
+    expect(html).toContain("在庫と突き合わせる");
+    expect(html).toContain('role="status"');
     expect(html).toContain("46%");
     expect(html).toContain('aria-valuenow="46"');
     expect(html).toContain("子の調査 2 件");
+  });
+
+  it("終わった後は済みの数を見出しに出して畳み、予算は出さない。済まなかった項目は知らせる", () => {
+    const html = r(
+      <DeepProgressPanel
+        running={false}
+        progress={{
+          plan: [
+            { text: "版を比べる", status: "done" },
+            { text: "在庫と突き合わせる", status: "todo" },
+          ],
+          budget: { limit: { tokens: 100 }, used: { tokens: 46 }, fraction: 0.46, final: false },
+          delegates: 0,
+          unfinished: ["在庫と突き合わせる"],
+        }}
+      />,
+    );
+    expect(html).toContain("済み 1/2");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("版を比べる");
+    expect(html).not.toContain("46%");
+    expect(html).toContain("1 項目は、モデルが済みにしないまま回答しました");
+  });
+
+  it("終わった後の調べ中の項目は回る輪にしない", () => {
+    const progress = { plan: [{ text: "在庫と突き合わせる", status: "doing" as const }], budget: null, delegates: 0, unfinished: [] };
+    expect(r(<DeepProgressPanel running progress={progress} />)).toContain('role="status"');
+    expect(r(<DeepProgressPanel running={false} progress={progress} />)).not.toContain('role="status"');
   });
 
   it("勧めは種類ごとの文とボタンを出す", () => {

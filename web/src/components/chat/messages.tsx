@@ -397,7 +397,9 @@ export function Transcript({
       {turns.map((turn, idx) => {
         const isLast = idx === turns.length - 1;
         const running = turn.status === "running";
-        const progress = running ? deepProgress(turn) : null;
+        // 深く調べるの計画: 実行中は今の様子、終わった後は畳んで残す（計画を立てたときだけ）
+        const deep = deepProgress(turn);
+        const progress = deep && (running || deep.plan.length > 0) ? deep : null;
         // 勧めは最後のターンにだけ出す（続けて聞く候補と同じ）
         const offer = onDeep && isLast && turn.status === "done" ? (turn.deepOffer ?? null) : null;
         // 先頭、または前ターンと暦日が変わったら日付セパレータを挿入。
@@ -443,7 +445,7 @@ export function Transcript({
                 expandedMap={expandedSteps}
                 onToggleStep={onToggleStep}
               />
-              {progress && <DeepProgressPanel progress={progress} />}
+              {progress && <DeepProgressPanel progress={progress} running={running} />}
               {offer === "suggest" && <DeepOffer kind="suggest" onDeep={() => onDeep?.(idx)} />}
               {(turn.answer.length > 0 || turn.streaming) && (
                 // 回答と根拠カード。幅が足りれば横に、足りなければ下に並べる（specs/025 R45）

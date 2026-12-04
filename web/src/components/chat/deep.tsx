@@ -1,7 +1,10 @@
 "use client";
 /** 深く調べる（specs/039）の画面の部品: 入力欄の切り替え・実行中の計画と予算・勧めの操作。 */
+import { useState } from "react";
+import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import type { DeepProgress, PlanItem } from "@/lib/chat/deep";
@@ -49,17 +52,54 @@ function DeepGlyph() {
   );
 }
 
-// 朱（accent）は引用・送信・選択中だけに使うので、計画の状態は濃淡で分ける（調べ中を濃く）
-const PLAN_TONE: Record<PlanItem["status"], "neutral" | "outline"> = {
-  todo: "outline",
-  doing: "neutral",
-  done: "outline",
-  dropped: "outline",
-};
+/** 計画の項目の印（Claude Code の作業一覧と同じ並び）: まだ＝空の丸・調べ中＝回る輪・済み＝印・やめた＝横線。
+ *  朱（accent）は引用・送信・選択中だけなので、色は使わず形と濃淡で分ける。 */
+function PlanMark({ status, label, live }: { status: PlanItem["status"]; label: string; live: boolean }) {
+  // 終わった後の「調べ中」は回さない（動いていないものを動いて見せない）。半分を塗った丸にする
+  if (status === "doing" && !live)
+    return (
+      <span
+        role="img"
+        aria-label={label}
+        className="mt-[3px] inline-flex h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-fg-2 bg-[linear-gradient(90deg,var(--fg-2)_50%,transparent_50%)]"
+      />
+    );
+  if (status === "doing")
+    return (
+      <span className="mt-[3px] inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+        <Spinner size="md" label={label} className="h-3.5 w-3.5" />
+      </span>
+    );
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={cn(
+        "mt-[3px] inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full",
+        status === "todo" && "border-[1.5px] border-divider-strong",
+        status === "done" && "bg-fg-2 text-surface",
+        status === "dropped" && "text-muted-2",
+      )}
+    >
+      {status === "done" && <Icon name="check" size={10} />}
+      {status === "dropped" && <span className="h-[1.5px] w-2 rounded-full bg-current" />}
+    </span>
+  );
+}
 
-/** 実行中の計画・予算・子の調査・順番（記録から組み立てた DeepProgress を見せる）。 */
-export function DeepProgressPanel({ progress, className }: { progress: DeepProgress; className?: string }) {
+/** 深く調べるの計画・予算・子の調査・順番（記録から組み立てた DeepProgress を見せる）。
+ *  実行中は開いて今の計画と予算を出し、終わった後は「済み n/m」の見出しに畳んで回答の上に残す（specs/039 R7・R22）。 */
+export function DeepProgressPanel({
+  progress,
+  running = true,
+  className,
+}: {
+  progress: DeepProgress;
+  running?: boolean;
+  className?: string;
+}) {
   const { t } = useT();
+  const [open, setOpen] = useState(false);
   if (progress.queue != null) {
     return (
       <div className={cn("card-sunken flex items-center gap-2 px-3.5 py-2.5 text-footnote text-muted", className)} aria-live="polite">
@@ -68,34 +108,65 @@ export function DeepProgressPanel({ progress, className }: { progress: DeepProgr
       </div>
     );
   }
-  const b = progress.budget;
+  const b = running ? progress.budget : null;
+  const plan = progress.plan;
+  const done = plan.filter((it) => it.status === "done").length;
+  const live = plan.filter((it) => it.status !== "dropped").length;
+  const shown = running || open;
+  const count = plan.length > 0 && (
+    <span className="font-mono text-caption text-muted">{interpolate(t.chat.deepPlanCount, { done: String(done), total: String(live) })}</span>
+  );
   return (
     <div className={cn("card-sunken flex flex-col gap-2.5 px-3.5 py-3", className)} data-testid="deep-progress">
-      <div className="flex items-center gap-2">
-        <span className="eyebrow">{t.chat.deepPlan}</span>
-        <div className="min-w-0 flex-1" />
-        {progress.delegates > 0 && <Badge>{interpolate(t.chat.deepDelegates, { n: String(progress.delegates) })}</Badge>}
-      </div>
-      {progress.plan.length ? (
-        <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {progress.plan.map((it, i) => (
-            <li key={i} className="flex items-start gap-2 text-footnote leading-[1.5]">
-              <Badge tone={PLAN_TONE[it.status]} className="mt-px w-[52px] justify-center">
-                {t.chat.planStatus[it.status] ?? it.status}
-              </Badge>
-              <span className={cn("min-w-0 break-words", it.status === "done" || it.status === "dropped"
-                    ? "text-muted line-through decoration-divider-strong"
-                    : it.status === "doing"
-                      ? "font-medium text-fg"
-                      : "text-fg-2")}>
-                {it.text}
-              </span>
-            </li>
-          ))}
-        </ol>
+      {running ? (
+        <div className="flex items-center gap-2">
+          <span className="eyebrow">{t.chat.deepPlan}</span>
+          {count}
+          <div className="min-w-0 flex-1" />
+          {progress.delegates > 0 && <Badge>{interpolate(t.chat.deepDelegates, { n: String(progress.delegates) })}</Badge>}
+        </div>
       ) : (
-        <div className="text-footnote text-muted">{t.chat.deepPlanEmpty}</div>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="-mx-1 flex items-center gap-2 rounded-control border-0 bg-transparent px-1 text-left hover:bg-divider"
+        >
+          <span className="eyebrow">{t.chat.deepPlan}</span>
+          {count}
+          <div className="min-w-0 flex-1" />
+          <Icon name="chevronDown" size={12} className={cn("text-muted transition-transform", open && "rotate-180")} />
+        </button>
       )}
+      {!running && progress.unfinished.length > 0 && (
+        <div className="text-caption text-muted">{interpolate(t.chat.deepPlanUnfinished, { n: String(progress.unfinished.length) })}</div>
+      )}
+      {shown &&
+        (plan.length ? (
+          <ol className="m-0 flex list-none flex-col gap-1.5 p-0" aria-live={running ? "polite" : undefined}>
+            {plan.map((it, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-footnote leading-[1.5]">
+                <PlanMark status={it.status} label={t.chat.planStatus[it.status] ?? it.status} live={running} />
+                <span
+                  className={cn(
+                    "min-w-0 break-words",
+                    it.status === "done"
+                      ? "text-muted"
+                      : it.status === "dropped"
+                        ? "text-muted-2 line-through decoration-divider-strong"
+                        : it.status === "doing"
+                          ? "font-medium text-fg"
+                          : "text-fg-2",
+                  )}
+                >
+                  {it.text}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          running && <div className="text-footnote text-muted">{t.chat.deepPlanEmpty}</div>
+        ))}
       {b && (
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between text-caption text-muted">

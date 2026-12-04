@@ -21,6 +21,8 @@ export interface DeepProgress {
   budget: DeepBudgetView | null;
   /** 動いている子の調査の数 */
   delegates: number;
+  /** 済みにならないまま回答した項目（plan_unfinished の記録。specs/039 R22） */
+  unfinished: string[];
 }
 
 const STATUSES = new Set(["todo", "doing", "done", "dropped"]);
@@ -60,11 +62,15 @@ export function deepProgress(turn: Turn): DeepProgress | null {
   let plan: PlanItem[] = [];
   let budget: DeepBudgetView | null = null;
   let delegates = 0;
+  let unfinished: string[] = [];
   for (const s of turn.steps) {
     if (s.parentId) continue;
     if (s.name === "update_plan") plan = planOf(s) ?? plan;
     budget = budgetOf(s) ?? budget;
     if (s.name === "delegate" && s.status === "running") delegates += 1;
+    if (s.name === "system" && s.input?.kind === "plan_unfinished" && Array.isArray(s.output?.left)) {
+      unfinished = (s.output.left as unknown[]).filter((x): x is string => typeof x === "string");
+    }
   }
-  return { queue: turn.queuePosition, plan, budget, delegates };
+  return { queue: turn.queuePosition, plan, budget, delegates, unfinished };
 }

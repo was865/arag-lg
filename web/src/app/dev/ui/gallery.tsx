@@ -542,7 +542,7 @@ function DeepSamples() {
         <DeepToggle on onChange={() => {}} />
         <DeepToggle on={false} onChange={() => {}} disabled />
       </div>
-      <DeepProgressPanel progress={{ queue: 2, plan: [], budget: null, delegates: 0 }} />
+      <DeepProgressPanel progress={{ queue: 2, plan: [], budget: null, delegates: 0, unfinished: [] }} />
       <DeepProgressPanel
         progress={{
           plan: [
@@ -553,6 +553,7 @@ function DeepSamples() {
           ],
           budget: { limit: { tokens: 200000 }, used: { tokens: 92000 }, fraction: 0.46, final: false },
           delegates: 2,
+          unfinished: [],
         }}
       />
       <DeepProgressPanel
@@ -560,6 +561,33 @@ function DeepSamples() {
           plan: [{ text: "まとめる", status: "doing" }],
           budget: { limit: { tokens: 200000 }, used: { tokens: 176000 }, fraction: 0.88, final: true },
           delegates: 0,
+          unfinished: [],
+        }}
+      />
+      {/* 終わった後（回答の上に畳んで残す）。済まなかった項目があるときは知らせる */}
+      <DeepProgressPanel
+        running={false}
+        progress={{
+          plan: [
+            { text: "第 2 版と第 3 版の手順書を比べる", status: "done" },
+            { text: "変わったトルク値を部品台帳と突き合わせる", status: "done" },
+            { text: "旧点検表の確認", status: "dropped" },
+          ],
+          budget: null,
+          delegates: 0,
+          unfinished: [],
+        }}
+      />
+      <DeepProgressPanel
+        running={false}
+        progress={{
+          plan: [
+            { text: "保全システムの点検記録を抜き出す", status: "done" },
+            { text: "課題の管理で関連する課題を探す", status: "todo" },
+          ],
+          budget: null,
+          delegates: 0,
+          unfinished: ["課題の管理で関連する課題を探す"],
         }}
       />
       <DeepOffer kind="suggest" onDeep={() => {}} />

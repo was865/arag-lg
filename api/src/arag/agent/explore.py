@@ -100,6 +100,45 @@ def explore_prompt(
     return f"{head}{hint}\n\n{shared}"
 
 
+def rounds_since_plan(msgs: list[AnyMessage]) -> int:
+    """最後に計画を直してから、ツールを呼んだモデルの応答の数（計画を一度も立てていなければ 0）。"""
+    rounds, seen = 0, False
+    for m in msgs:
+        if not isinstance(m, AIMessage) or not m.tool_calls:
+            continue
+        if any(tc["name"] == "update_plan" for tc in m.tool_calls):
+            rounds, seen = 0, True
+        elif seen:
+            rounds += 1
+    return rounds
+
+
+def record_plan_stale(emit: Any, calls: int, rounds: int, plan: list[dict[str, Any]]) -> None:
+    c = plan_rules.counts(plan)
+    record_system(
+        emit,
+        f"system-plan-stale-{calls}",
+        "plan_stale",
+        "計画の更新を求めた",
+        f"計画を直さないままツールを {rounds} 回呼んだため、済んだ項目を更新するよう求めた",
+        input={"rounds": rounds, "plan_done": c["done"], "plan_items": len(plan)},
+        output={"note": plan_rules.stale_note(rounds).strip()},
+    )
+
+
+def record_plan_unfinished(emit: Any, plan: list[dict[str, Any]], left: list[dict[str, Any]]) -> None:
+    c = plan_rules.counts(plan)
+    record_system(
+        emit,
+        "system-plan-unfinished",
+        "plan_unfinished",
+        "計画が済まないまま回答",
+        f"計画 {len(plan)} 項目のうち {len(left)} 項目が済みにならないまま、回答を書いた",
+        input={"plan_done": c["done"], "plan_dropped": c["dropped"], "plan_items": len(plan)},
+        output={"left": [it["text"] for it in left]},
+    )
+
+
 def _today(base: str) -> str:
     # system_prompt が書いた日付をそのまま使う（同じ時刻の表記にそろえる）
     mark = "今日は "
@@ -132,7 +171,14 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         overrides: dict[str, Any] = {"messages": compact}
         if (tools := usable_tools(ctx, emit, request.tools, first)) is not None:
             overrides["tools"] = tools
-        prompt = explore_prompt(ctx, state.get("understanding"), state.get("plan"), state.get("notes"))
+        plan = list(state.get("plan") or [])
+        prompt = explore_prompt(ctx, state.get("understanding"), plan, state.get("notes"))
+        rounds = rounds_since_plan(msgs[start:])
+        if plan_rules.is_stale(plan, rounds) and not (ctx.stats.budget_final or ctx.stats.repeat_final):
+            # 計画を直さないまま調べ続けている: 更新を求める（続くあいだ毎回。記録は続き始めの 1 度）
+            prompt += plan_rules.stale_note(rounds)
+            if rounds == plan_rules.STALE_AFTER:
+                record_plan_stale(emit, calls, rounds, plan)
         req = request.override(system_message=SystemMessage(prompt), **overrides)
         t0 = time.perf_counter()
         response = await handler(req)
@@ -155,6 +201,10 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
             if not ok:
                 ctx.stats.empty_failed = True
             record_empty(ctx, emit, {**detail, "retried": True}, {"result": "retried_ok" if ok else "failed"})
+        if isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last):
+            # 回答を書いた: 計画に済んでいない項目が残っていれば記録に残す（画面は「更新されなかった」と出す）
+            if left := plan_rules.unfinished(plan):
+                record_plan_unfinished(emit, plan, left)
         return response
 
 

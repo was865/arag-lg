@@ -30,6 +30,18 @@ describe("deepProgress（specs/039）", () => {
     expect(p.delegates).toBe(1);
   });
 
+  it("計画が済まないまま回答した記録から、残った項目を拾う（specs/039 R22）", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [
+        step({ id: "p1", name: "update_plan", output: { plan: [{ text: "a", status: "done" }, { text: "b", status: "todo" }] } }),
+        step({ id: "u", input: { kind: "plan_unfinished" }, output: { left: ["b"] } }),
+      ],
+    };
+    expect(deepProgress(t)!.unfinished).toEqual(["b"]);
+    expect(deepProgress({ ...t, steps: t.steps.slice(0, 1) })!.unfinished).toEqual([]);
+  });
+
   it("順番を待っている間は順番を出し、始まったら消す", () => {
     let t = newTurn("q");
     t = applyEvent(t, { type: "run.queued", position: 2 });
