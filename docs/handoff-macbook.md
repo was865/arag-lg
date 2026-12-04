@@ -6,8 +6,7 @@
 
 ## 1. 今の状態
 
-- ブランチは `main` と `legacy/ui-v1`（作り直す前の画面。消さない）だけ。作業中のブランチは無い。main は origin と一致し、CI は通っている（`85eba5a` まで）。
-- `legacy/ui-v1` は今の Mac のローカルにしか無い（origin に無い）。中身は main の祖先なので失われはしないが、名前を残すなら push する（ユーザーに確かめる）。
+- ブランチは `main` だけ。作業中のブランチは無い。`legacy/ui-v1`（作り直す前の画面）はユーザーの判断で消した（中身は main の祖先）。CI は `85eba5a` まで通っている。
 - 直近の作業（specs/039 の R27〜R30 まで）: 深く調べるの計画の進み方・予算を「上限」と「費用」に分ける（ローカルのモデルは時間で見せる）・やめた項目の理由・
   「見られなかったもの」・技術の用語を無理に訳さない、など。詳しくは `git log` と `specs/039-autonomous-investigation/`。
 - 製品のデモ動画は完成（`.devdata/demo/film/arag-demo.ja.mp4`・`.srt`・章の一覧）。手順は dotfiles の skill `demo-film`。
@@ -23,7 +22,7 @@
 | `devdata.tgz` | `.devdata/`（デモの録画・台本・音声。node_modules は除いた） | リポジトリの直下で `tar xzf`。録画を使うなら `cd .devdata/demo/rec && npm i` |
 | `claude-memory/` | Claude Code の auto memory | 下の 5 |
 
-**`.env` は束に入れていない。** 値（API キー・`BETTER_AUTH_SECRET`・`ARAG_SECRET_KEY`・`ARAG_FORWARD_SECRET`・テスト用アカウント）は、ユーザーが今の Mac から直接コピーする。
+**`.env` は束に入れていない。** 値（API キー・`BETTER_AUTH_SECRET`・`ARAG_SECRET_KEY`・`ARAG_FORWARD_SECRET`・テスト用アカウント）は、ユーザーの指示でセッション間のメッセージで別に送った。
 `.tmp/env.bak-*` は古い `.env` の控えなので移さない。値を出力・コミットしない決まりは変わらない。
 
 ## 3. 移した先での手順
@@ -32,7 +31,7 @@
 # 1) 取得と依存（Docker Desktop・uv・pnpm・Node は先に入れる）
 git clone https://github.com/was865/arag-lg.git ~/Documents/Projects/playground/arag-lg
 cd ~/Documents/Projects/playground/arag-lg
-cp <今の Mac から運んだ>/.env .env
+# .env は別に受け取ったものを置く（chmod 600）
 make setup
 
 # 2) git で無視するだけのもの（今の Mac の .git/info/exclude と同じにする）

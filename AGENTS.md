@@ -103,5 +103,5 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 
 - 作業は main（小さな変更）か `feat/<名前>`。main の push はユーザーの了承を得てから。
 - GPU 機（Windows）からは push しない。変更は Mac で入れて push し、Windows は pull する。
-- `legacy/ui-v1` は作り直す前の画面（2026-11-12 まで）。消さない。
+- 作り直す前の画面（2026-11-12 まで）のブランチ `legacy/ui-v1` は 2026-12-04 に消した（中身は main の履歴にある）。
 - `.env` の値（API キー・`BETTER_AUTH_SECRET`・`ARAG_SECRET_KEY`・`ARAG_FORWARD_SECRET`・テスト用アカウント）は出力・コミットしない。
