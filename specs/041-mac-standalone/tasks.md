@@ -3,7 +3,7 @@
 状態: 草案（2026-12-04）。要件の承認を待つ。T2 の結果で Q1・Q2 を決めてから T3 以降に進む。T2 の試しの道具も local-inference に置く。
 
 - [x] T0 移行: 今の Mac から volume・git の外のファイル・auto memory を戻し、GPU 機の推論で 3100 から質問に出典つきで答えることを確かめる（2026-12-04）
-- [ ] T1 ライセンスの確認（llama.cpp・llama-swap・mlx-lm・docling-serve・候補の重み）と `licenses.md` — R4
+- [x] T1 ライセンスの確認（llama.cpp・llama-swap・mlx-lm・docling-serve・候補の重み）と `licenses.md` — R4
 - [ ] T2 試し: 候補 4 つ × 引擎 2 つの速さ・画像とツール・日本語、embed / rerank の合わせ → `trial.md`。Q1・Q2 を決める — R16・R18
 - [ ] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
 - [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5

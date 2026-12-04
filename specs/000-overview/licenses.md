@@ -78,6 +78,13 @@
 | Qwen/Qwen2.5-VL-7B-Instruct-AWQ（図の説明、自前構成の既定。specs/016） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct-AWQ |
 | Qwen/Qwen3-VL-8B-Instruct-FP8（図の説明の代替） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-FP8 |
 | vllm/vllm-openai（GPU 機、profile llm） | コンテナ | v0.32.0 | Apache-2.0 | 2026-11-09 | https://github.com/vllm-project/vllm |
+| google/gemma-4-12B-it（会話・補助・文脈付与・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
+| google/gemma-4-26B-A4B-it（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/google/gemma-4-26B-A4B-it |
+| Qwen/Qwen3.6-35B-A3B（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.6-35B-A3B |
+| Qwen/Qwen3.8-27B（Mac 1 台の対照。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.8-27B |
+| llama.cpp（llama-server。Mac の推論、local-inference。製品に含めず HTTP で呼ぶ） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/ggml-org/llama.cpp |
+| llama-swap（Mac の推論の入口、local-inference） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/mostlygeek/llama-swap |
+| mlx / mlx-lm（Mac の推論の候補、local-inference） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/ml-explore/mlx-lm |
 | Odoo 18 Community（評価・デモ用の外部の ERP。製品に含めず JSON-RPC で呼ぶだけ。specs/033 R26・decisions.md §17） | コンテナ | 18.0 | LGPL-3.0 | 2026-11-20 | https://github.com/odoo/odoo |
 | PostgreSQL（Odoo 専用、profile erp） | コンテナ | 16 系 | PostgreSQL | 2026-11-20 | https://www.postgresql.org/about/licence/ |
 | mcp / pyjwt / uvicorn / httpx / pyyaml（ERP の MCP サーバ `mcp/erp/`） | Python | 1.30.0 / 2.10 系 / 0.31 系 / 0.28 系 / 6.0 系 | MIT / MIT / BSD-3-Clause / BSD-3-Clause / MIT | 2026-11-20 | https://pypi.org/project/mcp/ |
