@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { ScopePicker } from "@/components/chat/scope-picker";
+import { composerToolBtn } from "@/components/chat/composer-classes";
 import { SystemsChip } from "@/components/chat/systems-chip";
 import { DeepToggle } from "@/components/chat/deep";
 import { Popover, PopoverContent, PopoverTrigger, PopoverOption } from "@/components/ui/popover";
@@ -176,7 +177,7 @@ export function Composer({
   const submitState = composerSubmitState({ value, attachments, running, hasImage: Boolean(image), modelLoading });
   const pending = submitState.pending || imageBusy;
   const canSubmit = submitState.canSubmit && !imageBusy;
-  const toolBtn = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border-0 bg-transparent px-2 text-footnote font-medium text-muted hover:bg-divider hover:text-fg max-md:h-8";
+  const toolBtn = composerToolBtn;
 
   // 追加条件チップ: 末尾に snippet を追記し、カーソルを末尾へ置いてフォーカス。
   const insertSnippet = (snippet: string) => {
@@ -352,6 +353,8 @@ export function Composer({
               </ScopePicker>
             </>
           )}
+          {/* 社内システム: 検索範囲の隣（どこから答えを探すか）。押すと 1 件ずつの状態 */}
+          <SystemsChip running={running} />
           {/* 书式ヒント（空白态・agents）: 識別码アイコン + 対応する入力種別。 */}
           {showLeadingHint && (
             <span className="inline-flex h-7 min-w-0 shrink items-center gap-1.5 rounded-control px-2 text-footnote font-medium text-muted-2 max-md:hidden">
@@ -399,7 +402,6 @@ export function Composer({
             </>
           )}
           <div className="min-w-0 flex-1" />
-          <SystemsChip running={running} />
           {onDeepChange && <DeepToggle on={deep} onChange={onDeepChange} disabled={running} />}
           {hasInlineModelPicker ? (
             <ModelPicker

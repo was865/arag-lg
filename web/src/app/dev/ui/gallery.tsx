@@ -27,6 +27,7 @@ import { SystemCallView } from "@/components/chat/tool-steps/system-call";
 import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
 import { TimeCompare } from "@/components/chat/time-compare";
+import { SystemsChipView } from "@/components/chat/systems-chip";
 import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
 import { changeViews } from "@/lib/chat/system-changes";
 import type { Source } from "@/lib/types";
@@ -499,6 +500,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </Card>
       </Block>
 
+      <Block title="社内システムの札（入力欄の検索範囲の隣。押すと 1 件ずつの状態。specs/033 R19）">
+        <SystemsChipSamples />
+      </Block>
       <Block title="深く調べる（入力欄の切り替え・実行中の計画と予算・順番待ち・勧め。specs/039）">
         <DeepSamples />
       </Block>
@@ -569,6 +573,26 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
     <div className="flex flex-col gap-3">
       <h2 className="m-0 text-footnote font-semibold text-muted">{title}</h2>
       {children}
+    </div>
+  );
+}
+
+const CHIP_AT = "2026-12-04T03:00:00Z";
+const chipSystems = (states: ("ok" | "slow" | "down")[]) =>
+  (["ERP（Odoo）", "保全", "名簿", "課題"] as const).map((label, i) => ({
+    name: `s${i}`,
+    label,
+    state: states[i],
+    ms: states[i] === "slow" ? 2400 : 40 + i * 5,
+    checked_at: CHIP_AT,
+  }));
+
+function SystemsChipSamples() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <SystemsChipView systems={chipSystems(["ok", "ok", "ok", "ok"])} />
+      <SystemsChipView systems={chipSystems(["ok", "slow", "ok", "ok"])} />
+      <SystemsChipView systems={chipSystems(["down", "ok", "ok", "ok"])} />
     </div>
   );
 }
