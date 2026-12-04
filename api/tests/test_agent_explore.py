@@ -242,6 +242,7 @@ async def test_update_plan_is_kept_in_state_and_shown_every_call() -> None:
             plan_call(("第2版を読む", "todo"), ("第3版を読む", "todo")),
             plan_call(("第2版を読む", "done"), ("第3版を読む", "doing"), ("差を表にする", "todo")),
             AIMessage(content="違いは 3 点です"),
+            AIMessage(content="違いは 3 点です"),
         )
     )
     agent = build_agent(model, checkpointer=InMemorySaver())
@@ -270,6 +271,8 @@ async def test_answer_to_deep_clarify_continues_deep_with_plan() -> None:
         messages=script(
             plan_call(("拠点を確かめる", "doing")),
             tool_call("ask_user", question="どの拠点ですか？", options=["浜松", "ペナン"]),
+            AIMessage(content="浜松の規程をまとめました"),
+            # 計画が済まないまま回答したので、調べ残しを求められ、もう一度回答する（R27）
             AIMessage(content="浜松の規程をまとめました"),
         )
     )
@@ -514,6 +517,7 @@ async def test_answer_with_unfinished_plan_is_recorded() -> None:
         messages=script(
             plan_call(("第2版を読む", "done"), ("第3版を読む", "todo"), ("差を表にする", "doing")),
             AIMessage(content="違いは 3 点です"),
+            AIMessage(content="違いは 3 点です"),
         )
     )
     agent = build_agent(model, checkpointer=InMemorySaver())
@@ -531,6 +535,7 @@ async def test_unfinished_plan_is_closed_by_asking_the_utility_model() -> None:
         messages=script(
             plan_call(("第2版を読む", "done"), ("第3版を読む", "doing"), ("旧版を読む", "todo")),
             tool_call("search", query="第3版"),
+            AIMessage(content="違いは 3 点です"),
             AIMessage(content="違いは 3 点です"),
         )
     )
@@ -562,3 +567,42 @@ async def test_closing_the_plan_ignores_unknown_ids_and_bad_json() -> None:
     assert plan_rules.parse_close('説明 {"done": [2]} です') == [2]
     assert plan_rules.parse_close("わかりません") is None
     assert plan_rules.parse_close('{"done": ["x", 2]}') == [2]
+
+
+async def test_unfinished_plan_is_investigated_before_answering() -> None:
+    # 調べ残しのまま回答を書いた → 予算があれば回答を採らず、残りを調べてから書くよう求める（R27）
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "todo")),
+            AIMessage(content="書きかけの回答"),
+            tool_call("search", query="第3版"),
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "done")),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    cont = system_steps(custom, "plan_continue")
+    assert len(cont) == 1 and cont[0]["output"]["left"] == ["第3版を読む"]
+    assert "## 調べ残し" in model.calls[2][0].text and "第3版を読む" in model.calls[2][0].text
+    # 採らなかった回答は履歴に残さない
+    assert all(m.text != "書きかけの回答" for m in state["messages"])
+    assert state["messages"][-1].text.startswith("違いは 3 点です")
+    assert system_steps(custom, "plan_unfinished") == []
+
+
+async def test_investigating_the_rest_happens_only_once() -> None:
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "done"), ("第3版を読む", "todo")),
+            AIMessage(content="一度目の回答"),
+            AIMessage(content="二度目の回答"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    assert len(system_steps(custom, "plan_continue")) == 1
+    assert system_steps(custom, "plan_unfinished")[0]["output"]["left"] == ["第3版を読む"]
+    assert state["messages"][-1].text.startswith("二度目の回答")

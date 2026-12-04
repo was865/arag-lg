@@ -50,6 +50,8 @@ class RunStats:
     duplicate_streak: int = 0
     # 深く調べるで、同じ呼び出しを続けて繰り返したので、ツールを外して回答を求めた
     repeat_final: bool = False
+    # 深く調べるで、調べ残しのまま書いた回答を採らず、残りを調べるよう求めた（specs/039 R27。ターンに 1 度）
+    plan_continued: bool = False
     # 子の調査（specs/039 R9）が使ったトークンとツールの呼び出し数。親の予算と利用量に足す
     # （子は親のストリームの外で動くので、runner のトークンの集計に入らない）
     child_tokens_in: int = 0

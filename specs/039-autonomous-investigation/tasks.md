@@ -43,3 +43,5 @@
 - [x] T21 計画を閉じる（R26）: 済まないまま回答したら、補助モデルにツールの記録と突き合わせて済んだ項目だけを済みにする（`plan_close`）・「回答を書く」を計画に入れない
   - テスト: `test_unfinished_plan_is_closed_by_asking_the_utility_model`・`test_closing_the_plan_ignores_unknown_ids_and_bad_json`・`deep.test.ts`
   - 3100 で確かめた: 報告の題は済み 3/4（更新を求めたあとモデルが直した。残りの 1 項目は検索語が違い、閉じる確認でも済みにならなかった）
+- [x] T22 調べ残しを調べてから回答する（R27）: 閉じた後も調べ残しがあれば、回答を採らずに残りを調べるよう求める（ターンに 1 度、予算とツールを外した後は求めない）
+  - テスト: `test_unfinished_plan_is_investigated_before_answering`・`test_investigating_the_rest_happens_only_once`

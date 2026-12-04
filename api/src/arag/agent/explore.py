@@ -128,7 +128,7 @@ def record_plan_stale(emit: Any, calls: int, rounds: int, plan: list[dict[str, A
 
 
 async def close_unfinished(
-    ctx: RunContext, emit: Any, msgs: list[AnyMessage], plan: list[dict[str, Any]]
+    ctx: RunContext, emit: Any, msgs: list[AnyMessage], plan: list[dict[str, Any]], calls: int
 ) -> list[dict[str, Any]]:
     """済んでいない項目を、補助モデルにツールの記録と突き合わせて締める。補助モデルが無い・子の調査では締めない。"""
     model = ctx.utility_model
@@ -140,7 +140,7 @@ async def close_unfinished(
     names = [it["text"] for it in left if got.done and it["id"] in got.done]
     record_system(
         emit,
-        "system-plan-close",
+        f"system-plan-close-{calls}",
         "plan_close",
         "計画を閉じた",
         (
@@ -157,11 +157,31 @@ async def close_unfinished(
     return closed
 
 
-def record_plan_unfinished(emit: Any, plan: list[dict[str, Any]], left: list[dict[str, Any]]) -> None:
+def can_continue(ctx: RunContext) -> bool:
+    """調べ残しを調べに戻れるか: ターンに 1 度・予算や繰り返しでツールを外していない・子の調査でない。"""
+    st = ctx.stats
+    return not (st.plan_continued or st.budget_final or st.repeat_final or ctx.child)
+
+
+def record_plan_continue(emit: Any, left: list[dict[str, Any]], draft_chars: int, calls: int) -> None:
+    record_system(
+        emit,
+        f"system-plan-continue-{calls}",
+        "plan_continue",
+        "調べ残しを調べに戻った",
+        f"計画の {len(left)} 項目を調べないまま回答を書いたため、回答を採らず、残りを調べるよう求めた",
+        input={"draft_chars": draft_chars},
+        output={"left": [it["text"] for it in left], "note": plan_rules.continue_note(left).strip()},
+    )
+
+
+def record_plan_unfinished(
+    emit: Any, plan: list[dict[str, Any]], left: list[dict[str, Any]], calls: int
+) -> None:
     c = plan_rules.counts(plan)
     record_system(
         emit,
-        "system-plan-unfinished",
+        f"system-plan-unfinished-{calls}",
         "plan_unfinished",
         "計画が済まないまま回答",
         f"計画 {len(plan)} 項目のうち {len(left)} 項目が済みにならないまま、回答を書いた",
@@ -234,11 +254,26 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
             record_empty(ctx, emit, {**detail, "retried": True}, {"result": "retried_ok" if ok else "failed"})
         answered = isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last)
         if answered and plan_rules.unfinished(plan):
-            # 回答を書いた: 済んでいない項目が残っていれば、補助モデルに呼んだツールと突き合わせて
-            # 締め（R26）、それでも残った項目を記録に残す（画面は「済みにならなかった」と出す）
-            closed = await close_unfinished(ctx, emit, msgs[start:], plan)
-            if left := plan_rules.unfinished(closed):
-                record_plan_unfinished(emit, closed, left)
+            # 回答を書いた: 済んでいない項目が残れば、補助モデルに呼んだツールと突き合わせて締める（R26）
+            closed = await close_unfinished(ctx, emit, msgs[start:], plan, calls)
+            left = plan_rules.unfinished(closed)
+            if left and can_continue(ctx):
+                # 予算があれば、この回答は採らず、残りを調べてから書くよう求める（R27。ターンに 1 度）
+                ctx.stats.plan_continued = True
+                record_plan_continue(emit, left, len(last.text) if last is not None else 0, calls)
+                t0 = time.perf_counter()
+                text = req.system_message.text if req.system_message is not None else ""
+                response = await handler(
+                    req.override(system_message=SystemMessage(text + plan_rules.continue_note(left)))
+                )
+                last = cast(AnyMessage | None, response.result[-1] if response.result else None)
+                record_model_call(ctx, emit, t0, last)
+                if isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last):
+                    # 調べずにまた回答を書いた: それを採り、残りを記録する
+                    record_plan_unfinished(emit, closed, left, calls)
+            elif left:
+                # それでも残った項目を記録に残す（画面は「調べたことを確かめられないまま」と出す）
+                record_plan_unfinished(emit, closed, left, calls)
             if closed != plan:
                 return ExtendedModelResponse(response, Command(update={"plan": closed}))
         return response

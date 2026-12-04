@@ -89,3 +89,12 @@ def parse_close(text: str) -> list[int] | None:
     if not isinstance(done, list):
         return None
     return [n for n in done if isinstance(n, int) and not isinstance(n, bool)]
+
+
+def continue_note(left: list[dict[str, Any]]) -> str:
+    """調べ残しのまま回答を書いたときに、回答の前に残りを調べるよう求める文（specs/039 R27）。"""
+    items = "\n".join(f"- {it['text']}" for it in left)
+    return (
+        "\n\n## 調べ残し\n\n回答を書く前に、計画の次の項目がまだ調べられていません。"
+        f"ツールで調べ、計画を直してから回答を書いてください（今は回答を書かない）。\n{items}"
+    )
