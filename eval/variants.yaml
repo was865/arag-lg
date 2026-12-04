@@ -17,6 +17,8 @@ models:
   ja-bge-reranker-v2-m3: {url_env: ARAG_EVAL_MAC_JA_BGE_RERANK_URL, model: ja-bge-reranker-v2-m3, provider: cohere}
   qwen3-reranker-0.6b: {url_env: ARAG_EVAL_MAC_QWEN3_06B_RERANK_URL, model: qwen3-reranker-0.6b, provider: cohere}
   qwen3-reranker-4b: {url_env: ARAG_EVAL_MAC_QWEN3_4B_RERANK_URL, model: qwen3-reranker-4b, provider: cohere}
+  # ruri を sentence-transformers（MPS）で出す local-inference の rerank/server.py（Q2 の決定）
+  mac-ruri-reranker: {url_env: ARAG_EVAL_MAC_RURI_RERANK_URL, model: cl-nagoya/ruri-v3-reranker-310m, provider: cohere}
 
 variants:
   default:
@@ -38,6 +40,7 @@ variants:
   mac_ja_bge_rerank: {base: default, reranker: ja-bge-reranker-v2-m3}
   mac_qwen3_rerank_06b: {base: default, reranker: qwen3-reranker-0.6b}
   mac_qwen3_rerank_4b: {base: default, reranker: qwen3-reranker-4b}
+  mac_ruri_rerank: {base: default, reranker: mac-ruri-reranker}
   rerank_cap1000: {base: default, rerank_max_chars: 1000}
   rerank_cap2000: {base: default, rerank_max_chars: 2000}
   en_stem: {base: default, sparse_en_stem: true}

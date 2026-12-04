@@ -62,7 +62,34 @@ ruri を llama.cpp で動かせないので、llama.cpp で動く rerank のモ�
   ruri は ModernBERT-Ja（約 3 億パラメータ）でメモリの心配は無い。llama.cpp・Ollama（中身は llama.cpp）では語彙を変換できない。
   型は 310m のまま（索引・評価の基準を変えない）。埋め込みは llama.cpp の bge-m3 のまま（ずれが無いことを確かめた）。
 
+## ruri の rerank サービス（2026-12-05）
+
+local-inference の `rerank/server.py`（sentence-transformers 6.3・torch 2.15・MPS・SDPA、Cohere 互換の `/v1/rerank`、Starlette）。
+
+**TEI（GPU 機）との合い**（`trial/rerank_compare.py`）: harukaze_mix の 69 問 × harukaze のチャンクから 32 件（TEI の 1 回の上限）。
+
+| 精度 | 上位 10 の重なり（平均 / 最小） | 順位の相関（Spearman） | スコアの差の最大 |
+|---|---|---|---|
+| float32 | 0.991 / 0.9 | 0.99925 | 0.0021 |
+| float16 | 0.996 / 0.9 | 0.99929 | 0.0027 |
+
+→ 目安（重なり 0.9 以上）を満たす。
+
+**速さ**（50 件・中央 183 トークン、サービスの中だけ）: float32・8 件ずつ 1.84 秒 → **float16・8 件ずつ 0.75 秒**（bfloat16 も同じ速さだがスコアの差が 0.004）。
+長さで並べ替えても変わらない（sentence-transformers が中で並べている）。既定を float16・8 件ずつにした。
+
+**検索の評価**（float16、同じ索引）:
+
+| 題集 | 指標 | ruri（GPU 機 TEI） | ruri（Mac） |
+|---|---|---|---|
+| jqara | nDCG@10 / MRR / recall@5 | 0.831 / 0.917 / 0.503 | 0.830 / 0.912 / 0.503 |
+| jqara_en（float32） | nDCG@10 / recall@5 | 0.645 / 0.376 | 0.644 / 0.376 |
+| harukaze_mix | nDCG@10 / MRR | 0.988 / 0.984 | 0.988 / 0.984 |
+| p50 / p95（jqara） | | 199 / 224ms | 506 / 612ms |
+
+- 点は変わらない。検索の 1 回が約 0.3 秒遅くなるが、会話のモデルの prefill（15〜40 秒）に比べれば小さい。
+- FastAPI は新しい版（0.165）がテレメトリ（OpenTelemetry）を積んでおり、要求のたびに落ちた。外へ出ない決まりにも合わないので Starlette だけで書いた。
+
 ## 残り
 
-- ruri の rerank サービス（local-inference）を書き、TEI と順位が合うか（上位 10 の重なり 0.9 以上）と jqara の点・速さを確かめる。
 - 第 2 回: 候補 3 つ（Gemma 4 26B A4B・Qwen3.6-35B-A3B・Qwen3.8-27B）の GGUF を llama.cpp で同じように測る。KV の量子化（`--cache-type-k/v q8_0`）も比べる。
