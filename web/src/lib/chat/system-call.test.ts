@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callFromStep, callSignature, codeTokens, mcpRequest, mcpResponse, timing } from "@/lib/chat/system-call";
+import { callFromStep, callSignature, codeTokens, mcpRequest, mcpResponse, queryBars, timing } from "@/lib/chat/system-call";
 import type { ToolCall } from "@/lib/types";
 
 const step = (output: Record<string, unknown> | null, rawName = "erp__list_suppliers"): ToolCall => ({
@@ -108,5 +108,15 @@ describe("codeTokens", () => {
     expect(toks[0]).toEqual({ t: "res.partner", k: "name" });
     expect(toks[1]).toEqual({ t: ".search_read", k: "kw" });
     expect(toks.map((t) => t.t).join("")).toBe("res.partner.search_read([['ref', '=', 'S-1']], limit=80)");
+  });
+});
+
+describe("queryBars", () => {
+  it("時間の帯は、時間の分かる問い合わせが 2 つ以上あるときだけ出す（1 つなら常に 100% で比べられない）", () => {
+    const q = (ms: number | null) => ({ lang: "sql", text: "SELECT 1", ms, rows: null });
+    expect(queryBars([q(null)])).toBe(false);
+    expect(queryBars([q(3)])).toBe(false);
+    expect(queryBars([q(3), q(null)])).toBe(false);
+    expect(queryBars([q(3), q(0.5)])).toBe(true);
   });
 });

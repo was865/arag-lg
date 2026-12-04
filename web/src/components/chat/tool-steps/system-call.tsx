@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
-import { callFromStep, callSignature, mcpRequest, mcpResponse, timing, type SystemCall } from "@/lib/chat/system-call";
+import { callFromStep, callSignature, mcpRequest, mcpResponse, queryBars, timing, type SystemCall } from "@/lib/chat/system-call";
 import type { ToolCall } from "@/lib/types";
 import { cn, formatMs } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +70,8 @@ function Queries({ call, t }: { call: SystemCall; t: Dictionary }) {
   if (call.queries.length === 0) return <div className={cn(boxCls, "text-muted")}>{t.chat.callNoQueries}</div>;
   // 1 行ずつの滝（時間の帯は最も長い問い合わせを基準に）。開くと文の全体とコピー
   const longest = Math.max(...call.queries.map((q) => q.ms ?? 0), 0);
+  // 比べる相手が無い（1 つだけ・時間が分からない）ときは帯を出さない。空の帯は何も伝えない
+  const bars = queryBars(call.queries);
   return (
     <div className="overflow-hidden rounded-control border-[0.5px] border-divider">
       <ol className="m-0 list-none p-0">
@@ -81,17 +83,19 @@ function Queries({ call, t }: { call: SystemCall; t: Dictionary }) {
           return (
             <li key={i} className="border-b-[0.5px] border-divider last:border-b-0">
               <details className="group/q">
-                <summary className="grid cursor-pointer list-none grid-cols-[24px_auto_1fr_64px_auto] items-center gap-2.5 px-3 py-1.5 text-caption outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:grid-cols-[24px_1fr_auto] [&::-webkit-details-marker]:hidden">
+                <summary className={cn(bars ? "grid-cols-[24px_auto_1fr_64px_auto]" : "grid-cols-[24px_auto_1fr_auto]", "grid cursor-pointer list-none items-center gap-2.5 px-3 py-1.5 text-caption outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:grid-cols-[24px_1fr_auto] [&::-webkit-details-marker]:hidden")}>
                   <span className="font-mono tabular-nums text-muted-2">#{i + 1}</span>
                   <span className="eyebrow font-mono max-md:hidden">
                     {t.chat.callLang[q.lang] ?? q.lang}
                   </span>
                   <span className="min-w-0 truncate font-mono text-fg-2 group-open/q:text-fg">{q.text}</span>
-                  <span aria-hidden className="h-1 overflow-hidden rounded-full bg-divider max-md:hidden">
-                    {q.ms != null && longest > 0 && (
-                      <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.max((q.ms / longest) * 100, 4)}%` }} />
-                    )}
-                  </span>
+                  {bars && (
+                    <span aria-hidden className="h-1 overflow-hidden rounded-full bg-divider max-md:hidden">
+                      {q.ms != null && longest > 0 && (
+                        <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.max((q.ms / longest) * 100, 4)}%` }} />
+                      )}
+                    </span>
+                  )}
                   <span className="whitespace-nowrap text-right font-mono tabular-nums text-muted">{meta.join(" · ")}</span>
                 </summary>
                 <div className="px-3 pb-2.5">

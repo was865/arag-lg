@@ -73,6 +73,11 @@ export function callFromStep(step: ToolCall): SystemCall | null {
 }
 
 /** `erp.list_suppliers(term="S-42")`。空の引数は除く。 */
+/** 問い合わせの時間の帯を出すか: 時間の分かる問い合わせが 2 つ以上（帯は最も長いものとの比なので、1 つでは意味が無い）。 */
+export function queryBars(queries: SystemQuery[]): boolean {
+  return queries.filter((q) => q.ms != null && q.ms > 0).length >= 2;
+}
+
 export function callSignature(server: string, tool: string, args: Record<string, unknown>): string {
   const parts = Object.entries(args)
     .filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && v.length === 0))
