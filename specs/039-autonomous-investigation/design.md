@@ -1,6 +1,6 @@
 # 039 — 設計
 
-導く流れ（`investigate` と確認の規則）は変えない。深く調べるを選ばない限り、今と同じ節点・同じ辺を通る。
+導く流れ（`investigate` と確認の規則）は変えない。深く調べるを選ばない限り、今と同じノード・同じ辺を通る。
 
 ## 流れ（`flow.py`）
 
@@ -13,7 +13,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
 - `route_after_understand` は、要求の `mode == "deep"` を最初に見る。`understand` は deep のときも走らせ（問いの種類と検索語は `explore` のシステムの文に参考として渡す）、
   導くときに `kind == "explore"` なら完了のイベントに `suggest_deep: true` を載せる（R3）。
 - `understand` の `Kind` に `"explore"` を足す。導く流れでは `explore` を `docs` と同じに扱う（今の振る舞いを変えない）。プロンプト `prompts/understand` に R1 の場面の説明を足す。
-- `explore` は `create_agent` の部分グラフ。`investigate` と道具の実装（`ops.py`）・ステップの記録（`StepMiddleware`）・要約・モデルの切り替えを共有し、次を替える:
+- `explore` は `create_agent` のサブグラフ。`investigate` と道具の実装（`ops.py`）・ステップの記録（`StepMiddleware`）・要約・モデルの切り替えを共有し、次を替える:
 
 | | investigate（導く） | explore（自律） |
 |---|---|---|
@@ -142,7 +142,7 @@ read_image → understand ─┬─ mode=deep ─────→ explore ─→ 
   画面は始めから「経過 m:ss（最大 n 分）」を 1 秒ごとに進める（送った時刻＋枠を待った秒から数える）。従量のモデルは今までどおり割合の棒。
   上限の決まり（時間・回数）は、使った割合が 85% を超えたらツールを外してまとめる、で変わらない。
 - やめた理由（R29）: `PlanItem.note`（80 字まで）。`plan.normalize` が残し、`render` は「（理由）」を添え、`close` は保つ。
-- 補助モデルの確認を流さない: 計画を閉じる確認（R26）と理由の確認は model の節点の中で補助モデルを呼ぶ。runner は model の節点の
+- 補助モデルの確認を流さない: 計画を閉じる確認（R26）と理由の確認は model のノードの中で補助モデルを呼ぶ。runner は model のノードの
   断片を回答として流すので、補助モデルの呼び出しには LangGraph の `nostream` の tag を付ける（付けないと `{"done": …}` が回答の欄に出た）。
 - 月の上限の確認（R15）: 409 `deep_quota_short` のとき、送った体のターンを外し、確認のダイアログ（`alert`）を出す。「残りの分で始める」で `confirm_partial: true` を付けて送り直す。
 - 「詳細」: 経路の `explore` の下に、計画の移り変わり・子の調査（入れ子）・退避した結果。

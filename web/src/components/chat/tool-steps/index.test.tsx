@@ -105,7 +105,7 @@ describe("空の生成（empty_generation）の表示", () => {
       </LocaleProvider>,
     );
     expect(html).toContain("確認前の下書きを回答にした");
-    expect(html).toContain("終了の理由");
+    expect(html).toContain("finish_reason");
     expect(html).toContain("思考の文字数");
     expect(html).toContain("調べ残しの見直し");
   });

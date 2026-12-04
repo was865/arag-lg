@@ -6,7 +6,7 @@
 ```
 web/  Next.js 16（画面・Better Auth）──▶ api/  FastAPI + LangChain/LangGraph
                                            ├ runner: エージェントの実行（Redis Stream で配信）
-                                           ├ worker: 入庫（Docling → 分块 → 文脈付与 → 索引）
+                                           ├ worker: 入庫（Docling → チャンク化 → 文脈付与 → 索引）
                                            └ Postgres / Qdrant / Redis
 推論（埋め込み・rerank・解析・vLLM）は GPU 機の compose.gpu.yaml、または外部 API
 ```

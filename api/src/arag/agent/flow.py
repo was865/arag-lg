@@ -1,12 +1,12 @@
 """回答の流れを明示のグラフにする（specs/029 R1〜R4）。
 
-外側の `StateGraph` に節点と辺を書き、調査（モデル ⇄ ツールの輪）は create_agent の部分グラフとして
-`investigate` の 1 節点に入れる。要約・モデルの切り替え・ツールのステップの記録・回数の上限は、今の
-middleware のまま部分グラフに残す。外に出したのは流れの制御（雑談は検索を飛ばす・空の生成をやり直す・
+外側の `StateGraph` にノードと辺を書き、調査（モデル ⇄ ツールの輪）は create_agent のサブグラフとして
+`investigate` の 1 ノードに入れる。要約・モデルの切り替え・ツールのステップの記録・回数の上限は、今の
+middleware のままサブグラフに残す。外に出したのは流れの制御（雑談は検索を飛ばす・空の生成をやり直す・
 下書きへ退避する・確認で差し戻す）だけ。
 
-辺の関数は状態だけを見る純関数（`route_after_*`）。判断は節点が状態に書き、辺はそれを読むだけにする。
-節点の並びと表示名・説明は `NODES`（図と画面の流れの表示が同じ源から出る。`arag.agent.diagram`）。
+辺の関数は状態だけを見る純関数（`route_after_*`）。判断はノードが状態に書き、辺はそれを読むだけにする。
+ノードの並びと表示名・説明は `NODES`（図と画面の流れの表示が同じ源から出る。`arag.agent.diagram`）。
 """
 
 from dataclasses import dataclass
@@ -79,7 +79,7 @@ class NodeInfo:
     description: str  # 図の説明（1 行）
 
 
-# 節点の並び（左から右）。図・画面の流れの表示・推定の規則はこの順に従う
+# ノードの並び（左から右）。図・画面の流れの表示・推定の規則はこの順に従う
 NODES: tuple[NodeInfo, ...] = (
     NodeInfo("read_image", "画像", "添付画像を文章にして質問に添える（画像が無ければ素通り）"),
     NodeInfo(
@@ -119,7 +119,7 @@ EDGE_LABELS: dict[str, str] = {
 
 
 class FlowState(TypedDict):
-    """回答の流れの状態。`messages` は調査の部分グラフと共有する。
+    """回答の流れの状態。`messages` は調査のサブグラフと共有する。
 
     流れの制御の鍵はターンの始め（read_image）で初期値に戻す（前のターンから持ち越さない）。
     """
@@ -191,7 +191,7 @@ FRESH: dict[str, Any] = {
 }
 
 
-# ── 節点 ──
+# ── ノード ──
 
 
 async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:
@@ -423,7 +423,7 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
     確定したら runner に渡して保存させ、完了（run.completed）を送らせる。続けて聞く候補はこの後に作る。
     """
     ctx = runtime.context
-    # この節点で記録したステップ。完了（保存）は同じ節点の中で行い、ストリームの処理より先に走るので、
+    # このノードで記録したステップ。完了（保存）は同じノードの中で行い、ストリームの処理より先に走るので、
     # runner に直接渡して保存に含める（渡さないと再読み込みで数字の照合などが消える）
     recorded: list[dict[str, Any]] = []
 
@@ -648,7 +648,7 @@ def build_investigate(
     summarize_at_tokens: int = 12_000,
     extra_tools: list[Any] | None = None,
 ) -> Any:
-    """調査の部分グラフ（create_agent。checkpointer は外側のものを使う）。"""
+    """調査のサブグラフ（create_agent。checkpointer は外側のものを使う）。"""
     middleware: list[Any] = [
         RecordedSummarization(
             utility or model, trigger=("tokens", summarize_at_tokens), keep=("messages", 12)

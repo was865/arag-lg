@@ -1,8 +1,8 @@
 /** 回答の「流れ」の表示用の計算（specs/029 R7〜R9）。
  *
- * 経路は保存しない。ステップの列（各ステップの `node`）から、この回答が通った節点と辺を組み立てる。
- * 節点の並びと辺は `flow-graph.json`（`make graph` がグラフの定義から書き出す。手で直さない）。
- * `node` の無い古い記録は、ステップの種類から節点を推定し、推定したことを `inferred` で示す。
+ * 経路は保存しない。ステップの列（各ステップの `node`）から、この回答が通ったノードと辺を組み立てる。
+ * ノードの並びと辺は `flow-graph.json`（`make graph` がグラフの定義から書き出す。手で直さない）。
+ * `node` の無い古い記録は、ステップの種類からノードを推定し、推定したことを `inferred` で示す。
  */
 import graph from "@/lib/chat/flow-graph.json";
 
@@ -55,11 +55,11 @@ export interface FlowNodeRun extends FlowGraphNode {
   passed: boolean;
   /** 通った回数（差し戻し・やり直しで調査に戻ると増える） */
   visits: number;
-  /** この節点が出した親ステップの所要時間の合計（ミリ秒） */
+  /** このノードが出した親ステップの所要時間の合計（ミリ秒） */
   durationMs: number;
-  /** この節点が出したステップの ID（子ステップを含む。一覧を絞るのに使う。R8） */
+  /** このノードが出したステップの ID（子ステップを含む。一覧を絞るのに使う。R8） */
   stepIds: string[];
-  /** 実行中で、いまこの節点にいる */
+  /** 実行中で、いまこのノードにいる */
   current: boolean;
 }
 
@@ -78,9 +78,9 @@ export interface FlowRun {
   retried: number;
   /** 差し戻す前の下書きを回答にした（退避） */
   usedDraft: boolean;
-  /** 節点の名前の無い古い記録から推定した */
+  /** ノードの名前の無い古い記録から推定した */
   inferred: boolean;
-  /** 実行中ならいまの節点 */
+  /** 実行中ならいまのノード */
   current?: FlowNodeId;
   /** 深く調べる（specs/039）。最初の検索・調査・見張り・確認を通らず、理解 → 深く調べる → 確定 */
   deep: boolean;
@@ -105,7 +105,7 @@ export function answerTimeMs(steps: FlowStep[], durationMs?: number): number {
     .reduce((a, s) => a + (s.durationMs || 0), 0);
 }
 
-/** 節点の名前の無いステップの節点を、ステップの種類から推定する（古い記録用）。 */
+/** ノードの名前の無いステップのノードを、ステップの種類から推定する（古い記録用）。 */
 export function inferNode(step: FlowStep, firstTurn: boolean): FlowNodeId {
   if (step.name === "read_image") return "read_image";
   if (step.name === "understand") return "understand";
@@ -122,7 +122,7 @@ export function inferNode(step: FlowStep, firstTurn: boolean): FlowNodeId {
   return "investigate";
 }
 
-/** 各ステップの節点（子ステップは親の節点）。2 つ目は推定を使ったか。 */
+/** 各ステップのノード（子ステップは親のノード）。2 つ目は推定を使ったか。 */
 export function nodesOfSteps(steps: FlowStep[]): { nodes: Map<string, FlowNodeId>; inferred: boolean } {
   const understand = steps.find((s) => s.name === "understand");
   const firstTurn = understand?.input?.history === false;
@@ -146,18 +146,18 @@ export function nodesOfSteps(steps: FlowStep[]): { nodes: Map<string, FlowNodeId
   return { nodes, inferred };
 }
 
-/** 節点で一覧を絞る（R8）。子ステップも含める。 */
+/** ノードで一覧を絞る（R8）。子ステップも含める。 */
 export function stepsOfNode<T extends FlowStep>(steps: T[], node: FlowNodeId): T[] {
   const { nodes } = nodesOfSteps(steps);
   return steps.filter((s) => nodes.get(s.id) === node);
 }
 
-/** ステップの列から、この回答の流れ（通った節点と辺・回数）を組み立てる。 */
+/** ステップの列から、この回答の流れ（通ったノードと辺・回数）を組み立てる。 */
 export function flowOf(
   steps: FlowStep[],
   opts: {
     running?: boolean;
-    /** 実行中で、動いているステップが無いときの節点（既定は最後のステップの節点） */
+    /** 実行中で、動いているステップが無いときのノード（既定は最後のステップのノード） */
     idle?: FlowNodeId;
     /** 深く調べるのターン（要求の mode。explore のステップがまだ無くても分かる） */
     deep?: boolean;
@@ -200,7 +200,7 @@ export function flowOf(
       (s) => nodeOfStep.get(s.id) === "followups" && !(s.output as Record<string, unknown> | null | undefined)?.skipped,
     ),
   };
-  // 調査・見張り・確認は何も出さずに通ることがある。後ろの節点まで進んでいれば通っている
+  // 調査・見張り・確認は何も出さずに通ることがある。後ろのノードまで進んでいれば通っている
   // システムの聞き返しは調査・見張り・確認を通らない
   const viaInvestigate = finalized && !askedBeforeInvestigate && !deep;
   passed.investigate = has("investigate") || has("guard") || has("review") || viaInvestigate;
@@ -280,7 +280,7 @@ export function flowOf(
 export type StopOutcome = "sent_back" | "passed" | "skipped" | "retried" | "used_draft" | "failed" | "clarify";
 
 export interface FlowStop {
-  /** 一覧を絞るときの鍵（`investigate-2` など。同じ節点を何度も通るので節点名とは別） */
+  /** 一覧を絞るときの鍵（`investigate-2` など。同じノードを何度も通るのでノード名とは別） */
   key: string;
   node: FlowNodeId;
   label: string;
@@ -297,7 +297,7 @@ export interface FlowStop {
   inferred?: boolean;
   /** 条件つきの辺で着いたとき、選ばれた分岐（グラフの辺の key と札。T32） */
   via?: { key: string; label: string };
-  /** 通らなかった節点（続けて聞くを作らなかったなど）。経路の最後に淡く置き、「なし」の辺でつなぐ */
+  /** 通らなかったノード（続けて聞くを作らなかったなど）。経路の最後に淡く置き、「なし」の辺でつなぐ */
   notRun?: boolean;
   /** 前の段階と並行して動いた時間（durationMs に含めない。足して回答までの時間と合うように。T35） */
   parallelMs?: number;
@@ -333,7 +333,7 @@ function guardOutcome(s: FlowStep): StopOutcome | undefined {
 
 /**
  * ステップの列から、この回答が実際にたどった順の経路を作る。
- * 調査 → 確認で差し戻されたら、次の調査は「2 周目」として新しい停留所にする（同じ節点を ×2 とまとめない）。
+ * 調査 → 確認で差し戻されたら、次の調査は「2 周目」として新しい停留所にする（同じノードを ×2 とまとめない）。
  * 見張りは、通したこと（guard_passed、T41）か何かをしたこと（やり直し・下書きへの退避）の記録があれば停留所にする。
  */
 export function routeOf(steps: FlowStep[], opts: { running?: boolean; deep?: boolean } = {}): FlowRoute {
@@ -363,7 +363,7 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean; deep?: boo
   const of = (id: FlowNodeId) => top.filter((s) => nodeOf.get(s.id) === id);
 
   const stops: FlowStop[] = [];
-  // 初回のターンは質問文での検索を理解と並行に行う（節点は理解）。見せるときは自動の検索をまとめて「最初の検索」に
+  // 初回のターンは質問文での検索を理解と並行に行う（ノードは理解）。見せるときは自動の検索をまとめて「最初の検索」に
   const auto = (s: FlowStep) => s.input?.by === "system";
   const prelude: [FlowNodeId, FlowStep[]][] = [
     ["read_image", of("read_image")],
@@ -439,7 +439,7 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean; deep?: boo
   });
   if (finalized) stops.push(stop("finalize", 1, finals));
   if (followups.length) {
-    // 作らなかった（利用者の設定でオフ）なら、確定から END へ進んだ。続けて聞くは通らなかった節点として置く
+    // 作らなかった（利用者の設定でオフ）なら、確定から END へ進んだ。続けて聞くは通らなかったノードとして置く
     const skipped = followups.every((s) => (s.output as Record<string, unknown> | null | undefined)?.skipped);
     stops.push(stop("followups", 1, followups, skipped ? { notRun: true, via: END_EDGE } : {}));
   }

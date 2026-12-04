@@ -18,7 +18,7 @@ class Step(BaseModel):
     input: dict[str, Any] = Field(default_factory=dict)
     output: dict[str, Any] | None = None
     summary: str = ""
-    # このステップを出した回答の流れの節点（specs/029 R3。古い記録には無い）
+    # このステップを出した回答の流れのノード（specs/029 R3。古い記録には無い）
     node: str | None = None
 
 
@@ -70,7 +70,7 @@ def record_system(
 
 
 def tag_node(emit: Any, node: str) -> Any:
-    """送るステップに節点の名前を付ける（既に付いていれば変えない。specs/029 R3）。"""
+    """送るステップにノードの名前を付ける（既に付いていれば変えない。specs/029 R3）。"""
 
     def tagged(ev: dict[str, Any]) -> None:
         step = ev.get("step") if ev.get("type") == "step" else None

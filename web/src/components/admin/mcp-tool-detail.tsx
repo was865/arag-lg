@@ -2,8 +2,8 @@
 
 /**
  * 社内システムのツールの詳細と審査（specs/038 R15〜R17）。
- * 定義（指紋・入力の項目・サーバの説明の全文）・定義が変わったときの差分・直近の呼び出しを出し、
- * 副作用・モデルに渡す説明・使うを決めて、見ていた定義の指紋と一緒に送る（変わっていれば 409）。
+ * 定義（hash・入力の項目・サーバの説明の全文）・定義が変わったときの差分・直近の呼び出しを出し、
+ * 副作用・モデルに渡す説明・使うを決めて、見ていた定義の hashと一緒に送る（変わっていれば 409）。
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -147,11 +147,11 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
           <section className="card px-4 py-3.5">
             <h2 className="eyebrow m-0">定義</h2>
             <dl className="m-0 mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-caption">
-              <dt className="text-muted">今の指紋</dt>
+              <dt className="text-muted">今の hash</dt>
               <dd className="m-0 break-all font-mono text-fg" title={tool.def_hash}>
                 {shortHash(tool.def_hash, 16)}
               </dd>
-              <dt className="text-muted">審査した指紋</dt>
+              <dt className="text-muted">審査した hash</dt>
               <dd
                 className={cn("m-0 break-all font-mono", tool.status === "changed" ? "text-danger" : "text-fg")}
                 title={tool.approved_hash ?? ""}
@@ -168,7 +168,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
               <dd className="m-0 text-fg-2">{tool.read_only_hint ? "読み取り専用（readOnlyHint）" : "申告なし"}</dd>
             </dl>
             <p className="m-0 mt-2 text-caption leading-[1.6] text-muted">
-              指紋は名前・説明・入力の型・読み取り専用の申告から作ります。取り直すたびに比べ、審査した指紋と違えば止めます。
+              hash は名前・説明・入力の型・読み取り専用の申告から作ります。取り直すたびに比べ、審査した hashと違えば止めます。
             </p>
           </section>
         </div>

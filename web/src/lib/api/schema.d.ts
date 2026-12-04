@@ -2336,7 +2336,7 @@ export interface components {
         McpToolReviewIn: {
             /**
              * Def Hash
-             * @description 管理者が見ていた定義の指紋（変わっていれば 409）
+             * @description 管理者が見ていた定義の hash（変わっていれば 409）
              */
             def_hash: string;
             /** Enabled */

@@ -63,7 +63,7 @@ async def close_plan(
         out = await asyncio.wait_for(
             model.ainvoke(
                 [SystemMessage(load_prompt("plan_close")), HumanMessage(body)],
-                # model の節点の中で呼ぶので、回答の本文として流さない
+                # model のノードの中で呼ぶので、回答の本文として流さない
                 config={"tags": [TAG_NOSTREAM]},
             ),
             timeout=TIMEOUT_SEC,

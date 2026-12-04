@@ -220,7 +220,7 @@ function FeedbackDetailPane({
   const [d, setD] = useState<FeedbackDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  // 流れの節点で過程を絞る（specs/029 R8・R9）
+  // 流れのノードで過程を絞る（specs/029 R8・R9）
   const [only, setOnly] = useState<string | null>(null);
 
   useEffect(() => {
@@ -244,7 +244,7 @@ function FeedbackDetailPane({
   const turn = useMemo(() => (d ? turnFromMessage(d.message, d.thread_id) : null), [d]);
   if (!d || !turn) return <ListSkeleton />;
   const reporter = names[d.user_id] ?? null;
-  // 回答の流れ（specs/029 R9・T34）。節点で過程を絞る
+  // 回答の流れ（specs/029 R9・T34）。ノードで過程を絞る
   const guided = turn.steps.some((x) => x.name === "understand");
   const route = guided ? routeOf(turn.steps) : null;
   const flow = guided ? flowOf(turn.steps) : null;

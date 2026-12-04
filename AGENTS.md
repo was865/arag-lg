@@ -8,7 +8,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 
 | 場所 | 中身 |
 |---|---|
-| `api/` | Python（FastAPI + LangChain/LangGraph、uv）。`src/arag/` の主な区分: `agent/`（エージェント・middleware・runner）、`search/`（Qdrant の混合検索 + rerank）、`ingest/`（Docling → 分块 → 文脈付与 → 索引、worker）、`eval/`（評価 CLI）、`prompts/`、`auth/`、`kb/` |
+| `api/` | Python（FastAPI + LangChain/LangGraph、uv）。`src/arag/` の主な区分: `agent/`（エージェント・middleware・runner）、`search/`（Qdrant の混合検索 + rerank）、`ingest/`（Docling → チャンク化 → 文脈付与 → 索引、worker）、`eval/`（評価 CLI）、`prompts/`、`auth/`、`kb/` |
 | `web/` | Next.js 16（画面 + Better Auth、pnpm）。`src/components/chat/` が会話、`src/i18n/locales/ja/` が文言 |
 | `specs/` | 仕様（SDD）。一覧は `specs/README.md`、全体像（機能・画面・API・データモデル・採否・ライセンス台帳）は `000-overview/` |
 | `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順。`docs/handoff.md` は着手時（2026-11-08）の計画で、歴史的な資料 |
@@ -21,6 +21,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 ## 言語
 
 - UI の文言は日本語のみ。コードのコメント・コミットメッセージも日本語（Conventional Commits、例 `feat: 〜を追加`）。
+- 技術の用語は無理に訳さない。技術者が見る面（「詳細」・管理画面・解析の確認）では、定まった名前をそのまま使う（`ToolMessage`・`tool_choice`・`finish_reason`・SQL・JSON-RPC・RTT・キャッシュ・dense / sparse・hash）。中国語の言い方を日本語に持ち込まない（節点→ノード、部分グラフ→サブグラフ、原件→原本、分块→チャンク化、画面の「頁」→ページ）。
 - 文言の置き場: UI は日本語だけなので、すべてを辞書（`web/src/i18n/locales/ja/`）に移す必要は無い。辞書に置くのは、2 つ以上の場所で使う文言と、すでに `useT()` を使っている部品（会話・出典・サイドバー・アップロード・トースト）の文言。1 つの画面だけの文言（管理画面・ライブラリ・解析の確認など）は部品に直接書いてよい。1 つの部品の中で両方を混ぜない。
 - 検索と回答は日本語に最適化するが、英語の文書・質問、言語をまたぐ検索も動くこと（`specs/019`）。
 

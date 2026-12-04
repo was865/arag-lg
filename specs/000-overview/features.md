@@ -85,7 +85,7 @@
 | 個人 KB（自動作成）・全社 KB（admin が作成、全員閲覧） | MVP | KB 種別 `personal` / `org` | `rag/app/models.py` KnowledgeBase |
 | KB の作成・名前変更・アーカイブ（検索対象外・閲覧可）・削除（ごみ箱経由）・復元 | MVP | | `api/kbs/*` |
 | 部門 KB・部門間移動・KB への個別付与（user/team × read/write/manage） | 後続 | チーム機能と同時 | `kbs/[id]/{scope,grants}`, `api/teams` |
-| アップロード（複数・フォルダ単位・ドラッグ&ドロップ）→ 進捗（解析/分块/嵌入/索引の段階表示） | MVP | Docling 管線、進捗は SSE | `uploads/uploads.tsx`, `api/upload`, `uploads/stream` |
+| アップロード（複数・フォルダ単位・ドラッグ&ドロップ）→ 進捗（解析/チャンク化/埋め込み/索引の段階表示） | MVP | Docling 管線、進捗は SSE | `uploads/uploads.tsx`, `api/upload`, `uploads/stream` |
 | 内容ハッシュ重複排除（同じ内容は 1 回だけ解析） | MVP | `contents` 実体と `documents` 参照の分離 | document-lifecycle.md |
 | 入庫失敗の自動リトライ・手動再試行・取消 | MVP | ジョブキュー | `uploads/[id]/{retry,cancel}` |
 | 対応形式: PDF / Office（新旧）/ 画像 / Markdown / テキスト / CSV / JSON | MVP | Docling + LibreOffice 変換 | `rag/app/parsing/dispatch.py` |

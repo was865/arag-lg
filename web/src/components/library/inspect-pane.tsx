@@ -1,11 +1,11 @@
 "use client";
 
-/** 解析の確認（specs/030-parse-inspection）。原件の頁にチャンクの枠を重ね、チャンクの文・文脈・埋め込みに送った本文を確かめる。
+/** 解析の確認（specs/030-parse-inspection）。原本の頁にチャンクの枠を重ね、チャンクの文・文脈・埋め込みに送った本文を確かめる。
  * - PDF は左に頁（pdf.js）と枠、右に解析の記録とその頁のチャンク。枠とチャンクは互いに選び合う（R9・R10）。
  * - PDF 以外は枠を重ねず、整形表示と同じ幅の 1 列で記録とチャンクを並べる（R11）。
  * - 警告は記録の欄にまとめ、押すとその頁へ飛ぶ。頁の移動は ← → でもできる（R12）。
  * - 枠と一覧の行はホバー・フォーカスで互いに光る（回答の印と根拠カードと同じ部品。ui/link-marks）。
- * - 「読み順」を入れると枠にチャンクの番号（Docling が読んだ順）を出す。段組みの読み違いを見つけるため。普段は原件を隠さないよう出さない。 */
+ * - 「読み順」を入れると枠にチャンクの番号（Docling が読んだ順）を出す。段組みの読み違いを見つけるため。普段は原本を隠さないよう出さない。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Badge } from "@/components/ui/badge";

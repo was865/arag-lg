@@ -275,14 +275,14 @@ async def execute_run(
             else:  # 先頭のターンからやり直すときは状態を空にする
                 await deps.checkpointer.adelete_thread(str(thread_id))
 
-        # グラフの節点から呼ぶ入出力（specs/029。確定 → 保存と完了、続けて聞く候補、添付画像）
+        # グラフのノードから呼ぶ入出力（specs/029。確定 → 保存と完了、続けて聞く候補、添付画像）
         async def completed(c: Completion) -> None:
             src = _final_sources(c.citations)
             # 子の調査のトークン（親のストリームの外で数えた分。specs/039 R9）
             turn.tokens_in += ctx.stats.child_tokens_in
             turn.tokens_out += ctx.stats.child_tokens_out
             turn.answer = c.answer
-            for st in c.steps:  # 確定の節点のステップ（ストリームより先に保存するため）
+            for st in c.steps:  # 確定のノードのステップ（ストリームより先に保存するため）
                 turn.steps[st["id"]] = st
             turn.stop()
             await asyncio.shield(
@@ -426,7 +426,7 @@ async def execute_run(
 
 @dataclass
 class _Done:
-    """確定の節点が保存と完了の送信を済ませたか（その後の取消・失敗では、保存し直さない）。"""
+    """確定のノードが保存と完了の送信を済ませたか（その後の取消・失敗では、保存し直さない）。"""
 
     completion: Completion | None = None
     src: dict[str, Any] = field(default_factory=dict)
@@ -434,7 +434,7 @@ class _Done:
 
 
 def _image_reader(deps: RunnerDeps, img: dict[str, Any]) -> Callable[[str], Awaitable[str]]:
-    """添付画像を文章にする（R4）。読めなければ例外（read_image の節点が記録して、回答は止めない。R5）。"""
+    """添付画像を文章にする（R4）。読めなければ例外（read_image のノードが記録して、回答は止めない。R5）。"""
 
     async def read(question: str) -> str:
         if deps.image_reader is None or deps.storage is None:
@@ -575,7 +575,7 @@ async def _stream(
     """query が None なら、最後の checkpoint から続ける（深く調べるの再開。specs/039 R12）。"""
     splitters: dict[str, ThinkSplitter] = {}
     reasoning = _Reasoning(sink, turn, ctx)
-    # 調査は部分グラフなので subgraphs=True で受ける（中のステップと本文の断片が届く。specs/029 T3）
+    # 調査はサブグラフなので subgraphs=True で受ける（中のステップと本文の断片が届く。specs/029 T3）
     async for ns, mode, chunk in agent.astream(
         None if query is None else {"messages": [HumanMessage(query)]},
         config,
@@ -587,7 +587,7 @@ async def _stream(
             if chunk.get("type") == "step":
                 step = chunk["step"]
                 if ns and not step.get("node"):
-                    # 部分グラフの中のステップは、その部分グラフの節点（investigate）のもの
+                    # サブグラフの中のステップは、そのサブグラフのノード（investigate）のもの
                     step = {**step, "node": ns[0].split(":", 1)[0]}
                     chunk = {**chunk, "step": step}
                 turn.steps[step["id"]] = step

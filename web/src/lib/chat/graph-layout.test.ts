@@ -3,7 +3,7 @@ import { FLOW_GRAPH } from "@/lib/chat/flow";
 import { LAYOUT, graphLayout } from "@/lib/chat/graph-layout";
 
 describe("graphLayout（実行経路の図の配置。specs/029 T34）", () => {
-  it("横: 節点を定義の順に左から並べ、飛ばす辺・戻る辺は線より上の弧にする", () => {
+  it("横: ノードを定義の順に左から並べ、飛ばす辺・戻る辺は線より上の弧にする", () => {
     const g = graphLayout("row");
     expect(g.nodes.map((n) => n.id)).toEqual(FLOW_GRAPH.nodes.map((n) => n.id));
     expect(g.nodes[0]!.x).toBe(LAYOUT.row.PAD);
@@ -22,7 +22,7 @@ describe("graphLayout（実行経路の図の配置。specs/029 T34）", () => {
     expect(by.get("review-investigate")!.ly).toBeLessThan(by.get("guard-finalize")!.ly);
   });
 
-  it("縦: 節点を上から並べ、弧は線より左に描く（図からはみ出さない）", () => {
+  it("縦: ノードを上から並べ、弧は線より左に描く（図からはみ出さない）", () => {
     const g = graphLayout("column");
     expect(new Set(g.nodes.map((n) => n.x)).size).toBe(1);
     expect(g.nodes.map((n) => n.y)).toEqual([...g.nodes.map((n) => n.y)].sort((a, b) => a - b));

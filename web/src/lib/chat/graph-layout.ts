@@ -1,5 +1,5 @@
 /**
- * グラフの実行経路の図の配置（specs/029 T34）。節点を定義の順に 1 本の線に並べ、隣どうしの辺は直線、
+ * グラフの実行経路の図の配置（specs/029 T34）。ノードを定義の順に 1 本の線に並べ、隣どうしの辺は直線、
  * 飛ばす辺・戻る辺は弧にする。横（広い画面）は弧を上に、縦（狭い画面）は弧を左に描く。純関数なのでテストできる。
  *
  * 計算は線に沿った位置 u と、線から離れる量 v で行い、向きに合わせて x・y に直す。
@@ -12,7 +12,7 @@ export type Orient = "row" | "column";
 export const LAYOUT = {
   row: { W: 760, H: 96, PAD: 44, LINE: 56 },
   column: { W: 360, PAD: 18, STEP: 30, LINE: 84 },
-  /** 節点の半径 */
+  /** ノードの半径 */
   R: 5,
 } as const;
 
@@ -43,7 +43,7 @@ export interface GraphLayout {
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** 節点と辺の位置。 */
+/** ノードと辺の位置。 */
 export function graphLayout(orient: Orient): GraphLayout {
   const n = FLOW_GRAPH.nodes.length;
   const R = LAYOUT.R;

@@ -1,4 +1,4 @@
-"""自律の調査（深く調べる。specs/039 R5〜R16）の部分グラフ。
+"""自律の調査（深く調べる。specs/039 R5〜R16）のサブグラフ。
 
 導く流れ（`investigate`）と同じツールの実装・ステップの記録・要約・モデルの切り替えを使い、次を替える:
 最初の検索をしない・確認の規則で差し戻さない・回数ではなく予算で区切る・計画と結果の退避を状態に持つ。
@@ -588,7 +588,7 @@ def build_explore(
     summarize_at_tokens: int = 12_000,
     extra_tools: list[Any] | None = None,
 ) -> Any:
-    """自律の調査の部分グラフ（create_agent。checkpointer は外側のものを使う）。"""
+    """自律の調査のサブグラフ（create_agent。checkpointer は外側のものを使う）。"""
     fallbacks = [] if fallback is None else [(fallback_label, fallback)]
     # 導く流れの道具のうち、list_documents だけ絞り込みのある版に替える（specs/039 R10）
     base = [EXPLORE_LIST if t.name == EXPLORE_LIST.name else t for t in TOOLS]

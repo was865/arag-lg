@@ -125,7 +125,7 @@ export function McpToolsView() {
               <div className="px-4 pb-2 pt-3.5">
                 <h2 className="m-0 text-callout font-semibold text-fg">ツール</h2>
                 <p className="m-0 mt-0.5 text-caption leading-[1.6] text-muted">
-                  サーバが返すツールの説明はモデルにそのまま入るので、1 つずつ審査してから使います。審査した定義は指紋で固定し、
+                  サーバが返すツールの説明はモデルにそのまま入るので、1 つずつ審査してから使います。審査した定義はhash で固定し、
                   サーバの側で変わったら審査し直すまでエージェントに渡しません。副作用はサーバの申告（readOnlyHint）ではなく、ここで決めます。
                 </p>
               </div>
@@ -149,7 +149,7 @@ export function McpToolsView() {
                       <th className="py-1.5 font-medium">状態</th>
                       <th className="py-1.5 font-medium">副作用</th>
                       <th className="py-1.5 font-medium">サーバの申告</th>
-                      <th className="py-1.5 font-medium">定義の指紋</th>
+                      <th className="py-1.5 font-medium">定義の hash</th>
                       <th className="py-1.5 pr-4 text-right font-medium">使う</th>
                     </tr>
                   </thead>

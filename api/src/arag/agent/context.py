@@ -150,7 +150,7 @@ class Completion:
     reason: str | None  # no_answer_reason
     citations: FinalCitations
     followups: bool  # 続けて聞く候補をこの後に作るか
-    # 確定の節点で記録したステップ。ストリームが runner に届く前に保存するので、ここで渡す
+    # 確定のノードで記録したステップ。ストリームが runner に届く前に保存するので、ここで渡す
     steps: list[dict[str, Any]] = field(default_factory=list)
     # 聞き返し（ask_user）の選択肢。続けて聞く候補の代わりに出す（specs/031 R7）
     suggestions: list[str] = field(default_factory=list)
@@ -161,7 +161,7 @@ class Completion:
 
 @dataclass
 class RunHooks:
-    """グラフの節点から呼ぶ、runner の入出力（DB・Redis・画像の保存先）。テストでは空のまま。"""
+    """グラフのノードから呼ぶ、runner の入出力（DB・Redis・画像の保存先）。テストでは空のまま。"""
 
     # 添付画像を文章にする（質問文を受け取る）。読めなければ例外。画像が無ければ None
     read_image: Callable[[str], Awaitable[str]] | None = None

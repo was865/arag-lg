@@ -166,7 +166,7 @@ def _best(res: SearchResult) -> float:
     return max((h.score for h in res.hits), default=0.0)
 
 
-_MODE_NAME = {"hybrid": "ハイブリッド（意味＋語句）", "dense": "意味", "keyword": "語句"}
+_MODE_NAME = {"hybrid": "ハイブリッド（dense + sparse）", "dense": "dense のみ", "keyword": "sparse のみ"}
 
 
 class StageEmitter:
@@ -218,9 +218,7 @@ class StageEmitter:
             if self.mode == "keyword":
                 self._put("embed", "検索語の解析", "語句検索のために語に分けた", st.ms, q)
             else:
-                self._put(
-                    "embed", "クエリの埋め込み", "意味（密）と語句（疎）の両方のベクトルにした", st.ms, q
-                )
+                self._put("embed", "クエリの埋め込み", "dense と sparse の両方のベクトルにした", st.ms, q)
         elif st.name == "query":
             self._candidates(st.ms)
         elif st.name == "hydrate":

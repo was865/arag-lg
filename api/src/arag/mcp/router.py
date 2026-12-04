@@ -126,7 +126,7 @@ class McpToolsIn(BaseModel):
 
 class McpToolReviewIn(BaseModel):
     tool: str = Field(min_length=1, max_length=64)
-    def_hash: str = Field(description="管理者が見ていた定義の指紋（変わっていれば 409）")
+    def_hash: str = Field(description="管理者が見ていた定義の hash（変わっていれば 409）")
     side_effect: SideEffect
     model_description: str | None = Field(default=None, max_length=2000)
     enabled: bool

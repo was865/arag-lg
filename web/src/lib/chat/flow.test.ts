@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FLOW_GRAPH, answerTimeMs, flowOf, inferNode, nodesOfSteps, routeOf, stepsOfNode, type FlowNodeId, type FlowStep } from "@/lib/chat/flow";
 
-/** api の偽モデルのテストが記録した、分岐ごとのイベントの列（specs/029 T2。節点の名前は除いてある = 古い記録と同じ形） */
+/** api の偽モデルのテストが記録した、分岐ごとのイベントの列（specs/029 T2。ノードの名前は除いてある = 古い記録と同じ形） */
 const SNAPSHOTS = JSON.parse(
   readFileSync(new URL("../../../../api/tests/fixtures/agent_flow_snapshots.json", import.meta.url), "utf-8"),
 ) as Record<string, { events: { type: string; step?: Record<string, unknown> }[] }>;
@@ -22,7 +22,7 @@ const passedIds = (steps: FlowStep[]) => flowOf(steps).nodes.filter((n) => n.pas
 const edge = (steps: FlowStep[], key: string) => flowOf(steps).edges.find((e) => e.key === key)!;
 const visits = (steps: FlowStep[], id: FlowNodeId) => flowOf(steps).nodes.find((n) => n.id === id)!.visits;
 
-describe("flowOf（ステップの列 → 通った節点と辺）", () => {
+describe("flowOf（ステップの列 → 通ったノードと辺）", () => {
   it("グラフの形は make graph の書き出しに従う", () => {
     expect(FLOW_GRAPH.nodes.map((n) => n.id)).toEqual([
       "read_image", "understand", "primer_search", "investigate", "explore", "guard", "review", "finalize", "followups",
@@ -46,7 +46,7 @@ describe("flowOf（ステップの列 → 通った節点と辺）", () => {
     expect(edge(steps, "send_back")).toMatchObject({ passed: true, count: 1, kind: "back" });
     expect(visits(steps, "investigate")).toBe(2);
     expect(visits(steps, "review")).toBe(2);
-    // 見直しのステップは確認の節点のもの、書き直しで呼んだ検索は調査の節点のもの
+    // 見直しのステップは確認のノードのもの、書き直しで呼んだ検索は調査のノードのもの
     const { nodes } = nodesOfSteps(steps);
     expect(nodes.get("review-1")).toBe("review");
     expect([...nodes.entries()].filter(([id]) => id.startsWith("<call-")).every(([, n]) => n === "investigate")).toBe(true);
@@ -122,7 +122,7 @@ describe("flowOf（ステップの列 → 通った節点と辺）", () => {
     expect(edge(steps, "docs").passed).toBe(false);
   });
 
-  it("所要時間は節点の親ステップの和。子ステップも節点の一覧に入る", () => {
+  it("所要時間はノードの親ステップの和。子ステップもノードの一覧に入る", () => {
     const steps = stepsOf("tool_then_answer");
     const run = flowOf(steps);
     const understand = run.nodes.find((n) => n.id === "understand")!;
@@ -133,7 +133,7 @@ describe("flowOf（ステップの列 → 通った節点と辺）", () => {
   });
 });
 
-describe("節点の名前（新しい記録）と推定（古い記録）", () => {
+describe("ノードの名前（新しい記録）と推定（古い記録）", () => {
   const step = (id: string, name: string, extra: Partial<FlowStep> = {}): FlowStep => ({
     id, name, status: "done", durationMs: 5, input: {}, ...extra,
   });
@@ -163,7 +163,7 @@ describe("節点の名前（新しい記録）と推定（古い記録）", () =
     expect(nodesOfSteps(stepsOf("second_turn")).nodes.get("primer-1")).toBe("primer_search");
   });
 
-  it("実行中は、いま動いているステップの節点を示す。確定前なら確定は通っていない", () => {
+  it("実行中は、いま動いているステップのノードを示す。確定前なら確定は通っていない", () => {
     const steps = [
       step("understand", "understand", { node: "understand", output: { kind: "docs" } }),
       step("review-1", "review", { node: "review", status: "running" }),
@@ -242,7 +242,7 @@ describe("answerTimeMs（見出しの所要時間）", () => {
 
   it("所要時間が無いあいだは親ステップの和。続けて聞くと子ステップは数えない", () => {
     expect(answerTimeMs([step("a", 500), step("b", 300, { parentId: "a" }), fu], 0)).toBe(500);
-    // 節点の名前の無い古い記録でも、種類から続けて聞くと分かる
+    // ノードの名前の無い古い記録でも、種類から続けて聞くと分かる
     expect(answerTimeMs([step("a", 500), { ...fu, node: undefined }])).toBe(500);
   });
 });
@@ -292,7 +292,7 @@ describe("routeOf の時間（specs/029 T35）", () => {
   });
 });
 
-describe("深く調べる（specs/039。explore の節点）", () => {
+describe("深く調べる（specs/039。explore のノード）", () => {
   // 実際の記録（3100 で取った）の形: 順番待ち・理解・explore のツールとモデルの呼び出し・確定・続けて聞く
   const mk = (id: string, name: string, node: string, kind?: string, status = "completed"): FlowStep => ({
     id, name, node, status, durationMs: 10, input: kind ? { kind } : {}, output: null,
@@ -316,7 +316,7 @@ describe("深く調べる（specs/039。explore の節点）", () => {
     expect(r.stops[1]!.via).toEqual({ key: "deep", label: "深く調べる" });
   });
 
-  it("通った節点と辺: 理解から深く調べるの辺を通り、雑談・資料の辺は通らない", () => {
+  it("通ったノードと辺: 理解から深く調べるの辺を通り、雑談・資料の辺は通らない", () => {
     const f = flowOf(deep);
     expect(f.nodes.filter((n) => n.passed).map((n) => n.id)).toEqual(["understand", "explore", "finalize", "followups"]);
     const on = f.edges.filter((e) => e.passed).map((e) => `${e.source}>${e.target}`);

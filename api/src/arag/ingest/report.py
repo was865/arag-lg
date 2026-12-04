@@ -189,7 +189,9 @@ def build_report(
                 size = pages[box["page"]].size
                 if size and _bbox_out(box, size):
                     warnings.append(
-                        Warning_("bbox_out_of_page", "warn", "チャンクの枠が頁の外にあります", box["page"])
+                        Warning_(
+                            "bbox_out_of_page", "warn", "チャンクの枠がページの外にあります", box["page"]
+                        )
                     )
                     break
 
@@ -199,7 +201,8 @@ def build_report(
     for no in sorted(pages):
         pg = pages[no]
         if pg.items == 0:
-            warnings.append(Warning_("empty_page", "info", "文・表・図がありません（空白の頁の可能性）", no))
+            msg = "文・表・図がありません（空白のページの可能性）"
+            warnings.append(Warning_("empty_page", "info", msg, no))
         elif pg.chars < IMAGE_ONLY_MAX_CHARS and pg.pictures > 0:
             warnings.append(
                 Warning_(

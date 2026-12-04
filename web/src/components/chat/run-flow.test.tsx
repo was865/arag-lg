@@ -90,8 +90,8 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     });
   });
 
-  describe("グラフ: 節点と辺の全体", () => {
-    it("同じ図を横と縦の 2 つの向きで持ち、すべての節点を並べる", () => {
+  describe("グラフ: ノードと辺の全体", () => {
+    it("同じ図を横と縦の 2 つの向きで持ち、すべてのノードを並べる", () => {
       const html = graph("answer");
       expect(html).toContain('data-orient="row"');
       expect(html).toContain('data-orient="column"');
@@ -108,7 +108,7 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
       expect(html).toMatch(/<title>確認 — [^<]*1 周目: 差し戻し/);
     });
 
-    it("経路で選んだ周回は、グラフでもその節点を選んだものとして見せる", () => {
+    it("経路で選んだ周回は、グラフでもそのノードを選んだものとして見せる", () => {
       const html = graph("gap", { selected: "review-2", onSelect: () => {} });
       expect(html).toMatch(/data-node="review" role="button" tabindex="0" aria-pressed="true"/);
       expect(html).not.toMatch(/data-node="read_image" role="button"/);
@@ -119,13 +119,13 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     });
   });
 
-  it("節点の名前の無い古い記録は、推定を含むことを示す", () => {
+  it("ノードの名前の無い古い記録は、推定を含むことを示す", () => {
     expect(view("answer")).toContain("古い記録のため一部は推定です");
   });
 });
 
 describe("FlowRail（実行中の段階の列）", () => {
-  it("動いているステップが無いあいだは idle の節点を今の段階にする", () => {
+  it("動いているステップが無いあいだは idle のノードを今の段階にする", () => {
     const steps = stepsOf("answer").slice(0, 2).map((s) => ({ ...s, status: "done" }));
     const flow = flowOf(steps, { running: true, idle: "investigate" });
     expect(flow.current).toBe("investigate");
@@ -165,7 +165,7 @@ describe("経路とステップを 1 つに（specs/029 T37）", () => {
     expect(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("回答を送信 2.79s");
   });
 
-  it("グラフ: 図の下に段階ごとの一覧。節点で絞ると、その段階だけ", () => {
+  it("グラフ: 図の下に段階ごとの一覧。ノードで絞ると、その段階だけ", () => {
     const html = render("gap", { defaultView: "graph", selected: "review" });
     const order = [...html.matchAll(/data-stage="([^"]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(["review-1", "review-2"]);

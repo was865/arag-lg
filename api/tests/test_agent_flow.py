@@ -1,4 +1,4 @@
-"""回答の流れの節点と辺（specs/029 T4〜T10）。"""
+"""回答の流れのノードと辺（specs/029 T4〜T10）。"""
 
 from typing import Any
 
@@ -59,7 +59,7 @@ def test_graph_has_the_declared_nodes_and_edges() -> None:
     assert ("review", "finalize", "pass") in edges
 
 
-# ── ステップに節点の名前（R3） ──
+# ── ステップにノードの名前（R3） ──
 
 
 async def stream(agent: Any, c: RunContext, q: str, thread: str = "t") -> list[dict[str, Any]]:
@@ -91,11 +91,11 @@ async def test_every_step_names_its_node() -> None:
     got = {(sid, node) for sid, _, node in nodes_of(events)}
     assert ("understand", "understand") in got
     assert ("primer-1", "understand") in got  # 初回は質問文での検索を理解と並行に行う
-    assert ("review-1", "review") in got  # 差し戻しの始まりと終わりは確認の節点のもの
+    assert ("review-1", "review") in got  # 差し戻しの始まりと終わりは確認のノードのもの
     assert ("system-number-check", "finalize") in got and ("system-citation-cleanup", "finalize") in got
     assert any(sid.startswith("call_") and node == "investigate" for sid, node in got)
     assert any(sid.startswith("reasoning-") and node == "investigate" for sid, node in got)
-    # 子のステップ（検索の中の段）にも節点が付く
+    # 子のステップ（検索の中の段）にもノードが付く
     assert all(s["node"] for s in steps if s.get("parent_id"))
 
 

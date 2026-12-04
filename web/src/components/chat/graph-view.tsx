@@ -8,7 +8,7 @@ import type { Dictionary } from "@/i18n/dictionary";
 /** 札を書く分岐（いつもと違う経路）。資料・通過・候補ありはいつもの経路なので書かない */
 const UNUSUAL_EDGES = new Set(["chat", "send_back", "retry", "use_draft", "clarify"]);
 
-/** 図に描く 1 つの節点の中身（経路の停留所を節点ごとにまとめたもの） */
+/** 図に描く 1 つのノードの中身（経路の停留所をノードごとにまとめたもの） */
 export interface NodeView {
   id: FlowNodeId;
   label: string;
@@ -18,16 +18,16 @@ export interface NodeView {
   detail: string;
   /** ホバーで読む説明・周回ごとの内訳・時間 */
   title: string;
-  /** 押すとこの節点のステップに絞れる */
+  /** 押すとこのノードのステップに絞れる */
   usable: boolean;
   current: boolean;
-  /** 差し戻し・失敗など、目を留めてほしい節点 */
+  /** 差し戻し・失敗など、目を留めてほしいノード */
   notable: boolean;
 }
 
 /**
- * グラフの構造の図（specs/029 T35）。節点を定義の順に 1 本の線に並べ、通った辺を墨の実線、通らなかった辺を淡い点線で描く。
- * 広い所は横（弧は上）、狭い所は同じ図を縦（弧は左）に。朱は送信の点・選んだ節点・実行中の節点だけ。
+ * グラフの構造の図（specs/029 T35）。ノードを定義の順に 1 本の線に並べ、通った辺を墨の実線、通らなかった辺を淡い点線で描く。
+ * 広い所は横（弧は上）、狭い所は同じ図を縦（弧は左）に。朱は送信の点・選んだノード・実行中のノードだけ。
  */
 export function FlowGraph(props: Omit<GraphProps, "layout">) {
   return (
@@ -141,10 +141,10 @@ function Graph({ layout, views, flow, sent, durationMs, selected, onSelect, draw
         </g>
       )}
 
-      {/* 節点 */}
+      {/* ノード */}
       {views.map((v) => {
         const p = pos.get(v.id)!;
-        // 経路の停留所（investigate-2 など）を選んでいるときも、その節点を選んだものとして見せる
+        // 経路の停留所（investigate-2 など）を選んでいるときも、そのノードを選んだものとして見せる
         const active = selected === v.id || Boolean(selected?.startsWith(`${v.id}-`));
         const select = () => onSelect?.(active ? null : v.id);
         return (

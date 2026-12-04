@@ -38,7 +38,7 @@ export function AgentActivity({
 }) {
   // 段階の明細は既定で畳む（実行中は見出しに今の段階名が流れる）。利用者が開閉した値を優先する。
   const [open, setOpen] = useState<boolean | null>(null);
-  // 流れの節点で一覧を絞る（specs/029 R8）
+  // 流れのノードで一覧を絞る（specs/029 R8）
   const [only, setOnly] = useState<string | null>(null);
   const isOpen = open ?? false;
   const { t } = useT();
@@ -69,7 +69,7 @@ export function AgentActivity({
   const flow = flowOf(steps, { running, deep, idle: reviewed ? "review" : "investigate" });
   // 「詳細」の流れ（実際にたどった順）。停留所で一覧を絞る（R8）
   const route = routeOf(steps, { running, deep });
-  // 節点で絞る（周回があれば、すべての周回のステップ）
+  // ノードで絞る（周回があれば、すべての周回のステップ）
   const picked = only ? new Set(route.stops.filter((x) => stopPicked(x, only)).flatMap((x) => x.stepIds)) : null;
   // いましていることを言葉で言う: 実行中のステップの要約 → 考え中 → 書き直し中 → 書いている最中
   const nowLabel =

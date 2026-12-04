@@ -33,7 +33,7 @@ def ctx(search: FakeSearch, **kw: Any) -> RunContext:
 async def run(agent: Any, c: RunContext, q: str, thread: str = "t") -> tuple[dict[str, Any], list[Any]]:
     custom: list[Any] = []
     cfg = {"configurable": {"thread_id": thread}}
-    # 調査は部分グラフなので、その中のステップも受けるよう subgraphs=True で流す（specs/029）
+    # 調査はサブグラフなので、その中のステップも受けるよう subgraphs=True で流す（specs/029）
     async for _ns, mode, chunk in agent.astream(
         {"messages": [HumanMessage(q)]}, cfg, context=c, stream_mode=["messages", "custom"], subgraphs=True
     ):
@@ -913,7 +913,7 @@ async def test_each_model_call_is_recorded_with_its_time() -> None:
         e["step"] for e in custom if e["type"] == "step" and e["step"]["input"].get("kind") == "model_call"
     ]
     assert len(calls) == 2
-    # 時間は測ったもの（1 以上）。節点の名前は runner が付ける
+    # 時間は測ったもの（1 以上）。ノードの名前は runner が付ける
     assert all(isinstance(c["duration_ms"], int) and c["duration_ms"] >= 1 for c in calls)
     assert calls[0]["output"]["chose"] == ["search"]
     assert calls[0]["summary"] == "ツールを選んだ: 検索「MX-17」"

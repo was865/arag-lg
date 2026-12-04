@@ -13,7 +13,7 @@ import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
 import { useT } from "@/i18n/context";
 
-/** 実行中の見出しで並べる節点（見張り・画像・続けて聞くは前後の節点にまとめる）。 */
+/** 実行中の見出しで並べるノード（見張り・画像・続けて聞くは前後のノードにまとめる）。 */
 const COMPACT: FlowNodeId[] = ["understand", "primer_search", "investigate", "review", "finalize"];
 /** 深く調べる（specs/039）の段階の列。最初の検索・調査・確認は通らない */
 const COMPACT_DEEP: FlowNodeId[] = ["understand", "explore", "finalize"];
@@ -23,7 +23,7 @@ const COMPACT_OF: Partial<Record<FlowNodeId, FlowNodeId>> = {
   followups: "finalize",
 };
 
-/** 実行中の見出しの段階の列（今の節点だけ色と呼吸する点）。流れの表示と同じ計算から出す。 */
+/** 実行中の見出しの段階の列（今のノードだけ色と呼吸する点）。流れの表示と同じ計算から出す。 */
 export function FlowRail({ flow }: { flow: FlowRun }) {
   const current = flow.current ? (COMPACT_OF[flow.current] ?? flow.current) : undefined;
   const byId = new Map(flow.nodes.map((n) => [n.id, n]));
@@ -79,10 +79,10 @@ function summaryOf(r: FlowRoute, running: boolean, t: Dictionary): string | null
 /** 経路の札を書く分岐（いつもと違う経路と、続けて聞くを作らなかった「なし」）。資料・通過・候補ありは書かない */
 const UNUSUAL_EDGES = new Set(["chat", "send_back", "retry", "use_draft", "clarify", "end"]);
 
-/** 段階の説明（make graph が書き出す節点の説明。名前のホバーで読む）。 */
+/** 段階の説明（make graph が書き出すノードの説明。名前のホバーで読む）。 */
 const DESCRIPTION = new Map(FLOW_GRAPH.nodes.map((n) => [n.id, n.description]));
 
-/** 選んでいる鍵（経路の停留所 `investigate-2`、または図の節点 `investigate`）に当たる停留所か */
+/** 選んでいる鍵（経路の停留所 `investigate-2`、または図のノード `investigate`）に当たる停留所か */
 export function stopPicked(s: FlowStop, selected: string | null | undefined): boolean {
   return Boolean(selected) && (s.key === selected || s.node === selected);
 }
@@ -118,8 +118,8 @@ type View = "route" | "graph";
  * グラフの実行経路（specs/029 R7・T35）。2 つの見方を同じ見た目（墨の線、朱は送信・選択・実行中だけ）で切り替える。
  * - 経路（既定）: この回答が実際にたどった順。差し戻しの後は「2 周目」と続けて並べ、各段階に何をしたかと時間。
  *   段階の時間の合計が、ほぼ「回答を送信」の時間になる（モデルの応答の時間も記録する。T35）。
- * - グラフ: LangGraph の節点と辺の全体に、通った辺と通らなかった辺を描き分ける。
- * どちらでも段階（節点）を押すと、そこのステップだけに一覧を絞る（R8）。選んだものは切り替えても残る。
+ * - グラフ: LangGraph のノードと辺の全体に、通った辺と通らなかった辺を描き分ける。
+ * どちらでも段階（ノード）を押すと、そこのステップだけに一覧を絞る（R8）。選んだものは切り替えても残る。
  */
 export function RunFlow({
   route,
@@ -147,7 +147,7 @@ export function RunFlow({
   running?: boolean;
   /** run の所要時間（回答を送るまで）。「回答を送信」に添える */
   durationMs?: number;
-  /** 絞っている停留所の鍵か節点 */
+  /** 絞っている停留所の鍵かノード */
   selected?: string | null;
   onSelect?: (key: string | null) => void;
 }) {
@@ -227,7 +227,7 @@ export function RunFlow({
   );
 }
 
-/** 経路に並べるもの: 停留所と、回答を利用者に送った時点（確定の節点が run.completed を送る。T32） */
+/** 経路に並べるもの: 停留所と、回答を利用者に送った時点（確定のノードが run.completed を送る。T32） */
 type RouteItem = { kind: "stop"; s: FlowStop } | { kind: "sent" };
 
 /**
@@ -266,7 +266,7 @@ function RouteList({
         const next = items[i + 1];
         const via = next?.kind === "stop" && next.s.via && UNUSUAL_EDGES.has(next.s.via.key) ? next.s.via : undefined;
         const s = it.kind === "stop" ? it.s : undefined;
-        // 次への線。差し戻し・やり直しの後、送信の後、通らなかった節点へは点線
+        // 次への線。差し戻し・やり直しの後、送信の後、通らなかったノードへは点線
         const line = next && (
           <span
             aria-hidden

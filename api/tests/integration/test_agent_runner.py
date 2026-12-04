@@ -465,7 +465,7 @@ async def test_no_followups_for_no_answer_or_when_disabled(
     assert evs2[-1]["type"] == "run.completed" and not evs2[-1]["followups_pending"]
     [skipped] = followup_steps(evs2)
     assert skipped["output"] == {"skipped": "user_setting"}
-    # 確定の節点で記録したステップも、完了の時点で保存する（再読み込みしても消えない）
+    # 確定のノードで記録したステップも、完了の時点で保存する（再読み込みしても消えない）
     async with sessionmaker() as s:
         msg = await s.get(Message, run2.message_id)
     assert msg is not None

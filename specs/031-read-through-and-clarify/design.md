@@ -22,11 +22,11 @@
 
 ## 聞き返し（`flow`・`runner`・web）
 
-- `guard`: 最後が `ask_user` の ToolMessage なら `guard="clarify"`・`outcome="clarify"`。辺は「下書きへの退避」と同じ `use_draft`（確認を通さず確定へ。札は「下書き・聞き返し」。LangGraph の図は同じ 2 節点の間の辺を 1 本にまとめるため）。
+- `guard`: 最後が `ask_user` の ToolMessage なら `guard="clarify"`・`outcome="clarify"`。辺は「下書きへの退避」と同じ `use_draft`（確認を通さず確定へ。札は「下書き・聞き返し」。LangGraph の図は同じ 2 ノードの間の辺を 1 本にまとめるため）。
 - `finalize._finish_clarify`: 問いを `AIMessage(additional_kwargs={"clarify": True, "options": …})` として状態に足し、`Completion(suggestions=options, followups=False)`。`system/clarify` のステップを記録。
 - runner: `Completion.suggestions` をメッセージの `suggestions` に保存し、`run.completed` で送る。
 - `AgentPolicyMiddleware`: `no_ask_reason`（雑談・書き直し・前のターンが聞き返し）なら `ask_user` をツールから外す。前のターンが聞き返しのときは `system/ask_user_blocked` を記録。
-- web: `isClarify(turn)`（`ask_user` のステップがある）なら候補の見出しを `clarifyTitle` にする。`ask_user` の入力は `SystemFields` で問いと選択肢を出す。流れの推定では `system/clarify` を確定の節点に置き、`use_draft` の辺を通ったとみなす。
+- web: `isClarify(turn)`（`ask_user` のステップがある）なら候補の見出しを `clarifyTitle` にする。`ask_user` の入力は `SystemFields` で問いと選択肢を出す。流れの推定では `system/clarify` を確定のノードに置き、`use_draft` の辺を通ったとみなす。
 
 ## 確かめ方
 

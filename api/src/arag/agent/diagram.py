@@ -1,8 +1,8 @@
 """回答の流れの図を、グラフの定義から作る（specs/029 R5）。
 
 `make graph`（= `uv run python -m arag.agent.diagram`）で次の 2 つを書き出す。手で直さない。
-- `docs/agent-graph.md`: Mermaid の図と、節点ごとの 1 行の説明
-- `web/src/lib/chat/flow-graph.json`: 画面の「流れ」の表示が読む、節点の並びと辺
+- `docs/agent-graph.md`: Mermaid の図と、ノードごとの 1 行の説明
+- `web/src/lib/chat/flow-graph.json`: 画面の「流れ」の表示が読む、ノードの並びと辺
 
 モデルや DB には触れない（偽のモデルで組み立てて、形だけを読む）。`--check` は書き出さずに一致を確かめる。
 """
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[4]
 MARKDOWN = ROOT / "docs" / "agent-graph.md"
 FLOW_JSON = ROOT / "web" / "src" / "lib" / "chat" / "flow-graph.json"
 
-# 調査の部分グラフの中の節点（create_agent と middleware が作る）
+# 調査のサブグラフの中のノード（create_agent と middleware が作る）
 SUB_LABELS = {
     "model": "モデル",
     "tools": "ツール",
@@ -58,7 +58,7 @@ def mermaid() -> str:
 
 
 def flow_graph() -> dict[str, Any]:
-    """画面用: 外側の節点の並び（左から右）と辺。戻る辺（back）・飛ばす辺（skip）を見分ける。"""
+    """画面用: 外側のノードの並び（左から右）と辺。戻る辺（back）・飛ばす辺（skip）を見分ける。"""
     g = graph(xray=0)
     order = [n.id for n in NODES]
     edges = []
@@ -91,7 +91,7 @@ def markdown() -> str:
 {mermaid().strip()}
 ```
 
-| 節点 | 表示名 | 役目 |
+| ノード | 表示名 | 役目 |
 |---|---|---|
 {rows}
 

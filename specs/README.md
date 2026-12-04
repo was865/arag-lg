@@ -8,7 +8,7 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [000](000-overview/README.md) | 全体像: 機能・画面・API・データモデル・採否・ライセンス台帳 |
 | [001](001-p0-skeleton/) | 骨格（monorepo・compose・CI・OpenAPI の型生成） |
 | [002](002-tei-verification/) | TEI の数値一致の検証 |
-| [003](003-ingestion/) | 入庫（Docling・父子の分块・文脈付与・内容ハッシュ・ごみ箱） |
+| [003](003-ingestion/) | 入庫（Docling・親子のチャンク化・文脈付与・内容ハッシュ・ごみ箱） |
 | [004](004-retrieval/) | 検索（Qdrant の混合検索・rerank・検索の評価） |
 | [005](005-agent/) | エージェント（ツール・middleware・後ろで実行する run・回答の評価） |
 | [006](006-auth/) | 認証（Better Auth） |
@@ -35,7 +35,7 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [027](027-dev-infra/) | 開発の土台（仕様の検査・CI の段・評価の門・設計と実装の分担）— 設計済み・未実装 |
 | [028](028-chat-flow/) | 会話の動線（続けて聞く・回答の操作の整理・表の集計の見せ方・技術者への報告） |
 | [029](029-explicit-graph/) | 回答の流れを明示のグラフにし、実行の経路を見せる |
-| [030](030-parse-inspection/) | 解析の点検（Docling の記録・自動の体検・原件との対照） |
+| [030](030-parse-inspection/) | 解析の点検（Docling の記録・自動の体検・原本との対照） |
 | [031](031-read-through-and-clarify/) | 省略を読み切る・理由の裏付け・聞き返し |
 | [032](032-enterprise-systems-mcp/) | 社内システムの模擬（ERP・保全・名簿・課題）と MCP での接続 |
 | [033](033-erp-mcp-odoo/) | 本物の ERP（Odoo）につなぐ ERP の MCP サーバと、今の値の実感の画面 |

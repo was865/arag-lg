@@ -1,4 +1,7 @@
-"""調査（create_agent の部分グラフ）の middleware と、回答の流れの節点が使う判断・記録（specs/005・029）。"""
+"""調査（create_agent のサブグラフ）の middleware と、回答の流れのノードが使う判断・記録。
+
+specs/005・029。
+"""
 
 import json
 import re
@@ -167,7 +170,7 @@ def turn_start(messages: list[AnyMessage]) -> int:
 
 
 class InvestigateState(AgentState[Any]):
-    """調査（create_agent の部分グラフ）と外側の流れで共有する状態の鍵（specs/029）。"""
+    """調査（create_agent のサブグラフ）と外側の流れで共有する状態の鍵（specs/029）。"""
 
     # 差し戻し中: 記録のステップの ID・表示名・入力・依頼の文・始めた時刻
     # （review が置き、書き直しの応答で消す）
@@ -188,7 +191,7 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
     """調査の中のモデル呼び出し: システムプロンプト・最初の検索結果の添付・前のターンの資料の圧縮・回数上限、
     差し戻し中なら下書きと依頼を添える。応答の後に、空のやり直しと差し戻しの結果を記録に残す。
 
-    差し戻す・やり直す・下書きへ退避するという判断は外側の節点（guard・review）が行う。
+    差し戻す・やり直す・下書きへ退避するという判断は外側のノード（guard・review）が行う。
     """
 
     state_schema = InvestigateState
@@ -601,7 +604,7 @@ def review_skip(ctx: RunContext, calls: int, has_tools: bool) -> str | None:
 
 
 def record_review_pass(emit: Any, n: int, skip: str | None, done: Collection[str]) -> None:
-    """確認を差し戻さずに通したことを記録に残す（specs/029。通過も確認の節点の動き）。"""
+    """確認を差し戻さずに通したことを記録に残す（specs/029。通過も確認のノードの動き）。"""
     if skip == "limit":
         summary = "回数に余裕が無いので、見直さずに通した"
     elif skip == "chat":

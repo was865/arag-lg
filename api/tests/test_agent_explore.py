@@ -26,7 +26,7 @@ async def run(agent: Any, c: RunContext, q: str, thread: str = "t") -> tuple[dic
         {"messages": [HumanMessage(q)]}, cfg, context=c, stream_mode=["messages", "custom"], subgraphs=True
     ):
         if mode == "custom":
-            # 部分グラフの中のステップは、runner と同じく名前空間から節点を決める
+            # サブグラフの中のステップは、runner と同じく名前空間からノードを決める
             if chunk.get("type") == "step" and not chunk["step"].get("node") and ns:
                 chunk = {**chunk, "step": {**chunk["step"], "node": ns[0].split(":")[0]}}
             custom.append(chunk)
@@ -626,7 +626,7 @@ def test_model_is_metered_unless_tagged_local() -> None:
 
 
 async def test_utility_checks_inside_the_model_step_are_not_streamed_as_the_answer() -> None:
-    # 計画を閉じる確認は model の節点の中で補助モデルを呼ぶ。その JSON を回答の本文として流さない
+    # 計画を閉じる確認は model のノードの中で補助モデルを呼ぶ。その JSON を回答の本文として流さない
     model = FakeToolModel(
         messages=script(
             plan_call(("第2版を読む", "doing")),
