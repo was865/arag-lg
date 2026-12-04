@@ -549,7 +549,7 @@ function DeepSamples() {
             { text: "第 2 版と第 3 版の手順書を比べる", status: "done" },
             { text: "変わったトルク値を部品台帳と突き合わせる", status: "doing" },
             { text: "ERP の在庫で影響する品番を洗い出す", status: "todo" },
-            { text: "旧点検表の確認", status: "dropped" },
+            { text: "旧点検表の確認", status: "dropped", note: "権限が無く見られない" },
           ],
           // ローカルのモデル: 費用の予算は無く、経過と最大の時間を出す（specs/039 R28）
           budget: { limit: { seconds: 600, calls: 80 }, used: {}, fraction: 0.2, final: false, metered: false, seconds: 600 },

@@ -623,3 +623,42 @@ def test_model_is_metered_unless_tagged_local() -> None:
     assert not ModelSpec(id="g", label="g", model="openai:g", tags=("local",)).metered
     assert ModelSpec(id="c", label="c", model="openai:c", tags=("cloud",)).metered
     assert ModelSpec(id="x", label="x", model="openai:x").metered
+
+
+async def test_utility_checks_inside_the_model_step_are_not_streamed_as_the_answer() -> None:
+    # 計画を閉じる確認は model の節点の中で補助モデルを呼ぶ。その JSON を回答の本文として流さない
+    model = FakeToolModel(
+        messages=script(
+            plan_call(("第2版を読む", "doing")),
+            tool_call("search", query="第2版"),
+            AIMessage(content="下書き"),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    u = FakeToolModel(messages=itertools.repeat(AIMessage(content='{"done": [], "why": "まだ"}')))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep", utility_model=u)
+    texts: list[str] = []
+    async for _ns, mode, chunk in agent.astream(
+        {"messages": [HumanMessage("違いをすべて")]},
+        {"configurable": {"thread_id": "t"}},
+        context=c,
+        stream_mode=["messages", "custom"],
+        subgraphs=True,
+    ):
+        if mode == "messages" and chunk[1].get("langgraph_node") == "model":
+            texts.append(chunk[0].text)
+    assert not any('"done"' in t for t in texts)
+
+
+def test_dropped_plan_item_keeps_its_reason() -> None:
+    # やめた項目の理由（権限が無い など）を計画に残し、画面と記録で分かるようにする（specs/039 R29）
+    from arag.agent.domain import plan as plan_rules
+
+    plan = plan_rules.normalize(
+        [{"text": "作業指示を調べる", "status": "dropped", "note": "  権限が無く見られない  "}, {"text": "b"}]
+    )
+    assert plan[0]["note"] == "権限が無く見られない"
+    assert "note" not in plan[1]
+    assert "権限が無く見られない" in plan_rules.render(plan)
+    assert plan_rules.close(plan, [1, 2])[0]["note"] == "権限が無く見られない"

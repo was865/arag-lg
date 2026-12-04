@@ -42,6 +42,17 @@ describe("deepProgress（specs/039）", () => {
     expect(deepProgress({ ...t, steps: t.steps.slice(0, 1) })!.unfinished).toEqual([]);
   });
 
+  it("やめた項目の理由を読む（specs/039 R29）", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [step({ id: "p", name: "update_plan", output: { plan: [{ text: "a", status: "dropped", note: "権限が無い" }, { text: "b", status: "todo" }] } })],
+    };
+    expect(deepProgress(t)!.plan).toEqual([
+      { text: "a", status: "dropped", note: "権限が無い" },
+      { text: "b", status: "todo" },
+    ]);
+  });
+
   it("回答の後に閉じた計画（plan_close）を最後の計画とする", () => {
     const t = {
       ...newTurn("q", {}, undefined, "deep"),

@@ -13,6 +13,7 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langgraph.constants import TAG_NOSTREAM
 
 from arag.agent.domain import plan as plan_rules
 from arag.prompts import load_prompt
@@ -60,7 +61,12 @@ async def close_plan(
     t0 = time.perf_counter()
     try:
         out = await asyncio.wait_for(
-            model.ainvoke([SystemMessage(load_prompt("plan_close")), HumanMessage(body)]), timeout=TIMEOUT_SEC
+            model.ainvoke(
+                [SystemMessage(load_prompt("plan_close")), HumanMessage(body)],
+                # model の節点の中で呼ぶので、回答の本文として流さない
+                config={"tags": [TAG_NOSTREAM]},
+            ),
+            timeout=TIMEOUT_SEC,
         )
     except Exception as e:
         ms = round((time.perf_counter() - t0) * 1000)

@@ -49,3 +49,6 @@
   - テスト: `test_budget_without_tokens_is_bounded_by_time_and_calls`・`test_model_is_metered_unless_tagged_local`・
     `test_local_model_tokens_do_not_count_toward_the_monthly_limit`・`test_monthly_token_limit`・`test_deep_asks_before_starting_with_less_quota_than_the_budget`・`deep.test.ts`・`deep.test.tsx`
   - 3100 で確かめた: Gemma 4 12B（local）の深く調べるは「経過 0:14（最大 10 分）」、開始の記録の上限は秒と回数だけ
+- [x] T24 やめた理由を添える（R29）・補助モデルの確認を回答として流さない
+  - テスト: `test_dropped_plan_item_keeps_its_reason`・`test_utility_checks_inside_the_model_step_are_not_streamed_as_the_answer`・`deep.test.ts`・`deep.test.tsx`
+  - 3100 で確かめた: 作業指示が権限で見られない質問で「— 権限がないため閲覧不可」と出る。実行中の回答の欄に JSON は出ない

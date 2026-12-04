@@ -7,6 +7,8 @@ STATUSES: tuple[Status, ...] = ("todo", "doing", "done", "dropped")
 MARK = {"todo": "[ ]", "doing": "[…]", "done": "[x]", "dropped": "[-]"}
 MAX_ITEMS = 20
 TEXT_MAX = 200
+# やめた理由などの添え書き（specs/039 R29）
+NOTE_MAX = 80
 
 
 def normalize(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -17,7 +19,15 @@ def normalize(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not text:
             continue
         status = it.get("status")
-        out.append({"id": len(out) + 1, "text": text, "status": status if status in STATUSES else "todo"})
+        item: dict[str, Any] = {
+            "id": len(out) + 1,
+            "text": text,
+            "status": status if status in STATUSES else "todo",
+        }
+        note = str(it.get("note") or "").strip()[:NOTE_MAX]
+        if note:
+            item["note"] = note
+        out.append(item)
         if len(out) >= MAX_ITEMS:
             break
     return out
@@ -35,7 +45,10 @@ def diff(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> dict[str,
 
 
 def render(plan: list[dict[str, Any]]) -> str:
-    return "\n".join(f"{it['id']}. {MARK[it['status']]} {it['text']}" for it in plan)
+    return "\n".join(
+        f"{it['id']}. {MARK[it['status']]} {it['text']}" + (f"（{it['note']}）" if it.get("note") else "")
+        for it in plan
+    )
 
 
 def counts(plan: list[dict[str, Any]]) -> dict[str, int]:

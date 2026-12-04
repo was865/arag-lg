@@ -4,6 +4,8 @@ import type { ToolCall, Turn } from "@/lib/types";
 export interface PlanItem {
   text: string;
   status: "todo" | "doing" | "done" | "dropped";
+  /** やめた理由など（specs/039 R29） */
+  note?: string;
 }
 
 export interface DeepBudgetView {
@@ -37,8 +39,12 @@ function planOf(step: ToolCall): PlanItem[] | null {
   const plan = step.output?.plan;
   if (!Array.isArray(plan)) return null;
   return plan
-    .filter((x): x is { text: string; status?: string } => !!x && typeof x === "object" && typeof (x as { text?: unknown }).text === "string")
-    .map((x) => ({ text: x.text, status: (STATUSES.has(String(x.status)) ? x.status : "todo") as PlanItem["status"] }));
+    .filter((x): x is { text: string; status?: string; note?: unknown } => !!x && typeof x === "object" && typeof (x as { text?: unknown }).text === "string")
+    .map((x) => ({
+      text: x.text,
+      status: (STATUSES.has(String(x.status)) ? x.status : "todo") as PlanItem["status"],
+      ...(typeof x.note === "string" && x.note ? { note: x.note } : {}),
+    }));
 }
 
 function nums(v: unknown): Record<string, number> | null {

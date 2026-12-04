@@ -147,19 +147,22 @@ export function DeepProgressPanel({
             {plan.map((it, i) => (
               <li key={i} className="flex items-start gap-2.5 text-footnote leading-[1.5]">
                 <PlanMark status={it.status} label={t.chat.planStatus[it.status] ?? it.status} live={running} />
-                <span
-                  className={cn(
-                    "min-w-0 break-words",
-                    it.status === "done"
-                      ? "text-muted"
-                      : it.status === "dropped"
-                        ? "text-muted-2 line-through decoration-divider-strong"
-                        : it.status === "doing"
-                          ? "font-medium text-fg"
-                          : "text-fg-2",
-                  )}
-                >
-                  {it.text}
+                <span className="min-w-0 break-words">
+                  <span
+                    className={cn(
+                      it.status === "done"
+                        ? "text-muted"
+                        : it.status === "dropped"
+                          ? "text-muted-2 line-through decoration-divider-strong"
+                          : it.status === "doing"
+                            ? "font-medium text-fg"
+                            : "text-fg-2",
+                    )}
+                  >
+                    {it.text}
+                  </span>
+                  {/* やめた理由は線を引かずに添える（何が分からないままかを利用者に伝える。specs/039 R29） */}
+                  {it.status === "dropped" && it.note && <span className="ml-2 text-caption text-muted">— {it.note}</span>}
                 </span>
               </li>
             ))}

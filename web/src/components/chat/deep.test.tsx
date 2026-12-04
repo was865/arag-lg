@@ -92,6 +92,15 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).not.toContain("予算");
   });
 
+  it("やめた項目は理由を添える（specs/039 R29）", () => {
+    const html = r(
+      <DeepProgressPanel
+        progress={{ plan: [{ text: "作業指示を調べる", status: "dropped", note: "権限が無く見られない" }], budget: null, delegates: 0, unfinished: [] }}
+      />,
+    );
+    expect(html).toContain("権限が無く見られない");
+  });
+
   it("勧めは種類ごとの文とボタンを出す", () => {
     expect(r(<DeepOffer kind="fallback" onDeep={() => {}} />)).toContain("答えきれませんでした");
     expect(r(<DeepOffer kind="suggest" onDeep={() => {}} />)).toContain("突き合わせる質問です");
