@@ -41,6 +41,7 @@ describe("analytics helpers", () => {
 
   it("理由とタグは日本語ラベル、未知の値はそのまま", () => {
     expect(reasonLabel("no_sources")).toBe("資料が見つからない");
+    expect(reasonLabel("budget")).toBe("調べる予算を使い切った");
     expect(reasonLabel("x")).toBe("x");
     expect(tagLabel("outdated")).toBe("情報が古い");
   });

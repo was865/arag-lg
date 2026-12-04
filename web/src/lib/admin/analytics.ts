@@ -11,6 +11,7 @@ const REASON_LABEL: Record<string, string> = {
   tool_failed: "検索の失敗",
   generation_failed: "生成の失敗",
   empty_generation: "空の生成",
+  budget: "調べる予算を使い切った",
 };
 
 export const reasonLabel = (r: string) => REASON_LABEL[r] ?? r;

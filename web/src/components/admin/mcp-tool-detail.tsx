@@ -19,6 +19,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { apiErrorMessage, mcpClient, useMcpAdmin } from "@/hooks/use-mcp-admin";
+import { personLabel, usePeople } from "@/hooks/use-people";
 import type { components } from "@/lib/api/schema";
 import { hasDiff, lineDiff, stableJson, type DiffLine } from "@/lib/admin/line-diff";
 import { SIDE_EFFECT_LABEL, schemaParams, shortHash, type McpTool } from "@/lib/admin/mcp-tools";
@@ -158,7 +159,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
                 {shortHash(tool.approved_hash, 16)}
               </dd>
               <dt className="text-muted">審査した人</dt>
-              <dd className="m-0 break-all text-fg-2">{tool.approved_by ?? "—"}</dd>
+              <dd className="m-0 break-all text-fg-2">{tool.approved_by ? <PersonName id={tool.approved_by} /> : "—"}</dd>
               <dt className="text-muted">審査した時刻</dt>
               <dd className="m-0 text-fg-2">{tool.approved_at ? formatLocalMinute(tool.approved_at) : "—"}</dd>
               <dt className="text-muted">取得した時刻</dt>
@@ -356,4 +357,10 @@ function RecentCalls({ server, tool }: { server: Server; tool: McpTool }) {
       )}
     </section>
   );
+}
+
+/** 審査した人を名前で出す（user_id のままでは誰か分からない） */
+function PersonName({ id }: { id: string }) {
+  const people = usePeople([id]);
+  return <>{people.has(id) ? personLabel(id, people) : id}</>;
 }
