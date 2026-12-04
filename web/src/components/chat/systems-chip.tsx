@@ -18,14 +18,15 @@ import { cn } from "@/lib/utils";
 
 const POLL_MS = 30_000;
 
+/** 状態の点。応答あり＝緑（接続中を示す淡い輪つき）、遅い＝琥珀、止まっている＝danger。色だけに頼らず、一覧では文字も添える。 */
 function Dot({ state }: { state: SystemStatus["state"] }) {
   return (
     <span
       aria-hidden
       className={cn(
         "inline-block h-2 w-2 shrink-0 rounded-full",
-        state === "ok" && "bg-fg-2",
-        state === "slow" && "border border-fg-2 bg-transparent",
+        state === "ok" && "bg-ok shadow-[0_0_0_3px_color-mix(in_srgb,var(--ok)_22%,transparent)]",
+        state === "slow" && "bg-warn",
         state === "down" && "bg-danger",
       )}
     />
@@ -59,6 +60,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
   if (!systems || systems.length === 0) return null;
   const down = systems.filter((s) => s.state === "down");
   const slow = systems.filter((s) => s.state === "slow");
+  const worst: SystemStatus["state"] = down.length > 0 ? "down" : slow.length > 0 ? "slow" : "ok";
   const names = (xs: SystemStatus[]) => xs.map((s) => s.label).join("・");
   const summary =
     down.length > 0
@@ -78,6 +80,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
         >
           <Icon name="database" size={13} />
           <span className="max-md:hidden">{t.chat.systemsLabel}</span>
+          <Dot state={worst} />
           <span className="tabular-nums">{systems.length}</span>
           {down.length > 0 ? (
             <span className="max-w-[160px] truncate text-danger">{summary}</span>
@@ -92,9 +95,14 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
             <li key={s.name} className="flex items-center gap-2.5 rounded-control px-2 py-1.5">
               <Dot state={s.state} />
               <span className="min-w-0 flex-1 truncate text-footnote text-fg">{s.label}</span>
-              <span className={cn("shrink-0 text-caption", s.state === "down" ? "text-danger" : "text-muted")}>
-                {t.chat.systemsState[s.state] ?? s.state}
-                {s.state !== "down" && <span className="tabular-nums">・{s.ms} ms</span>}
+              <span
+                className={cn(
+                  "shrink-0 text-caption tabular-nums",
+                  s.state === "down" ? "text-danger" : s.state === "slow" ? "text-warn" : "text-muted",
+                )}
+              >
+                {s.state === "ok" && <span className="sr-only">{t.chat.systemsState.ok}・</span>}
+                {s.state === "ok" ? `${s.ms} ms` : s.state === "slow" ? `${t.chat.systemsState.slow}・${s.ms} ms` : t.chat.systemsState.down}
               </span>
             </li>
           ))}

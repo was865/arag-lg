@@ -48,6 +48,8 @@
   --color-bubble-user-fg: var(--bubble-user-fg);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
   /* 塗りつぶしの危険ボタン用（白い文字が読める濃さ。--danger はダークで文字用に明るくなるため分ける） */
   --color-danger-fill: var(--danger-fill);
   --color-code-bg: var(--code-bg);
@@ -117,6 +119,9 @@
   --danger: #b0203a;
   --danger-fill: #b0203a;
   --danger-soft: #fbecef;
+  /* 接続の状態だけに使う（社内システムの札の点）。朱・danger と混ざらない、彩度を抑えた緑と琥珀 */
+  --ok: #2e8b57;
+  --warn: #b7791f;
   --code-bg: #eeede9;
   --shadow-1: 0 1px 2px rgba(20, 20, 25, 0.06);
   --shadow-2: 0 6px 20px rgba(20, 20, 25, 0.09);
@@ -146,6 +151,8 @@
   --danger: #f27a8e;
   --danger-fill: #c2334c;
   --danger-soft: rgba(176, 32, 58, 0.22);
+  --ok: #5cc48a;
+  --warn: #e3a94f;
   --code-bg: #0d0e10;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.45);
