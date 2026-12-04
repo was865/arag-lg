@@ -98,7 +98,10 @@ ARag との約束（ARag が使う名前と口。local-inference はこの名前
   dense ベクトルだけを計算して Qdrant の点を上書きする（sparse・payload・チャンクの ID は変えない）。作り直した件数・モデル名を出力し、
   `Content.embed_model` を更新する。偽の埋め込みでテストし、チャンクの文と文脈が変わらないことを確かめる。
 - rerank: harukaze_mix の質問ごとの候補（今の検索の上位 50）で、TEI と Mac の順位の上位 10 の重なりを比べる。目安 0.9 以上。
-- llama.cpp で ruri-v3-reranker（ModernBERT）が動かなければ Q2。
+- llama.cpp で ruri-v3-reranker（ModernBERT）は動かなかった（語彙が SentencePiece）。llama.cpp で動く rerank の候補 3 つも ruri に負けた（`trial.md`）。
+  そこで rerank だけは local-inference に小さなサービスを置く: sentence-transformers の `CrossEncoder`（`device="mps"`、SDPA）で ruri-v3-reranker-310m を載せ、
+  Cohere 互換の `POST /v1/rerank` だけを出す。launchd で常駐、`127.0.0.1` だけで聞き、`HF_HUB_OFFLINE=1`。入口の llama-swap はこのサービスへ振り分ける
+  （llama-swap の `proxy` で外の口を指す）。
 
 ## 7. 落ちてよい幅（R17）
 

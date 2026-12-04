@@ -41,8 +41,28 @@ llama.cpp の変換で失敗した。llama.cpp の ModernBERT は BPE（GPT-2 �
   深く調べる（約 6.7 万トークン）はさらに重い。速さの門は置かない（design §7）が、ユーザーに見せて判断を仰ぐ。
 - active が約 4B の MoE（Gemma 4 26B A4B）なら prefill は数倍速いはず。第 2 回で測る。
 
+## rerank の候補の比較（2026-12-05）
+
+ruri を llama.cpp で動かせないので、llama.cpp で動く rerank のモデルに替えられるかを検索の評価で比べた。
+同じ索引・同じ検索（混合検索の上位 50 を rerank）で、rerank のモデルだけを替える（`eval/variants.yaml` の `mac_*`、Cohere 互換の `/v1/rerank`）。
+候補はどれも llama.cpp の変換で F16 の GGUF にし、llama-server `--rerank`（`-c 65536 -np 8 -ub 8192`）で出した。基準の ruri は GPU 機の TEI。
+
+| 題集 | 指標 | ruri（GPU 機） | japanese-bge-reranker-v2-m3-v1 | Qwen3-Reranker-0.6B | Qwen3-Reranker-4B |
+|---|---|---|---|---|---|
+| jqara（100 題） | nDCG@10 / recall@5 | **0.831** / **0.503** | 0.706 / 0.402 | 0.647 / 0.365 | 0.748 / 0.430 |
+| jqara_en（100 題） | nDCG@10 / recall@5 | **0.645** / **0.376** | 0.525 / 0.291 | 0.526 / 0.300 | 0.627 / 0.362 |
+| scifact_ja（300 題） | nDCG@10 / recall@5 | **0.844** / 0.885 | 0.797 / 0.855 | 0.827 / **0.886** | （打ち切り） |
+| harukaze_mix（69 題） | nDCG@10 / MRR | **0.988** / **0.984** | 0.965 / 0.953 | 0.954 / 0.938 | （打ち切り） |
+| p50（jqara） | | 197ms | 843ms | 1,505ms | 8,241ms |
+
+- どの候補も ruri に負ける。日本語（jqara）で nDCG が 0.08〜0.18 低い。harukaze_mix でも順位（MRR）が落ちる。
+- Qwen3-Reranker-4B は 1 回の検索に約 8 秒かかり、使えないので scifact_ja の途中で打ち切った。
+- Qwen3-Reranker-0.6B が japanese-bge より日本語で低いのは、llama.cpp の組むプロンプトの形が合っていない恐れがある。ただ、合わせても ruri に届く見込みは薄く、追わない。
+- **決定（Q2）: rerank は ruri-v3-reranker-310m のまま、sentence-transformers（PyTorch・MPS）の小さなサービスで出す**（2026-12-05、ユーザーと決めた）。
+  ruri は ModernBERT-Ja（約 3 億パラメータ）でメモリの心配は無い。llama.cpp・Ollama（中身は llama.cpp）では語彙を変換できない。
+  型は 310m のまま（索引・評価の基準を変えない）。埋め込みは llama.cpp の bge-m3 のまま（ずれが無いことを確かめた）。
+
 ## 残り
 
-- rerank の手（Q2）: (a) TEI を Metal 付きで自分で build する（GPU 機と同じ引擎でずれが無い。Rust の道具が要る）・
-  (b) sentence-transformers（MPS）で `/v1/rerank` を出す小さなサービスを local-inference に書く・(c) llama.cpp の変換を SentencePiece に対応させる（上流に手を入れることになる）。
-- 第 2 回: 候補 3 つ（Gemma 4 26B A4B・Qwen3.6-35B-A3B・Qwen3.8-27B）の GGUF を llama.cpp で同じように測る。
+- ruri の rerank サービス（local-inference）を書き、TEI と順位が合うか（上位 10 の重なり 0.9 以上）と jqara の点・速さを確かめる。
+- 第 2 回: 候補 3 つ（Gemma 4 26B A4B・Qwen3.6-35B-A3B・Qwen3.8-27B）の GGUF を llama.cpp で同じように測る。KV の量子化（`--cache-type-k/v q8_0`）も比べる。

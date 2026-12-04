@@ -17,7 +17,7 @@ from arag.ingest.embedder import TeiEmbedder
 from arag.ingest.index import IndexPoint, QdrantIndex, live_refs
 from arag.ingest.sparse import SparseEncoder
 from arag.search.config import SearchConfig
-from arag.search.rerank import TeiReranker
+from arag.search.rerank import CohereReranker, TeiReranker
 from arag.search.service import SearchDeps
 from arag.settings import Settings
 
@@ -31,6 +31,12 @@ class ModelSpec:
     model: str
     query_prefix: str = ""
     document_prefix: str = ""
+    # rerank の口: tei（TEI の /rerank）か cohere（Cohere 互換。Mac の llama-server など、specs/041）
+    provider: str = "tei"
+
+    def __post_init__(self) -> None:
+        if self.provider not in ("tei", "cohere"):
+            raise ValueError(f"provider は tei か cohere: {self.provider}")
 
     def url(self) -> str:
         v = env(self.url_env)
@@ -127,7 +133,9 @@ def search_deps(
         embedder=TeiEmbedder(
             em.url(), model=em.model, query_prefix=em.query_prefix, document_prefix=em.document_prefix
         ),
-        reranker=TeiReranker(rm.url(), model=rm.model, timeout_sec=settings.rerank_timeout_sec)
+        reranker=(CohereReranker if rm.provider == "cohere" else TeiReranker)(
+            rm.url(), model=rm.model, timeout_sec=settings.rerank_timeout_sec
+        )
         if v.rerank
         else None,
         sparse_factory=lambda: SparseEncoder(

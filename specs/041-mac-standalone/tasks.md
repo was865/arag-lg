@@ -5,6 +5,8 @@
 - [x] T0 移行: 今の Mac から volume・git の外のファイル・auto memory を戻し、GPU 機の推論で 3100 から質問に出典つきで答えることを確かめる（2026-12-04）
 - [x] T1 ライセンスの確認（llama.cpp・llama-swap・mlx-lm・docling-serve・候補の重み）と `licenses.md` — R4
 - [ ] T2 試し: 候補 4 つ × 引擎 2 つの速さ・画像とツール・日本語、embed / rerank の合わせ → `trial.md`。Q1・Q2 を決める — R16・R18
+  - [x] T2a rerank の候補（llama.cpp で動くもの 3 つ）を検索の評価で ruri と比べる → どれも負けた。Q2 を決めた（ruri を sentence-transformers・MPS で出す）。評価の構成に rerank の口（`provider: cohere`）を足した
+  - [ ] T2b ruri の rerank サービスを local-inference に書き、TEI と順位が合うか・jqara の点と速さを確かめる
 - [ ] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
 - [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
 - [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10

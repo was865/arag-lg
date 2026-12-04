@@ -25,3 +25,39 @@ def test_unknown_field_and_model_are_rejected(tmp_path: Path) -> None:
     p.write_text("models: {m: {url_env: X, model: m}}\nvariants:\n  a: {embed: nope}\n")
     with pytest.raises(ValueError, match="nope"):
         load_variants(p)
+
+
+def test_reranker_provider_selects_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mac の llama-server など Cohere 互換の rerank を variant で選べる（specs/041）。"""
+    from qdrant_client import AsyncQdrantClient
+
+    from arag.eval.variants import search_deps
+    from arag.search.rerank import CohereReranker, TeiReranker
+    from arag.settings import Settings
+
+    p = tmp_path / "v.yaml"
+    p.write_text(
+        "models:\n"
+        "  e: {url_env: E_URL, model: e}\n"
+        "  tei: {url_env: R_URL, model: r}\n"
+        "  co: {url_env: R_URL, model: r2, provider: cohere}\n"
+        "variants:\n"
+        "  a: {embed: e, reranker: tei}\n"
+        "  b: {embed: e, reranker: co}\n"
+    )
+    monkeypatch.setenv("E_URL", "http://e")
+    monkeypatch.setenv("R_URL", "http://r/v1")
+    v, models = load_variants(p)
+    assert models["tei"].provider == "tei" and models["co"].provider == "cohere"
+    client = AsyncQdrantClient(location=":memory:")
+    a = search_deps(v["a"], models, Settings(), client).reranker
+    b = search_deps(v["b"], models, Settings(), client).reranker
+    assert type(a) is TeiReranker
+    assert isinstance(b, CohereReranker) and b.model == "r2"
+
+
+def test_unknown_provider_is_rejected(tmp_path: Path) -> None:
+    p = tmp_path / "v.yaml"
+    p.write_text("models: {m: {url_env: X, model: m, provider: nope}}\nvariants:\n  a: {}\n")
+    with pytest.raises(ValueError, match="provider"):
+        load_variants(p)

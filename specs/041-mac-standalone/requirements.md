@@ -27,6 +27,7 @@
 - R5. 応用の容器は推論を `host.docker.internal` で指す。推論を GPU 機と Mac のどちらに置くかは `.env` だけで切り替わり、コードの変更・image の作り直しは要らない。
   両方の `.env` の例（`.env.example` の節）を用意する。GPU 機の構成（`compose.gpu.yaml`）は変えない。
 - R6. 入口は同じ機械の上（`127.0.0.1` と Docker の内側）だけで聞く。LAN・Tailscale に出すときは鍵を付ける（今はやらない）。
+  重みを取ってからは外へ出ずに動く（`HF_HUB_OFFLINE=1` など。更新の確かめ・遠隔の解析を使わない）。
 - R7. ほかの項目が同じ入口で別の会話のモデルを呼ぶと、ARag のモデルが下ろされることがある。埋め込み・rerank は常に載せたままにし、入れ替えの対象は会話のモデルだけにする。
   入れ替えで待ったときは R10 のとおり記録に出る。
 
@@ -63,7 +64,8 @@
 ## 6. 未決事項
 
 - Q1. 会話のモデルの引擎: llama.cpp（llama-server、GGUF）か MLX（mlx_lm.server）か。試し（tasks の 2）で、prefill の速さ・画像の入力とツール呼び出しが両方使えるかで決める。
-- Q2. 埋め込み・rerank の引擎: llama.cpp で ruri-v3-reranker（ModernBERT）が動かないときは、sentence-transformers（MPS）で `/v1/embeddings`・`/v1/rerank` を出す小さなサービスを（local-inference の中に）書くか。R4 の「自前で書かない」の例外として認めるか。
+- ~~Q2. 埋め込み・rerank の引擎~~ → 決定（2026-12-05）: 埋め込みは llama.cpp（bge-m3）。rerank は ruri-v3-reranker-310m を sentence-transformers（MPS）の小さなサービスで出す（R4 の例外。
+  入口の仕事はせず `/v1/rerank` だけを出し、入口の llama-swap がそこへ振り分ける）。llama.cpp では ruri の語彙を変換できず、llama.cpp で動く rerank の候補はどれも ruri に負けた（`trial.md`）。
 - Q3. GPU のメモリの上限を上げるか（R13）。上げないと会話のモデルに使えるのは約 23GB。
 - Q4. 会話のモデルを役ごとに分けるか（補助・文脈付与・図の説明は小さいモデル）。R14 との兼ね合いで、R18 の後に決める。
 - Q5. GPU 機を止めるか、比較用・予備として残すか。
