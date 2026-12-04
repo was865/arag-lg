@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, explainFallback, isTerminal, liveCitations, newTurn, toToolCall, turnFromMessage, type ApiStep, type RunEvent } from "./turn";
+import { applyEvent, explainFallback, isTerminal, liveCitations, newTurn, toSource, toToolCall, turnFromMessage, type ApiStep, type RunEvent } from "./turn";
 
 const step = (over: Partial<ApiStep>): ApiStep => ({
   id: "c1",
@@ -288,5 +288,29 @@ describe("差し戻しのあいだの下書き（staleAnswer、specs/026 T27）"
     expect(play([...base, completed]).staleAnswer).toBeUndefined();
     expect(play([...base, { type: "run.failed", code: "x", message: "失敗" } as RunEvent]).staleAnswer).toBeUndefined();
     expect(play([...base, { type: "run.cancelled" } as RunEvent]).staleAnswer).toBeUndefined();
+  });
+});
+
+describe("toSource", () => {
+  it("古い記録の社内システムの見出しから取得の時点を外す（時点は取得の行と回答のときの値で出す）", () => {
+    const basis = "保全システム の現在の値（2026-11-18 14:52 取得）";
+    const src = toSource({
+      id: "s",
+      kind: "system",
+      title: "保全システム",
+      score: null,
+      sections: [
+        {
+          n: 1,
+          id: "x",
+          heading: `設備（list_equipment）・${basis}`,
+          body: "",
+          block_type: "table",
+          page: null,
+          record: { system: "保全システム", server: "cmms", tool: "list_equipment", title: "設備", args: {}, fetched_at: "", basis, columns: [], rows: [], total: 0, truncated: false, restricted: [], note: null },
+        },
+      ],
+    } as unknown as Parameters<typeof toSource>[0]);
+    expect(src.sections[0].heading).toBe("設備（list_equipment）");
   });
 });

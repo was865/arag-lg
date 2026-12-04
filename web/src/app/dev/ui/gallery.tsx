@@ -591,6 +591,8 @@ function DeepSamples() {
           budget: null,
           delegates: 0,
           unfinished: ["課題の管理で関連する課題を探す"],
+          // 社内システムが拒んだもの（計画の書き方に依らず記録から出す。specs/039 R30）
+          unseen: ["保全システム: 作業指示は保全課・製造課の人だけが見られます"],
         }}
       />
       <DeepOffer kind="suggest" onDeep={() => {}} />

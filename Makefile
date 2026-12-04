@@ -1,5 +1,5 @@
 # 開発用コマンド（specs/001-p0-skeleton R2）。
-.PHONY: erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down test lint gen gen-check graph graph-check licenses
+.PHONY: up-mock-eval erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down test lint gen gen-check graph graph-check licenses
 
 setup: ## 依存をロックどおりに導入
 	cd api && uv sync --locked
@@ -26,6 +26,9 @@ up-prod: ## 全サービスを本番と同じ構成で起動（build した imag
 up-mock: ## 模擬の社内システム（specs/032）を起動し、MCP サーバとして登録する
 	docker compose --profile mock up -d --build --wait mock-systems
 	docker compose exec api python -m arag.cli mcp-register --mock
+
+up-mock-eval: ## 評価用に、模擬の社内システムの「今日」を評価の題の前提（2026-11-18）に固定して起動する
+	MOCK_TODAY=2026-11-18 $(MAKE) up-mock
 
 ODOO_DUMP ?= .data/erp/harukaze-034.dump
 

@@ -159,7 +159,8 @@ services:
     environment:
       # 未設定なら起動時に説明を出して止まる（ここで必須にすると、起動しない構成でも compose 全体の検証が落ちる）
       ARAG_MCP_IDENTITY_KEY: ${ARAG_MCP_IDENTITY_KEY:-}
-      MOCK_TODAY: ${MOCK_TODAY:-2026-11-18}
+      # 空なら実際の今日。評価は make up-mock-eval（2026-11-18 に固定。specs/032）
+      MOCK_TODAY: ${MOCK_TODAY:-}
       MOCK_FAULTS: ${MOCK_FAULTS:-}
       MOCK_ADMIN: "1"
     ports:

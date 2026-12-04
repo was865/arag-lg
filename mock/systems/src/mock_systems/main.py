@@ -1,7 +1,8 @@
 """模擬の社内システムを起動する: データを作り、4 つの MCP サーバをポートを分けて動かす（specs/032 design 全体）。
 
     python -m mock_systems.main
-環境変数: ARAG_MCP_IDENTITY_KEY（必須）・MOCK_DATA_DIR（既定 ./data）・MOCK_TODAY・MOCK_FAULTS・MOCK_ADMIN
+環境変数: ARAG_MCP_IDENTITY_KEY（必須）・MOCK_DATA_DIR（既定 ./data）
+  MOCK_TODAY（無ければ実際の今日）・MOCK_FAULTS・MOCK_ADMIN
 """
 
 import asyncio

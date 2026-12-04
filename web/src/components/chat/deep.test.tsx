@@ -19,7 +19,7 @@ describe("深く調べるの部品（specs/039）", () => {
   });
 
   it("順番待ちのあいだは順番だけを出す", () => {
-    const html = r(<DeepProgressPanel progress={{ queue: 3, plan: [], budget: null, delegates: 0, unfinished: [] }} />);
+    const html = r(<DeepProgressPanel progress={{ queue: 3, plan: [], budget: null, delegates: 0, unfinished: [], unseen: [] }} />);
     expect(html).toContain("順番待ち（3 番目）");
     expect(html).not.toContain("計画");
   });
@@ -65,7 +65,7 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("版を比べる");
     expect(html).not.toContain("46%");
-    expect(html).toContain("1 項目は、調べたことを確かめられないまま回答しました");
+    expect(html).toContain("1 項目は調べないまま回答しました");
   });
 
   it("終わった後の調べ中の項目は回る輪にしない", () => {
@@ -92,10 +92,32 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).not.toContain("予算");
   });
 
+  it("見られなかったものを計画の下に出し、調べないまま回答した項目の数を正しく言う（specs/039 R30）", () => {
+    const html = r(
+      <DeepProgressPanel
+        running={false}
+        progress={{ plan: [{ text: "a", status: "done" }], budget: null, delegates: 0, unfinished: ["b"], unseen: ["保全システム: 作業指示は保全課・製造課の人だけが見られます"] }}
+      />,
+    );
+    expect(html).toContain("見られなかったもの");
+    expect(html).toContain("作業指示は保全課・製造課の人だけが見られます");
+    expect(html).toContain("1 項目は調べないまま回答しました");
+  });
+
+  it("調べ始めた（doing）まま残った項目は「調べ終えないまま」と言う", () => {
+    const html = r(
+      <DeepProgressPanel
+        running={false}
+        progress={{ plan: [{ text: "a", status: "doing" }, { text: "b", status: "todo" }], budget: null, delegates: 0, unfinished: ["a", "b"] }}
+      />,
+    );
+    expect(html).toContain("1 項目は調べないまま、1 項目は調べ終えないまま回答しました");
+  });
+
   it("やめた項目は理由を添える（specs/039 R29）", () => {
     const html = r(
       <DeepProgressPanel
-        progress={{ plan: [{ text: "作業指示を調べる", status: "dropped", note: "権限が無く見られない" }], budget: null, delegates: 0, unfinished: [] }}
+        progress={{ plan: [{ text: "作業指示を調べる", status: "dropped", note: "権限が無く見られない" }], budget: null, delegates: 0, unfinished: [], unseen: [] }}
       />,
     );
     expect(html).toContain("権限が無く見られない");

@@ -52,3 +52,7 @@
 - [x] T24 やめた理由を添える（R29）・補助モデルの確認を回答として流さない
   - テスト: `test_dropped_plan_item_keeps_its_reason`・`test_utility_checks_inside_the_model_step_are_not_streamed_as_the_answer`・`deep.test.ts`・`deep.test.tsx`
   - 3100 で確かめた: 作業指示が権限で見られない質問で「— 権限がないため閲覧不可」と出る。実行中の回答の欄に JSON は出ない
+- [x] T25 見られなかったものを出す（R30）・調べていないことを「見つからなかった」と書かせない・社内システムの見出しから時点を外す
+  - きっかけ（2026-12-04）: 「作業指示や課題を確認する」の 1 項目で、作業指示は権限で拒まれ課題だけ取れたのに「済み」と出た。
+    手順書の変更履歴は調べていないのに、回答は「特定に至りませんでした」と書いた。出典の見出しの「現在の値（14:52 取得）」が取り直した時刻と食い違った
+  - テスト: `deep.test.ts`・`deep.test.tsx`・`turn.test.ts`・`test_forbidden_is_not_filled_in`・`test_continue_note_forbids_saying_not_found_for_what_was_not_searched`・`test_agent_mcp`（見出し）

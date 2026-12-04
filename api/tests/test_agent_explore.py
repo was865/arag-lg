@@ -662,3 +662,11 @@ def test_dropped_plan_item_keeps_its_reason() -> None:
     assert "note" not in plan[1]
     assert "権限が無く見られない" in plan_rules.render(plan)
     assert plan_rules.close(plan, [1, 2])[0]["note"] == "権限が無く見られない"
+
+
+def test_continue_note_forbids_saying_not_found_for_what_was_not_searched() -> None:
+    # 調べないまま「特定に至らなかった」と書いた（2026-12-04 の PM-04）。調べていないと書かせる
+    from arag.agent.domain import plan as plan_rules
+
+    note = plan_rules.continue_note([{"id": 4, "text": "手順書の変更履歴を確かめる", "status": "todo"}])
+    assert "調べていない" in note and "見つからなかった" in note and "dropped" in note

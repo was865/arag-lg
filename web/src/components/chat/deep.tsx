@@ -139,7 +139,7 @@ export function DeepProgressPanel({
         </button>
       )}
       {!running && progress.unfinished.length > 0 && (
-        <div className="text-caption text-muted">{interpolate(t.chat.deepPlanUnfinished, { n: String(progress.unfinished.length) })}</div>
+        <div className="text-caption text-muted">{unfinishedText(progress, t.chat)}</div>
       )}
       {shown &&
         (plan.length ? (
@@ -170,6 +170,17 @@ export function DeepProgressPanel({
         ) : (
           running && <div className="text-footnote text-muted">{t.chat.deepPlanEmpty}</div>
         ))}
+      {/* 社内システムが拒んだ・伏せたもの。計画の書き方に依らず記録から出し、畳んでいても見せる（specs/039 R30） */}
+      {!!progress.unseen?.length && (
+        <div className="flex flex-col gap-0.5 text-caption text-muted" data-testid="deep-unseen">
+          <span className="font-medium text-fg-2">{t.chat.deepUnseen}</span>
+          <ul className="m-0 list-none p-0">
+            {progress.unseen.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {b && (b.metered ? <BudgetBar b={b} /> : <TimeBar b={b} startedAt={progress.startedAt} />)}
     </div>
   );
@@ -220,6 +231,15 @@ function TimeBar({ b, startedAt }: { b: DeepBudgetView; startedAt?: number }) {
       <Bar fraction={fraction} final={b.final} label={t.chat.deepTime} />
     </div>
   );
+}
+
+/** 済まなかった項目を、調べていない（todo）と調べ終えていない（doing）に分けて言う（specs/039 R30）。 */
+function unfinishedText(progress: DeepProgress, c: { deepPlanUnfinished: string; deepPlanUnfinishedPartly: string; deepPlanUnfinishedBoth: string }): string {
+  const doing = new Set(progress.plan.filter((it) => it.status === "doing").map((it) => it.text));
+  const partly = progress.unfinished.filter((x) => doing.has(x)).length;
+  const none = progress.unfinished.length - partly;
+  if (partly && none) return interpolate(c.deepPlanUnfinishedBoth, { n: String(none), m: String(partly) });
+  return interpolate(partly ? c.deepPlanUnfinishedPartly : c.deepPlanUnfinished, { n: String(partly || none) });
 }
 
 function clock(sec: number): string {

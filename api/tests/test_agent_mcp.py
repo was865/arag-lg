@@ -104,6 +104,9 @@ async def test_calls_system_and_cites_it_with_time() -> None:
     _, sources = c.registry.sources()
     src = next(s for s in sources if s.get("kind") == "system")
     assert src["title"] == "ERP（資材・購買）" and src["sections"][0]["record"]["total"] == 1
+    # 見出しに取得の時点（「の現在の値（… 取得）」）を入れない。時点は record の basis・fetched_at で出す
+    assert "取得" not in src["sections"][0]["heading"]
+    assert src["sections"][0]["record"]["basis"]
 
 
 async def test_filtered_server_is_removed_and_recorded() -> None:
@@ -159,6 +162,8 @@ async def test_forbidden_is_not_filled_in() -> None:
     step = steps_of(custom, t.agent_name)[-1]["output"]
     assert step["tool"] == "get_stock" and step["args"] == {"part": "P-2011"} and "rtt_ms" in step
     assert systems(custom)["mcp_denied"]["output"]["message"] == "見る権限がありません"
+    # 画面の「見られなかったもの」がシステムの名前を出せるよう、記録に名前を入れる（specs/039 R30）
+    assert systems(custom)["mcp_denied"]["input"]["system"]
     assert not any(x.kind == "system" for x in c.registry.items())
 
 

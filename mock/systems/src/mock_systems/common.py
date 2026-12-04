@@ -81,9 +81,17 @@ def issue_identity(user_id: str, depts: list[str], *, audience: str, key: str, t
 # ── 時計 ──
 
 
+# 評価の題（eval/suites/harukaze_systems など）が前提にする「今日」。評価は MOCK_TODAY にこれを渡して動かす
+EVAL_TODAY = "2026-11-18"
+
+
 def today() -> date:
-    """模擬の「今日」（MOCK_TODAY、既定 2026-11-18。評価の再現のため固定する）。"""
-    return date.fromisoformat(os.environ.get("MOCK_TODAY", "2026-11-18"))
+    """模擬の「今日」。MOCK_TODAY があればその日に固定する（評価の再現）。無ければ実際の今日（JST）。
+
+    以前は既定で 2026-11-18 に固定していたが、画面で「最新にする」で取り直しても「16 日前」と出るなど、
+    ふだんの操作やデモで不自然だった（specs/032）。"""
+    fixed = os.environ.get("MOCK_TODAY", "").strip()
+    return date.fromisoformat(fixed) if fixed else datetime.now(JST).date()
 
 
 def now() -> datetime:

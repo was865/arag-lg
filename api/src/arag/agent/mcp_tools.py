@@ -262,7 +262,8 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
             }[kind],
             f"「{label}」の {spec.name} が失敗した（{e}）",
             duration_ms=round((time.perf_counter() - t0) * 1000),
-            input={"server": server, "tool": spec.name, "args": args, "timeout_sec": limit},
+            # system は画面の「見られなかったもの」に出す名前（specs/039 R30）
+            input={"server": server, "system": label, "tool": spec.name, "args": args, "timeout_sec": limit},
             output={"error": f"{type(e).__name__}: {e}"},
         )
         return (
@@ -287,7 +288,7 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
             "mcp_denied",
             "社内システムが拒否",
             f"「{label}」が {spec.name} の結果を返さなかった: {msg}",
-            input={"server": server, "tool": spec.name, "args": args},
+            input={"server": server, "system": label, "tool": spec.name, "args": args},
             output={"message": msg},
         )
         return (
@@ -339,7 +340,8 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
         server=server,
         label=label,
         key=f"{spec.name}:{json.dumps(args, ensure_ascii=False, sort_keys=True)}",
-        heading=f"{heading}・{basis}" if basis else heading,
+        # 時点は見出しに入れない（取り直すと食い違う）。画面は record の basis・fetched_at で出す
+        heading=heading,
         text=text,
         record={
             "system": label,
@@ -390,7 +392,7 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
             "mcp_denied",
             "社内システムが一部を伏せた",
             f"「{label}」が権限の無い列を伏せた: {'・'.join(restricted)}",
-            input={"server": server, "tool": spec.name, "args": args},
+            input={"server": server, "system": label, "tool": spec.name, "args": args},
             output={"restricted": restricted, "note": note},
         )
     return _wrap(n, label, heading, basis, text)

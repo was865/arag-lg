@@ -29,3 +29,17 @@ def test_roundtrip() -> None:
 def test_rejects(header: str | None) -> None:
     with pytest.raises(IdentityError):
         verify_identity(header, audience="erp", key=KEY)
+
+
+def test_today_is_the_real_date_unless_fixed(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # MOCK_TODAY が無ければ実際の今日（画面で取り直した時刻が「16 日前」にならない）。評価は固定する
+    from datetime import date, datetime
+
+    from mock_systems.common import JST, today
+
+    monkeypatch.delenv("MOCK_TODAY", raising=False)
+    assert today() == datetime.now(JST).date()
+    monkeypatch.setenv("MOCK_TODAY", "")
+    assert today() == datetime.now(JST).date()
+    monkeypatch.setenv("MOCK_TODAY", "2026-11-18")
+    assert today() == date(2026, 11, 18)

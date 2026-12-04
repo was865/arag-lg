@@ -405,7 +405,11 @@ export const chat = {
   deepPlan: "計画",
   deepPlanEmpty: "計画を立てています",
   deepPlanCount: "済み {done}/{total}",
-  deepPlanUnfinished: "{n} 項目は、調べたことを確かめられないまま回答しました",
+  // 回答の後に閉じても済みにならなかった項目（調べた記録が無い。specs/039 R22・R26）
+  deepPlanUnfinished: "{n} 項目は調べないまま回答しました",
+  deepPlanUnfinishedPartly: "{n} 項目は調べ終えないまま回答しました",
+  deepPlanUnfinishedBoth: "{n} 項目は調べないまま、{m} 項目は調べ終えないまま回答しました",
+  deepUnseen: "見られなかったもの",
   deepBudget: "予算",
   deepBudgetFinal: "予算に達したため、まとめています",
   deepTime: "経過",

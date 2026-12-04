@@ -9,6 +9,13 @@ ASSETS = Path(__file__).resolve().parents[3] / "eval" / "assets" / "harukaze_mix
 KEY = "test-key-0123456789abcdef0123456789"
 
 
+@pytest.fixture(autouse=True)
+def eval_today(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mock_systems.common import EVAL_TODAY
+
+    monkeypatch.setenv("MOCK_TODAY", EVAL_TODAY)
+
+
 @pytest.fixture(scope="session")
 def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     d = tmp_path_factory.mktemp("mock-data")

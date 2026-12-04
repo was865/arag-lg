@@ -68,7 +68,7 @@ export function toSource(s: ApiSource): Source {
     score: s.score ?? undefined,
     sections: s.sections.map((sec) => ({
       id: sec.id,
-      heading: sec.heading,
+      heading: sec.record?.basis ? sec.heading.replace(`・${sec.record.basis}`, "") : sec.heading,
       body: sec.body,
       blockType: sec.block_type,
       page: sec.page ?? undefined,

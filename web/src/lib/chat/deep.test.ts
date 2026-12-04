@@ -42,6 +42,23 @@ describe("deepProgress（specs/039）", () => {
     expect(deepProgress({ ...t, steps: t.steps.slice(0, 1) })!.unfinished).toEqual([]);
   });
 
+  it("社内システムが拒んだ・伏せた・応答しなかった呼び出しを「見られなかったもの」に集める（specs/039 R30）", () => {
+    const t = {
+      ...newTurn("q", {}, undefined, "deep"),
+      steps: [
+        step({ id: "d1", input: { kind: "mcp_denied", system: "保全システム", tool: "list_work_orders" }, output: { message: "作業指示は保全課・製造課の人だけが見られます。この利用者には見る権限がありません。" } }),
+        step({ id: "d2", input: { kind: "mcp_denied", system: "保全システム", tool: "list_work_orders" }, output: { message: "作業指示は保全課・製造課の人だけが見られます。この利用者には見る権限がありません。" } }),
+        step({ id: "r", input: { kind: "mcp_denied", system: "ERP", tool: "get_stock" }, output: { restricted: ["仕入単価（円）"] } }),
+        step({ id: "u", input: { kind: "mcp_unavailable", server: "tickets", tool: "search_issues" }, output: { error: "x" } }),
+      ],
+    };
+    expect(deepProgress(t)!.unseen).toEqual([
+      "保全システム: 作業指示は保全課・製造課の人だけが見られます",
+      "ERP: 仕入単価（円）は権限が無く伏せられた",
+      "tickets: search_issues は応答が無く確かめられなかった",
+    ]);
+  });
+
   it("やめた項目の理由を読む（specs/039 R29）", () => {
     const t = {
       ...newTurn("q", {}, undefined, "deep"),
