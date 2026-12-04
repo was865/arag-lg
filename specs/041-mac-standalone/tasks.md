@@ -1,0 +1,18 @@
+# 041 — タスク
+
+状態: 草案（2026-12-04）。要件の承認を待つ。T2 の結果で Q1・Q2 を決めてから T3 以降に進む。T2 の試しの道具も local-inference に置く。
+
+- [x] T0 移行: 今の Mac から volume・git の外のファイル・auto memory を戻し、GPU 機の推論で 3100 から質問に出典つきで答えることを確かめる（2026-12-04）
+- [ ] T1 ライセンスの確認（llama.cpp・llama-swap・mlx-lm・docling-serve・候補の重み）と `licenses.md` — R4
+- [ ] T2 試し: 候補 4 つ × 引擎 2 つの速さ・画像とツール・日本語、embed / rerank の合わせ → `trial.md`。Q1・Q2 を決める — R16・R18
+- [ ] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
+- [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
+- [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
+- [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
+- [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
+- [ ] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
+- [ ] T9 候補の比較（同じ索引・同じ題集）。会話のモデルを決め、役ごとに分けるか（Q4）を決める — R14・R18
+- [ ] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19
+- [ ] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
+- [ ] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21
+- [ ] T13 `make lint test`・3100 で質問（文書・社内システム・深く調べる）を確かめる
