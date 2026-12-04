@@ -27,7 +27,8 @@
 - `SystemCallView`: 社内システムの段階の入力と出力をまとめて 1 つにする（入力の欄は出さない）。
   - 1 行目: 呼び出しの式（等幅・写すボタン）
   - 2 行目: 時間の内訳の細い帯（サーバの中・通信と整形）と数字。問い合わせの回数・使い回し・ERP の利用者
-  - 切り替え（`Segmented`）: 結果 / 問い合わせ N / MCP / モデルに渡した文
+  - 切り替え（`Segmented`）: 結果 / 問い合わせ N / MCP / ToolMessage。札は技術の用語を訳さずに使う（2026-12-04）:
+    問い合わせは種類が 1 つなら SQL・Odoo RPC（`queryTabLabel`）、モデルに渡した文は `ToolMessage`（LangChain の名前）
 - `ui/code-block.tsx`: 等幅の文の面（言語の札・写すボタン・長い文は高さを抑えて中で滑らせる）。
   SQL・Odoo の語は控えめに色を付ける（accent は使わない。キーワードは fg、文字列は muted）。見本（/dev/ui）に足す。
 - 純関数（`web/src/lib/chat/system-call.ts`）: 呼び出しの式・時間の内訳・SQL の語の分け方。テストする。

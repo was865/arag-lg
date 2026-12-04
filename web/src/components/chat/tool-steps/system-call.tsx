@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
-import { callFromStep, callSignature, mcpRequest, mcpResponse, queryBars, timing, type SystemCall } from "@/lib/chat/system-call";
+import { callFromStep, callSignature, mcpRequest, mcpResponse, queryBars, queryTabLabel, timing, type SystemCall } from "@/lib/chat/system-call";
 import type { ToolCall } from "@/lib/types";
 import { cn, formatMs } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -143,7 +143,7 @@ export function SystemCallView({ step, t }: { step: ToolCall; t: Dictionary }) {
     options.push([
       "queries",
       <>
-        {t.chat.callTabs.queries}
+        {queryTabLabel(call.queries, t.chat.callLang, t.chat.callTabs.queries)}
         <span className="font-mono text-mini tabular-nums text-muted">{call.queries.length}</span>
       </>,
     ]);

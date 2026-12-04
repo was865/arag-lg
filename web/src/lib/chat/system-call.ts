@@ -78,6 +78,13 @@ export function queryBars(queries: SystemQuery[]): boolean {
   return queries.filter((q) => q.ms != null && q.ms > 0).length >= 2;
 }
 
+/** 「問い合わせ」の札: 種類が 1 つならその技術の名前（SQL・Odoo RPC）。技術者に分かる正確な名前を優先する。 */
+export function queryTabLabel(queries: SystemQuery[], langs: Record<string, string>, fallback: string): string {
+  const kinds = new Set(queries.map((q) => q.lang));
+  const only = kinds.size === 1 ? [...kinds][0] : undefined;
+  return (only && langs[only]) || fallback;
+}
+
 export function callSignature(server: string, tool: string, args: Record<string, unknown>): string {
   const parts = Object.entries(args)
     .filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && v.length === 0))

@@ -236,7 +236,8 @@ export const chat = {
   systemQuerying: "問い合わせ中 {s} 秒",
   systemQueried: "{n} 行・{s} 秒",
   // 社内システムの呼び出しの中身（specs/036）
-  callTabs: { result: "結果", queries: "問い合わせ", mcp: "MCP", model: "モデルに渡した文" } as Record<string, string>,
+  // 技術の用語は訳さずにそのまま（問い合わせは種類が 1 つなら SQL・Odoo RPC。ToolMessage は LangChain の名前）
+  callTabs: { result: "結果", queries: "問い合わせ", mcp: "MCP", model: "ToolMessage" } as Record<string, string>,
   callTabsLabel: "呼び出しの中身",
   callRtt: "往復 {ms}",
   callServer: "サーバの中 {ms}",

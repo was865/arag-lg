@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callFromStep, callSignature, codeTokens, mcpRequest, mcpResponse, queryBars, timing } from "@/lib/chat/system-call";
+import { callFromStep, callSignature, codeTokens, mcpRequest, mcpResponse, queryBars, queryTabLabel, timing } from "@/lib/chat/system-call";
 import type { ToolCall } from "@/lib/types";
 
 const step = (output: Record<string, unknown> | null, rawName = "erp__list_suppliers"): ToolCall => ({
@@ -118,5 +118,16 @@ describe("queryBars", () => {
     expect(queryBars([q(3)])).toBe(false);
     expect(queryBars([q(3), q(null)])).toBe(false);
     expect(queryBars([q(3), q(0.5)])).toBe(true);
+  });
+});
+
+describe("queryTabLabel", () => {
+  it("問い合わせの種類が 1 つなら、その技術の名前（SQL・Odoo RPC）を札にする。混ざる・無いなら既定の名前", () => {
+    const langs = { sql: "SQL", odoo: "Odoo RPC" };
+    const q = (lang: string) => ({ lang, text: "x", ms: null, rows: null });
+    expect(queryTabLabel([q("sql"), q("sql")], langs, "問い合わせ")).toBe("SQL");
+    expect(queryTabLabel([q("odoo")], langs, "問い合わせ")).toBe("Odoo RPC");
+    expect(queryTabLabel([q("sql"), q("odoo")], langs, "問い合わせ")).toBe("問い合わせ");
+    expect(queryTabLabel([], langs, "問い合わせ")).toBe("問い合わせ");
   });
 });
