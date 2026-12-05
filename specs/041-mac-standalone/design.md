@@ -45,7 +45,7 @@ ARag との約束（ARag が使う名前と口。local-inference はこの名前
 
 | 役 | モデル名 | 口 |
 |---|---|---|
-| 会話・補助・文脈付与・図の説明 | `gemma4-12b`（基準。候補は `gemma4-26b-a4b`・`qwen3.6-35b-a3b`・`qwen3.8-27b`） | `POST /v1/chat/completions`（画像・ツール呼び出しを含む） |
+| 会話・補助・文脈付与・図の説明 | `qwen4-35b-a3b`（2026-12-05 に決めた。基準は `gemma4-12b`。T9） | `POST /v1/chat/completions`（画像・ツール呼び出しを含む） |
 | 埋め込み | `bge-m3` | `POST /v1/embeddings` |
 | rerank | `ruri-v3-reranker-310m` | `POST /v1/rerank`（Cohere 互換） |
 | 解析 | — | docling-serve `:5001`（今の API のまま） |
