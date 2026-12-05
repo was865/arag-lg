@@ -9,7 +9,7 @@
 | langgraph-prebuilt / langgraph-checkpoint / langgraph-sdk（langgraph の依存。029 で再確認） | Python | 1.1.1 / 4.3.1 / 0.4.14 | MIT（METADATA の License-Expression・同梱の LICENSE） | 2026-11-14 | https://pypi.org/project/langgraph-prebuilt/ |
 | langchain-openai / -anthropic / -deepseek | Python | 1.7.4 / 1.7.10 / 1.1.1 | MIT | 2026-11-08 | https://pypi.org/project/langchain-openai/ |
 | qdrant-client | Python | 1.20.0 | Apache-2.0 | 2026-11-08 | https://pypi.org/project/qdrant-client/ |
-| docling / docling-core | Python | 2.148.0 / 2.106.0 | MIT | 2026-11-08 | https://github.com/docling-project/docling |
+| docling / docling-core | Python | 2.148.0 / 2.109.0 | MIT | 2026-11-08 | https://github.com/docling-project/docling |
 | SudachiPy / SudachiDict-core | Python | 0.7.0 / 20261015 | Apache-2.0 | 2026-11-08 | https://pypi.org/project/SudachiPy/ |
 | fastapi / pydantic | Python | 0.162.2 / 2.14.3 | MIT | 2026-11-08 | https://pypi.org/project/fastapi/ |
 | sqlalchemy / alembic | Python | 2.1.8 / 1.20.1 | MIT | 2026-11-08 | https://pypi.org/project/SQLAlchemy/ |
@@ -31,7 +31,7 @@
 | server-only | npm | 0.0.1 | MIT | 2026-11-08 | https://www.npmjs.com/package/server-only |
 | caniuse-lite（Next の推移的依存・データ） | npm | — | CC-BY-4.0 | 2026-11-08 | https://www.npmjs.com/package/caniuse-lite |
 | Mailpit（開発用メール受信） | コンテナ | v1.33.1 | MIT | 2026-11-09 | https://github.com/axllent/mailpit |
-| docling-core[chunking] | Python | 2.106.0 | MIT | 2026-11-08 | https://pypi.org/project/docling-core/ |
+| docling-core[chunking] | Python | 2.109.0 | MIT | 2026-12-06 | https://pypi.org/project/docling-core/ |
 | transformers / tokenizers / huggingface-hub（docling-core[chunking] 経由。トークナイザのみ使用） | Python | 5.22.2 / 0.23.3 / — | Apache-2.0 | 2026-11-08 | https://pypi.org/project/transformers/ |
 | pypdf | Python | 7.0.0 | BSD-3-Clause | 2026-11-08 | https://pypi.org/project/pypdf/ |
 | snowballstemmer | Python | 3.1.1 | BSD-3-Clause | 2026-11-08 | https://pypi.org/project/snowballstemmer/ |

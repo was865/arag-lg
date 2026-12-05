@@ -33,6 +33,7 @@
 - [x] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19・R19a
   - [x] T10a 再解析の札（アップロードの `reparse`、管理者だけ）と評価の `--kb-tag`。内容は解析を使い回すので、札が無いと別の KB に入れても解析し直さない
   - [x] T10b harukaze_mix の文書を札 `mac` で入れ直し、mix・systems を古い索引と比べる → `report.md`
+  - [ ] T10c docling を上げて（docling-serve 1.41.0・docling-core 2.109.0、api も同時に）札 `dl141` で入れ直し、T10b と比べる → `report.md`
 - [x] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
   - AGENTS.md に地図の local-inference と「Mac の推論」の節、GPU 機の節は控えとして残した。operations.md に 2.1（Mac と GPU 機の切り替え）。architecture.html の構成図と表を Mac・Qwen4 にした（2026-12-05）
 - [ ] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21
