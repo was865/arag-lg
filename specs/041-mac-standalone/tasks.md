@@ -22,7 +22,8 @@
   - 目録の先頭の自前のモデルに 1 トークンの生成（ok は 60 秒使い回す）。入口に載っていなければ生成せず `loading`（入れ替えを起こさない）、1.5 秒で返らなければ `slow`。どちらも 503 にしない
   - `openai`・`cohere` の埋め込み・rerank でも、私的な番地（host.docker.internal・私的な IP・Tailscale・compose の名前）なら根の `/health` を確かめる（以前は `external` とだけ出した）。3100 の構成で embed・rerank・chat が ok、入口のモデルを替えると `loading` になり、入れ替えは起きないことを確かめた（2026-12-05）
 - [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
-- [ ] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
+- [x] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
+  - 1 回が約 4 時間かかるので、mix・systems は 2 回、explore は 1 回で止めた（ユーザーと決めた）。systems の事実網羅が −0.031 でわずかに外れ、ほかは下限の内
 - [ ] T9 候補の比較（同じ索引・同じ題集）。会話のモデルを決め、役ごとに分けるか（Q4）を決める — R14・R18
 - [ ] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19
 - [ ] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
