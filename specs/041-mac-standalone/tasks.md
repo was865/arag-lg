@@ -30,7 +30,9 @@
   - 2026-12-05、ユーザーが Qwen4-35B-A3B に決めた。残りの候補（Gemma 4 26B A4B・Qwen3.8-27B）は比べない。根拠は Gemma（`report.md`）と Qwen4（`trial.md` の 3 回）の比べ
   - Q4: 分けない。補助・文脈付与・図の説明も qwen4-35b-a3b（Qwen4 と Gemma は同時に載らず、分けると R14 に反する）
   - `.env` を切り替え、管理画面の Gemma 4 12B のモデルを無効にした（目録の先頭が Qwen4 になる）。3100 で社内システムの質問を確かめた（入れ替えの読み込みは 6.8 秒）
-- [ ] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19
+- [ ] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19・R19a
+  - [x] T10a 再解析の札（アップロードの `reparse`、管理者だけ）と評価の `--kb-tag`。内容は解析を使い回すので、札が無いと別の KB に入れても解析し直さない
+  - [ ] T10b harukaze_mix の文書を札 `mac` で入れ直し、mix・systems を古い索引と比べる → `report.md`
 - [x] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
   - AGENTS.md に地図の local-inference と「Mac の推論」の節、GPU 機の節は控えとして残した。operations.md に 2.1（Mac と GPU 機の切り替え）。architecture.html の構成図と表を Mac・Qwen4 にした（2026-12-05）
 - [ ] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21

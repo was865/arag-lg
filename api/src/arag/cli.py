@@ -170,6 +170,7 @@ async def ingest_dir(
     timeout_sec: float,
     only: set[str] | None = None,
     quiet: bool = False,
+    reparse: str | None = None,
 ) -> int:
     files = await asyncio.to_thread(_list_files, directory)
     if only is not None:
@@ -190,7 +191,10 @@ async def ingest_dir(
                     ("files", (p.name, await asyncio.to_thread(p.read_bytes), "application/octet-stream"))
                     for p in part
                 ],
-                data={"paths": [str(p.relative_to(directory)) for p in part]},
+                data={
+                    "paths": [str(p.relative_to(directory)) for p in part],
+                    **({"reparse": reparse} if reparse else {}),
+                },
             )
             if res.status_code != 200:
                 print(f"アップロード失敗: {res.status_code} {res.text}", file=sys.stderr)
@@ -281,7 +285,7 @@ async def mcp_register(settings: Settings, base_url: str, *, erp_url: str | None
         await engine.dispose()
 
 
-async def eval_users(settings: Settings, suite_name: str) -> int:
+async def eval_users(settings: Settings, suite_name: str, kb_tag: str | None = None) -> int:
     """題集の評価用の利用者（部門・所属・評価の KB の閲覧）を作る（specs/032 R27）。"""
     from arag.eval.__main__ import find_kb, golden_path, kb_name, repo_root
     from arag.eval.dataset import load_suite
@@ -292,10 +296,10 @@ async def eval_users(settings: Settings, suite_name: str) -> int:
     if not suite.users:
         print(f"{suite_name} に users がありません", file=sys.stderr)
         return 2
-    kb = await find_kb(settings, suite.kb_suite or suite_name)
+    kb = await find_kb(settings, suite.kb_suite or suite_name, kb_tag)
     if kb is None:
         print(
-            f"KB「{kb_name(suite.kb_suite or suite_name)}」がありません。先に ingest してください",
+            f"KB「{kb_name(suite.kb_suite or suite_name, kb_tag)}」がありません。先に ingest してください",
             file=sys.stderr,
         )
         return 2
@@ -340,9 +344,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--erp-url", default="http://erp-mcp:8211/mcp", help="ERP の MCP サーバの URL")
     eu = sub.add_parser("eval-users", help="題集の評価用の利用者（部門・所属・KB の閲覧）を作る（specs/032）")
     eu.add_argument("--suite", required=True)
+    eu.add_argument("--kb-tag", help="入れ直した別の KB「評価: <題集>（札）」（specs/041 R19a）")
     args = parser.parse_args(argv)
     if args.cmd == "eval-users":
-        return asyncio.run(eval_users(Settings(), args.suite))
+        return asyncio.run(eval_users(Settings(), args.suite, args.kb_tag))
     if args.cmd == "mcp-register":
         return asyncio.run(
             mcp_register(Settings(), args.base_url, erp_url=args.erp_url if args.erp else None)

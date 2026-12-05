@@ -1501,6 +1501,11 @@ export interface components {
              * @description files と同じ順の相対パス（任意）
              */
             paths?: string[] | null;
+            /**
+             * Reparse
+             * @description 再解析の札（管理者だけ）。解析済みの内容を使い回さず、札ごとに別の内容として解析し直す
+             */
+            reparse?: string | null;
         };
         /** BulkIds */
         BulkIds: {

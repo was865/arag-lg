@@ -412,3 +412,44 @@ async def test_docling_json_for_admin(
     await run_ingest(uuid.UUID(item["job_id"]), make_deps(sessionmaker, storage_root, qdrant_index))
     res = await client.get(f"/v1/documents/{item['document_id']}/docling", headers=ADMIN)
     assert res.status_code == 200 and "texts" in res.json()
+
+
+async def test_reparse_tag_ingests_again_into_another_kb(
+    client: httpx.AsyncClient,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    qdrant_index: QdrantIndex,
+    storage_root: str,
+) -> None:
+    # specs/041 R19a: 札を付けると、解析済みの内容でも使い回さず別の内容として解析し直す
+    from arag.kb.uploads import reparse_hash
+
+    kb = await _personal(client, ALICE)
+    first = (await _upload(client, kb, [("a.md", MD.encode())])).json()["items"][0]
+    await run_ingest(uuid.UUID(first["job_id"]), make_deps(sessionmaker, storage_root, qdrant_index))
+    h = await _hash_of_job(sessionmaker, first["job_id"])
+    org = (await client.post("/v1/kbs", json={"name": "入れ直し"}, headers=ADMIN)).json()["id"]
+
+    async def up(headers: dict[str, str]) -> httpx.Response:
+        return await client.post(
+            f"/v1/kbs/{org}/uploads",
+            files=[("files", ("a.md", MD.encode(), "application/octet-stream"))],
+            data={"reparse": "mac"},
+            headers=headers,
+        )
+
+    item = (await up(ADMIN)).json()["items"][0]
+    assert item["status"] == "queued" and item["job_id"] is not None
+    assert await _hash_of_job(sessionmaker, item["job_id"]) == reparse_hash(h, "mac")
+    await run_ingest(uuid.UUID(item["job_id"]), make_deps(sessionmaker, storage_root, qdrant_index))
+    assert (await _counts(sessionmaker, reparse_hash(h, "mac")))[0] > 0
+    # 同じ札で送り直すと同じ KB の重複
+    assert (await up(ADMIN)).json()["items"][0]["status"] == "duplicate"
+    # 管理者だけ
+    alice_kb = await _personal(client, BOB)
+    res = await client.post(
+        f"/v1/kbs/{alice_kb}/uploads",
+        files=[("files", ("a.md", MD.encode(), "application/octet-stream"))],
+        data={"reparse": "mac"},
+        headers=BOB,
+    )
+    assert res.status_code == 403

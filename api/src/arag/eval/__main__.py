@@ -46,8 +46,9 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[4]
 
 
-def kb_name(suite: str) -> str:
-    return f"評価: {suite}"
+def kb_name(suite: str, tag: str | None = None) -> str:
+    """評価の KB の名前。札（specs/041 R19a）があれば、入れ直した別の KB。"""
+    return f"評価: {suite}（{tag}）" if tag else f"評価: {suite}"
 
 
 def suite_dir(root: Path, suite: str) -> Path:
@@ -71,13 +72,13 @@ def kb_suite_of(suite: str) -> str:
     return load_suite(golden_path(repo_root(), suite)).kb_suite or suite
 
 
-async def find_kb(settings: Settings, suite: str) -> str | None:
+async def find_kb(settings: Settings, suite: str, tag: str | None = None) -> str | None:
     engine = make_engine(settings.database_url)
     try:
         async with make_sessionmaker(engine)() as s:
             kb = await s.scalar(
                 select(KnowledgeBase.id).where(
-                    KnowledgeBase.name == kb_name(suite),
+                    KnowledgeBase.name == kb_name(suite, tag),
                     KnowledgeBase.kind == "org",
                     KnowledgeBase.deleted_at.is_(None),
                 )
@@ -97,9 +98,10 @@ async def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     headers = {"X-Dev-User-Id": EVAL_USER, "X-Dev-Role": "admin"}
     async with httpx.AsyncClient(base_url=args.api, headers=headers, timeout=60) as c:
         await check_dev_api(c)
-        kb = await find_kb(settings, args.suite)
+        tag = args.kb_tag
+        kb = await find_kb(settings, args.suite, tag)
         if kb is None:
-            res = await c.post("/v1/kbs", json={"name": kb_name(args.suite)})
+            res = await c.post("/v1/kbs", json={"name": kb_name(args.suite, tag)})
             res.raise_for_status()
             kb = str(res.json()["id"])
         ready: set[str] = set()
@@ -114,7 +116,7 @@ async def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
             if not cursor:
                 break
     missing = set(suite.documents) - ready
-    print(f"KB {kb_name(args.suite)}（{kb}）: ready {len(ready)} 件、未入庫 {len(missing)} 件")
+    print(f"KB {kb_name(args.suite, tag)}（{kb}）: ready {len(ready)} 件、未入庫 {len(missing)} 件")
     if not missing:
         return 0
     return await ingest_dir(
@@ -127,6 +129,7 @@ async def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
         timeout_sec=args.timeout,
         only=missing,
         quiet=len(missing) > 20,
+        reparse=tag,
     )
 
 
@@ -262,10 +265,11 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
     # 評価者の API キー（DEEPSEEK_API_KEY など）は .env にある
     load_dotenv(root / ".env", override=False)
     suite = load_suite(golden_path(root, args.suite))
-    kb = await find_kb(settings, suite.kb_suite or args.suite)
+    kb = await find_kb(settings, suite.kb_suite or args.suite, args.kb_tag)
     if kb is None:
+        name = kb_name(suite.kb_suite or args.suite, args.kb_tag)
         print(
-            f"KB「{kb_name(suite.kb_suite or args.suite)}」がありません。先に ingest してください",
+            f"KB「{name}」がありません。先に ingest してください",
             file=sys.stderr,
         )
         return 2
@@ -514,6 +518,10 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--api", default=DEV_API_URL)
     i.add_argument("--batch", type=int, default=20)
     i.add_argument("--timeout", type=float, default=7200)
+    i.add_argument(
+        "--kb-tag",
+        help="入れ直した別の KB「評価: <題集>（札）」を使う（ingest は札を付けて解析し直す。specs/041 R19a）",
+    )
     x = sub.add_parser("index", help="variant 用の別コレクションを作る")
     x.add_argument("--suite", required=True)
     x.add_argument("--variant", nargs="+", required=True)
@@ -530,6 +538,10 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--suite", required=True)
     a.add_argument("--api", default=DEV_API_URL)
     a.add_argument("--model", help="ARAG_CHAT_MODELS の id（省略で既定）")
+    a.add_argument(
+        "--kb-tag",
+        help="入れ直した別の KB「評価: <題集>（札）」を使う（ingest は札を付けて解析し直す。specs/041 R19a）",
+    )
     a.add_argument("--judge", help="忠実度の評価者（ARAG_CHAT_MODELS の id）。省略で忠実度は出さない")
     a.add_argument("--only", nargs="+", help="題 id で絞る")
     a.add_argument(

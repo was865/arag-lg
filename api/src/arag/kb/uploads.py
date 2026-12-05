@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import os
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -69,6 +70,14 @@ class UploadOutcome:
     document_id: uuid.UUID
     job_id: uuid.UUID | None
     status: UploadStatus
+
+
+REPARSE_TAG = re.compile(r"[A-Za-z0-9_-]{1,32}")
+
+
+def reparse_hash(content_hash: str, tag: str) -> str:
+    """再解析の札を付けた内容のハッシュ（specs/041 R19a）。札ごとに別の内容として解析し直す。"""
+    return hashlib.sha256(f"{content_hash}:reparse:{tag}".encode()).hexdigest()
 
 
 def split_relative_path(raw_name: str, relative_path: str | None) -> tuple[str, list[str]]:

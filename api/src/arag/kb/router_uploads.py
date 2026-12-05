@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -19,6 +20,8 @@ from arag.ingest import queue
 from arag.ingest.events import TERMINAL, channel
 from arag.kb import service, uploads
 from arag.settings import Settings
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["uploads"])
 
@@ -99,9 +102,20 @@ async def upload(
     files: Annotated[list[UploadFile], File(description="1〜N 件のファイル")],
     paths: Annotated[list[str] | None, Form(description="files と同じ順の相対パス（任意）")] = None,
     folder_id: Annotated[uuid.UUID | None, Form()] = None,
+    reparse: Annotated[
+        str | None,
+        Form(
+            description="再解析の札（管理者だけ）。解析済みの内容を使い回さず、札ごとに別の内容として解析し直す"
+        ),
+    ] = None,
 ) -> UploadResult:
     settings: Settings = request.app.state.settings
     await service.get_writable_kb(ctx.session, ctx.access, kb_id)
+    if reparse is not None:
+        if not ctx.principal.is_admin:
+            raise ApiError(403, "forbidden", "再解析の札は管理者だけが使えます")
+        if not uploads.REPARSE_TAG.fullmatch(reparse):
+            raise ApiError(400, "invalid_reparse", "再解析の札は英数字・_・- の 32 文字までです")
     if not ctx.principal.email_verified:
         raise ApiError(403, "email_not_verified", "メールアドレスの確認が必要です")
     if not files or len(files) > MAX_FILES:
@@ -120,6 +134,14 @@ async def upload(
                     f, paths[i] if paths else None, tmp, settings.upload_max_mb * 1024 * 1024
                 )
             )
+            if reparse is not None:
+                staged[-1].content_hash = uploads.reparse_hash(staged[-1].content_hash, reparse)
+                log.info(
+                    "再解析の札 %s: %s を別の内容 %s として積む",
+                    reparse,
+                    staged[-1].filename,
+                    staged[-1].content_hash,
+                )
         outcomes = []
         for s in staged:
             target = await uploads.ensure_folder_path(ctx.session, kb_id, folder_id, s.folder_parts)

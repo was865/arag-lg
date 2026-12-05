@@ -104,6 +104,12 @@ ARag との約束（ARag が使う名前と口。local-inference はこの名前
   Cohere 互換の `POST /v1/rerank` だけを出す。launchd で常駐、`127.0.0.1` だけで聞き、`HF_HUB_OFFLINE=1`。入口の llama-swap はこのサービスへ振り分ける
   （llama-swap の `proxy` で外の口を指す）。
 
+## 6a. 入れ直しの比べ（R19・R19a）
+
+- 内容（`contents`）は内容ハッシュで全 KB が共有する。同じファイルを別の KB に上げても解析・文脈・ベクトルを使い回すので、そのままでは新しい入庫を比べられない。
+- アップロードに札（`reparse=T`、管理者だけ）を付けると、内容ハッシュを `sha256("<元のハッシュ>:reparse:<T>")` にして別の内容として積む。原本は同じ bytes を別の場所に置く。同じ札なら同じハッシュになり、やり直しても重複にならない。ごみ箱・GC・payload の同期は普通の内容と同じに扱う。
+- 評価は `--kb-tag T` で KB「評価: <題集>（T）」を作って使う（`ingest`・`answer`・`eval-users`）。古い KB と同じ題集・同じ利用者で比べる。
+
 ## 7. 落ちてよい幅（R17）
 
 GPU 機・Gemma 4 12B の値（`specs/039-autonomous-investigation/report.md`）を基準に、3 回の平均で比べる。

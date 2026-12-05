@@ -360,6 +360,18 @@
             ],
             "description": "files と同じ順の相対パス（任意）",
             "title": "Paths"
+          },
+          "reparse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "再解析の札（管理者だけ）。解析済みの内容を使い回さず、札ごとに別の内容として解析し直す",
+            "title": "Reparse"
           }
         },
         "required": [
