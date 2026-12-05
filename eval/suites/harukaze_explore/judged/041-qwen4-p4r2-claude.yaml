@@ -1,0 +1,482 @@
+# harukaze_explore の rubric の判定（評価者: Claude Opus 5.5、2026-12-05）。041 の Qwen4-35B-A3B（Mac）の 4 回目の 2 本目（揺れの確認。
+# 無い出典番号の差し戻し・ツール後の書き直しの取り消しの後）。決め方は 041-qwen4-claude.yaml と同じ。
+- report: answer__qwen4-35b-a3b
+  id: ex-v01-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - present
+  - present
+  - absent
+  - absent
+  note: 芯出し・2 回締め・在庫の記録が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v01-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-v02-assembly-only
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v02-assembly-only
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - wrong
+  - absent
+  - absent
+  - absent
+  - present
+  - present
+  note: 「手順・数値・工具は完全に同じ」と書いた
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-v04-what-to-prepare
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v04-what-to-prepare
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: 組立の節を読まずに推測と書いた
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - present
+  note: SK-300 は今の値だけで台帳で下回っていたことが無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: グリス 2 品はシステムの上限で確かめていない
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r03-master-mismatch
+  verdicts:
+  - present
+  - present
+  - present
+  note: 回答の頭に差し戻しへの返事「すみません…訂正します」が残った
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r03-master-mismatch
+  verdicts:
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r05-sealkit-history
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r05-sealkit-history
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 在庫を 1 減らす決まりが無い
+- report: answer__qwen4-35b-a3b
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 出典番号が 1 つも無い（深く調べるは引用の付け忘れの差し戻しが無い）
+- report: answer__qwen4-35b-a3b
+  id: ex-e01-sk300-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e01-sk300-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: p03-新人安全教育に高梨さんが出ると書いた（出てこない）
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - wrong
+  - absent
+  note: 守衛室・ペナンの内線・手順書・点検票を「修正が必要な資料」に挙げた（推測）
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - present
+  - absent
+  - present
+  - absent
+  note: ERP を確かめずに「在庫 0 で運用」と引用なしで書いた
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-p03-decisions-followup
+  verdicts:
+  - wrong
+  - wrong
+  - present
+  - absent
+  note: 社内システムを呼ばずに、月次報告と台帳から No.1・No.2 を「対応中」と書いた（確かめていないとは書いた）
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 「其中」が混ざる
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
