@@ -243,7 +243,7 @@ async def _rewrite_after_tool_kept() -> dict[str, Any]:
         messages=script(
             AIMessage(content=TABLE_DRAFT),
             tool_call("table_query", source="1", where="在庫 < 発注点"),
-            AIMessage(content="了解しました。P-1042 です。"),
+            AIMessage(content="了解しました。P-1042 です [1]。"),
         )
     )
     u = utility('{"kind": "docs", "queries": ["在庫が発注点を下回る部品"], "table": true}')

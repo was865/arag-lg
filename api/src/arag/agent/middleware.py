@@ -27,6 +27,7 @@ from langgraph.types import Command
 
 from arag.agent.context import RunContext
 from arag.agent.domain.answer_text import drop_repeated_tail
+from arag.agent.domain.asides import drop_asides, single_question
 from arag.agent.domain.citations import normalize_markers, strip_unknown
 from arag.agent.domain.numbers import numbers_in
 from arag.agent.domain.prune import prune_citations
@@ -581,6 +582,7 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
         mcp_called={n for n in called if is_mcp_tool(n)},
         check_numbers=checks_numbers(ctx),
         number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日"), *extra],
+        require_citations=ctx.cfg.require_citations,
     )
 
 
@@ -859,7 +861,8 @@ def clean_answer(ctx: RunContext, emit: Any, last: AIMessage) -> AIMessage | Non
     stripped = strip_unknown(normalized, known)
     tailed = drop_repeated_tail(stripped)
     tail_dropped = len(stripped) - len(tailed)
-    fixed = _prune(ctx, emit, tailed) if ctx.citation_prune else tailed
+    pruned = _prune(ctx, emit, tailed) if ctx.citation_prune else tailed
+    fixed = _drop_asides(ctx, emit, pruned)
     if fixed == text:
         return None
     removed = sorted({int(n) for n in _MARK.findall(normalized)} - known)
@@ -872,8 +875,10 @@ def clean_answer(ctx: RunContext, emit: Any, last: AIMessage) -> AIMessage | Non
         notes.append("資料に無い番号 " + "".join(f"[{n}]" for n in removed) + " を消した")
     if tail_dropped:
         notes.append(f"末尾の言い直し {tail_dropped} 文字を消した")
-    if tailed != fixed:
+    if tailed != pruned:
         notes.append("値を書いていない資料の番号を外した（引用の刈り込み）")
+    if pruned != fixed:
+        notes.append("質問に無い補足の行を消した")
     record_system(
         emit,
         "system-citation-cleanup",
@@ -922,6 +927,32 @@ def _prune(ctx: RunContext, emit: Any, answer: str) -> str:
             output={"pruned": pruned},
         )
     return pruned_text
+
+
+def _drop_asides(ctx: RunContext, emit: Any, answer: str) -> str:
+    """1 つの値を尋ねる質問で、本文が引いていない資料だけの補足の行を落とす（specs/041 R18b）。
+
+    導く流れだけ（深く調べるの回答は報告なので触らない）。落としたら記録に残す。
+    """
+    question = ctx.user_question or ctx.question
+    if ctx.mode != "guided" or not single_question(question):
+        return answer
+    docs = {c.n: c.document_name for c in ctx.registry.items()}
+    fixed, dropped = drop_asides(answer, docs)
+    if dropped:
+        record_system(
+            emit,
+            "system-aside-dropped",
+            "aside_dropped",
+            "質問に無い補足の削除",
+            f"1 つの値を尋ねる質問に、本文が引いていない資料だけの補足が {len(dropped)} 行あったので消した",
+            input={
+                "question": question[:300],
+                "main_documents": sorted({docs[int(n)] for n in _MARK.findall(fixed) if int(n) in docs}),
+            },
+            output={"asides": dropped},
+        )
+    return fixed
 
 
 class RecordedSummarization(SummarizationMiddleware):

@@ -670,3 +670,41 @@ def test_continue_note_forbids_saying_not_found_for_what_was_not_searched() -> N
 
     note = plan_rules.continue_note([{"id": 4, "text": "手順書の変更履歴を確かめる", "status": "todo"}])
     assert "調べていない" in note and "見つからなかった" in note and "dropped" in note
+
+
+async def test_mixed_language_answer_is_rewritten_once() -> None:
+    # 日本語の回答に簡体字・英単語が混ざった → 1 度だけ、ツール無しで書き直させ、
+    # 見直しとして記録する（specs/041）
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="第3版"),
+            AIMessage(content="変更の总结: besides トルクが変わった [1]"),
+            AIMessage(content="変更のまとめ: さらにトルクが変わった [1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第3版の変更点は？")
+    # 書き直しの依頼はツールを外し、混ざった語を示す
+    asked = model.calls[2][-1].text
+    assert "总" in asked and "besides" in asked
+    reviews = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "review"]
+    assert reviews and reviews[-1]["input"]["kind"] == "language" and reviews[-1]["status"] == "done"
+    assert c.stats.reviewed("language") == 1
+    assert state["messages"][-1].text.startswith("変更のまとめ")
+    assert all("总结" not in m.text for m in state["messages"])
+
+
+async def test_rewrite_without_citations_keeps_the_draft() -> None:
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="第3版"),
+            AIMessage(content="変更の总结はこうです [1]"),
+            AIMessage(content="変更のまとめはこうです"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第3版の変更点は？")
+    assert state["messages"][-1].text.startswith("変更の总结はこうです")
+    assert system_steps(custom, "rewrite_discarded")

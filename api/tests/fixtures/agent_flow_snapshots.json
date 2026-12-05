@@ -6515,11 +6515,11 @@
     "type": "step"
    },
    {
-    "text": "了解しました。P",
+    "text": "了解しました。P-1",
     "type": "answer.delta"
    },
    {
-    "text": "-1042 です。",
+    "text": "042 です [1]。",
     "type": "answer.delta"
    },
    {
@@ -6532,7 +6532,7 @@
      "label": "モデルの応答",
      "name": "system",
      "output": {
-      "answer_chars": 17,
+      "answer_chars": 21,
       "chose": [],
       "tokens_out": 5
      },
@@ -6722,7 +6722,7 @@
     "type": "tool"
    },
    {
-    "text": "了解しました。P-1042 です。",
+    "text": "了解しました。P-1042 です [1]。",
     "type": "ai"
    }
   ],

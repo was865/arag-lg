@@ -30,14 +30,19 @@ from arag.agent.context import RunContext, RunHooks, RunStats
 from arag.agent.domain import notes as note_rules
 from arag.agent.domain import plan as plan_rules
 from arag.agent.domain.citations import CitationRegistry, cited_numbers, renumber
+from arag.agent.domain.review_rules import LANGUAGE_NOTE, Review, foreign_words
 from arag.agent.explore_tools import EXPLORE_LIST, EXPLORE_TOOLS, NOT_NOTED
 from arag.agent.middleware import (
     RecordedSummarization,
     StepMiddleware,
     compact_prior,
+    discard_reason,
     empty_detail,
+    finish_send_back,
     is_empty,
+    open_send_back,
     record_compact,
+    record_discarded,
     record_empty,
     record_model_call,
     system_prompt,
@@ -275,8 +280,58 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
                 # それでも残った項目を記録に残す（画面は「調べたことを確かめられないまま」と出す）
                 record_plan_unfinished(emit, closed, left, calls)
             if closed != plan:
+                response = await fix_language(ctx, emit, req, handler, msgs[start:], response)
                 return ExtendedModelResponse(response, Command(update={"plan": closed}))
+        return await fix_language(ctx, emit, req, handler, msgs[start:], response)
+
+
+LANGUAGE_KIND = "language"
+
+
+async def fix_language(
+    ctx: RunContext,
+    emit: Any,
+    req: ModelRequest[RunContext],
+    handler: Callable[[ModelRequest[RunContext]], Awaitable[ModelResponse[Any]]],
+    turn: list[AnyMessage],
+    response: ModelResponse[Any],
+) -> ModelResponse[Any]:
+    """日本語の回答に他の言語の語が混ざったら、ツール無しで 1 度だけ書き直させる（specs/041）。
+
+    導く流れの確認（review_rules の language）と同じ見直しのステップで記録する。
+    書き直しで引用が消えた・依頼への返事になったときは、元の回答を採る。
+    """
+    last = cast(AnyMessage | None, response.result[-1] if response.result else None)
+    if ctx.child or ctx.stats.reviewed(LANGUAGE_KIND) or not isinstance(last, AIMessage):
         return response
+    if last.tool_calls or is_empty(last):
+        return response
+    question = (
+        ctx.user_question or next((m.text for m in turn if isinstance(m, HumanMessage)), "") or ctx.question
+    )
+    materials = [str(m.text) for m in turn if isinstance(m, ToolMessage)]
+    words = foreign_words(last.text, question, materials)
+    if not words:
+        return response
+    shown = "・".join(words[:8])
+    review = Review(LANGUAGE_KIND, f"他の言語の語 {shown}", LANGUAGE_NOTE.format(words=shown), "言語の確認")
+    send_back = open_send_back(ctx, emit, review, last.text, 0)
+    redo_req = req.override(messages=[*req.messages, last, HumanMessage(send_back["note"])], tools=[])
+    t0 = time.perf_counter()
+    try:
+        redo = await handler(redo_req)
+    except Exception as e:
+        finish_send_back(emit, send_back, None, error=str(e), ctx=ctx)
+        return response
+    out = cast(AnyMessage | None, redo.result[-1] if redo.result else None)
+    record_model_call(ctx, emit, t0, out)
+    finish_send_back(emit, send_back, out, ctx=ctx)
+    if not isinstance(out, AIMessage) or out.tool_calls or is_empty(out):
+        return response
+    if reason := discard_reason(last.text, out.text):
+        record_discarded(ctx, emit, reason, LANGUAGE_KIND, out.text)
+        return response
+    return redo
 
 
 # 使った割合がこれを超えたら、ツールを外して回答を求める（残り 15%。specs/039 design）

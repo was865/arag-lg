@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from arag.agent.domain.numbers import NumberCheck, check_numbers
+from arag.agent.domain.numbers import NumberCheck, check_numbers, numbers_in
 from arag.agent.domain.system_questions import (
     SYSTEM_GAP_NOTE,
     asks_current,
@@ -79,6 +79,24 @@ STRUCTURE_NOTE = (
     "目次の節を read_section で読んで確かめ、資料に書かれたとおりの見出しだけを書いてください。"
     + KEEP_CITATIONS
 )
+UNCITED_NOTE = (
+    "この下書きには、根拠にした資料の番号が 1 つも付いていません。"
+    "内容は変えずに、事実・数字を書いた文の末尾に、その値が書かれた資料の番号を付けて"
+    '（<資料 n="3"> を根拠にしたら [3]）、回答をもう一度書いてください。'
+)
+LANGUAGE_NOTE = (
+    "この日本語の回答には、他の言語の語（{words}）が混ざっています。"
+    "内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。" + KEEP_CITATIONS
+)
+# 日本語の質問かどうか（仮名があるか）
+_KANA = re.compile(r"[\u3041-\u309f\u30a0-\u30ff]")
+_HAN = re.compile(r"[\u4e00-\u9fff]")
+# 日本語の文に挟まった英単語（小文字 4 字以上。前後のどちらかが日本語の字）
+_JA_CHAR = r"[\u3041-\u30ff\u4e00-\u9fff、。]"
+_EN_WORD = re.compile(
+    rf"(?:(?<={_JA_CHAR})|(?<={_JA_CHAR} ))([a-z]{{4,}})(?![A-Za-z0-9_./@-])"
+    rf"|(?<![A-Za-z0-9_./@-])([a-z]{{4,}})(?= ?{_JA_CHAR})"
+)
 # 資料の中の表の行（Markdown）
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$\n\s*\|[\s:\-|]+\|\s*$", re.MULTILINE)
 # 件数（「14 件」「50件」）と、同じ文の出典の印
@@ -129,6 +147,8 @@ class Draft:
     check_numbers: bool = False
     # 数字の照合で資料と並べて見る文（質問・今日の日付）
     number_sources: list[str] = field(default_factory=list)
+    # 引用を必須にする設定か（引用の付け忘れを差し戻す）
+    require_citations: bool = False
 
     @cached_property
     def materials(self) -> list[str]:
@@ -199,6 +219,33 @@ def ungrounded_chapters(answer: str, materials: list[str]) -> list[str]:
         key = _flat(title)[:10]
         if len(key) >= 3 and key not in pool:
             out.append(f"第{m.group(1)}章 {title}")
+    return out
+
+
+def _not_japanese(c: str) -> bool:
+    """日本語の字集合（cp932）に無い漢字。簡体字（总・结・决・时 など）がここに入る。"""
+    try:
+        c.encode("cp932")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def foreign_words(answer: str, question: str, materials: list[str]) -> list[str]:
+    """日本語の回答に混ざった他の言語の語（簡体字の字・英単語）。資料・質問にある語は除く（specs/041）。"""
+    if not _KANA.search(question):
+        return []
+    pool = "\n".join([question, *materials])
+    lower = pool.lower()
+    out: list[str] = []
+    for m in _HAN.finditer(answer):
+        c = m.group(0)
+        if _not_japanese(c) and c not in pool and c not in out:
+            out.append(c)
+    for m in _EN_WORD.finditer(answer):
+        w = m.group(1) or m.group(2)
+        if w not in lower and w not in out:
+            out.append(w)
     return out
 
 
@@ -279,6 +326,31 @@ def _numbers(d: Draft) -> Found:
     return None
 
 
+def _uncited(d: Draft) -> Found:
+    # 資料があるのに番号を付けずに答えた（Qwen4 の hm41・hm52。specs/041 R18c）。「見つからない」答えは除く
+    if not d.require_citations or not len(d.registry) or _MARK_N.search(d.answer):
+        return None
+    if d.primer is not None and d.primer.kind == "chat":
+        return None
+    if GAP.search(d.answer):
+        return None
+    # 資料の値（2 桁以上の数・英数字の型番）を書いた回答だけ（値の無い答え・雑談は見ない）
+    pool = "\n".join(c.text for c in d.registry.items())
+    known = numbers_in(pool, kanji=True)
+    nums = {v for v in numbers_in(d.answer) if len(v.replace(".", "")) >= 2} - numbers_in(d.question)
+    if not nums & known:
+        return None
+    return "引用の番号が無い", UNCITED_NOTE
+
+
+def _language(d: Draft) -> Found:
+    # 日本語の回答に中国語・英語の語が混ざった（Qwen4 の「总结」「besides」。specs/041）
+    if words := foreign_words(d.answer, d.question, d.materials):
+        shown = "・".join(words[:8])
+        return f"他の言語の語 {shown}", LANGUAGE_NOTE.format(words=shown)
+    return None
+
+
 @dataclass(frozen=True)
 class ReviewRule:
     kind: str
@@ -295,6 +367,8 @@ RULES: tuple[ReviewRule, ...] = (
     ReviewRule("table", "表の集計の確認", _table),
     ReviewRule("structure", "章の見出しの確認", _structure),
     ReviewRule("numbers", "数字の確認", _numbers),
+    ReviewRule("uncited", "引用の付け忘れ", _uncited),
+    ReviewRule("language", "言語の確認", _language),
 )
 REASON = "reason"
 REASON_LABEL = "理由の裏付けの確認"

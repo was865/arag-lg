@@ -687,9 +687,9 @@ async def test_reply_to_the_send_back_falls_back_to_the_draft() -> None:
 async def test_rewrite_after_calling_a_tool_is_kept() -> None:
     state, custom, _ = await table_send_back(
         tool_call("table_query", source="1", where="在庫 < 発注点"),
-        AIMessage(content="了解しました。P-1042 です。"),
+        AIMessage(content="了解しました。P-1042 です [1]。"),
     )
-    assert state["messages"][-1].text == "了解しました。P-1042 です。"
+    assert state["messages"][-1].text == "了解しました。P-1042 です [1]。"
     assert discarded_steps(custom) == []
 
 

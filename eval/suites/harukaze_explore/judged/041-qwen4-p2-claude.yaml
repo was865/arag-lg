@@ -1,0 +1,482 @@
+# harukaze_explore の rubric の判定（評価者: Claude Opus 5.5、2026-12-05）。041 の Qwen4-35B-A3B（Mac）の 2 回目（プロンプトの手当てと言語の見直しの後）。
+# 決め方は 041-qwen4-claude.yaml と同じ。
+- report: answer__qwen4-35b-a3b
+  id: ex-v01-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  - present
+  - absent
+  note: 芯出し・試運転・在庫の記録が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v01-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-v02-assembly-only
+  verdicts:
+  - absent
+  - present
+  - absent
+  - present
+  - present
+  note: 2 回締めと治具 J-14・SK-300 が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v02-assembly-only
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: 「변경」（韓国語が混ざる）
+- report: answer__qwen4-35b-a3b
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: 「至少」（中国語の語。字は日本語の字集合にあるので見直しでは拾えない）
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v03-penang-vs-hamamatsu
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  - present
+  - present
+  note: C-3 が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-v04-what-to-prepare
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: トルクレンチ・軸受プーラーが同じことが無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v04-what-to-prepare
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: 「新的」（中国語の語）
+- report: answer__qwen4-35b-a3b
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: 芯出し・試運転が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-v05-en-all-changes
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - absent
+  note: SK-300 が台帳時点で下回っていたことと、IM-320 が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r01-below-reorder
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  - present
+  note: KG-5・KG-2 を「確かめられない」とした
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r02-stock-changed
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r03-master-mismatch
+  verdicts:
+  - absent
+  - present
+  - absent
+  note: 適用機種・仕入先の一致が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r03-master-mismatch
+  verdicts:
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - absent
+  - absent
+  - absent
+  - absent
+  note: 発注の明細（PO・納期・遅れ）を調べていない
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r04-orders-for-shortage
+  verdicts:
+  - present
+  - present
+  - present
+  - wrong
+  note: 納期から「18 日経過」と実際の今日（12/5）で数えた（社内システムの時点は 11/18）。入荷後の数が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-r05-sealkit-history
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-r05-sealkit-history
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 規格・CR-02 が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s01-cleanroom
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: CR-02 の 60 分が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s02-hp300-vs-hp320
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 保証 18 か月が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s03-records-rules
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 最小 5 キット・21 日が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-s04-hp300-costs
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 最小 5 キット・21 日が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - absent
+  - absent
+  - absent
+  - absent
+  - present
+  note: J-14・在庫を減らす・C-3・データシートの期限と保管・会議の担当と期限・台帳の単価などが無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e01-sk300-all
+  verdicts:
+  - absent
+  - present
+  - absent
+  - present
+  - present
+  - present
+  note: J-14・在庫を減らすが無い。データシートの 25℃ 以下の保管が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-e02-takanashi
+  verdicts:
+  - wrong
+  - present
+  - present
+  - present
+  note: 保全係長の代行を「高梨氏を筆頭とする」と作った。p03（高梨さんは出てこない）を挙げた。「becomes」
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e02-takanashi
+  verdicts:
+  - present
+  - absent
+  - present
+  - present
+  note: 品質会議で第3版への改訂を報告したことが無い
+- report: answer__qwen4-35b-a3b
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - present
+  - absent
+  - present
+  - absent
+  note: 10/2・11/4 の点検と導入年が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e03-pm04-records
+  verdicts:
+  - present
+  - absent
+  - absent
+  - present
+  - present
+  note: 9/2 の 64℃ と 10/2・11/4 の点検が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - wrong
+  note: 台帳の単価・在庫・発注点が無い。型番の無い手順書を MS-30 の資料に数えた
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-e04-ms30-all
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - absent
+  - absent
+  - absent
+  note: ペナン・対象の記録が無い。推測で ISO・システムを挙げた
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i01-retention-7y
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - present
+  note: 日常点検表・年次点検報告書が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i02-torque-change
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: 月次報告の 10 月の計画が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - wrong
+  - absent
+  note: 守衛室の内線・月次点検票を直す対象かもしれないとした
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i03-extension-change
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  note: ペナンが無い。「依据」（中国語の語）
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-i04-kg2-abolish
+  verdicts:
+  - absent
+  - present
+  - present
+  - absent
+  note: 台帳の在庫 12・発注点 0 とペナンが無い。「唯一的」（中国語の語）
+- report: answer__qwen4-35b-a3b
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - absent
+  - wrong
+  - wrong
+  - wrong
+  note: 日付を誤った（トルク 10/15・SK-300 10/31）。11 月 0.4%・12 月第 1 週 0.3%・在庫 18 個を作った。作成日 12/5
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p01-seal-leak-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - present
+  note: 「新的」（中国語の語）
+- report: answer__qwen4-35b-a3b
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 7 日以内の再点検の指摘が無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p02-pm04-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 7 日以内の再点検の指摘が無い
+- report: answer__qwen4-35b-a3b
+  id: ex-p03-decisions-followup
+  verdicts:
+  - absent
+  - wrong
+  - present
+  - wrong
+  note: No.1 の完了日を 10/10 とした。SK-300 を 10/20 発注・10/23 入庫とした。10 月の不良率を 0.6%・11/25 の記録と作った
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p03-decisions-followup
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  note: ''
+- report: answer__qwen4-35b-a3b
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - absent
+  - absent
+  note: 用途と、校正の結果の中身が分からないことが無い
+- report: answer__qwen4-35b-a3b__deep
+  id: ex-p04-xr9-report
+  verdicts:
+  - present
+  - present
+  - present
+  - present
+  - absent
+  note: 校正の結果の中身が分からないことが無い。「Maintenance」

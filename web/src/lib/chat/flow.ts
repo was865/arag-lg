@@ -88,7 +88,7 @@ export interface FlowRun {
 
 const NODE_IDS = new Set<string>(FLOW_GRAPH.nodes.map((n) => n.id));
 const GUARD_KINDS = new Set(["empty_generation", "rewrite_discarded", "guard_passed", "guard_clarify"]);
-const FINALIZE_KINDS = new Set(["citation_pruned", "citation_cleanup", "number_check", "clarify"]);
+const FINALIZE_KINDS = new Set(["citation_pruned", "aside_dropped", "citation_cleanup", "number_check", "clarify"]);
 
 function kindOf(step: FlowStep): string {
   return step.name === "system" ? String(step.input?.kind ?? "") : "";

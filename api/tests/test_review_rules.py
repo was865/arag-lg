@@ -26,6 +26,8 @@ def test_rules_have_unique_kinds_and_labels() -> None:
         "table",
         "structure",
         "numbers",
+        "uncited",
+        "language",
     ]
 
 
@@ -60,3 +62,96 @@ def test_structure_is_counted_as_its_own_kind() -> None:
     stats = RunStats()
     stats.count_review(found.kind)
     assert stats.reviewed("structure") == 1 and stats.reviewed("numbers") == 0 and stats.reviews == 1
+
+
+def test_language_sends_back_chinese_and_english_words_in_japanese_answer() -> None:
+    """日本語の回答に混ざった簡体字・英単語を差し戻す（specs/041。Qwen4 の「总结」「besides」）。"""
+    d = Draft(
+        answer="点検の结果、besides 交換が必要です [1]。",
+        question="点検の結果は？",
+        results=[ToolResult("search", "点検の結果: 交換が必要")],
+        registry=CitationRegistry(),
+    )
+    found = pick(d)
+    assert found is not None and found.kind == "language" and found.label == "言語の確認"
+    assert "结" in found.trigger and "besides" in found.trigger
+    assert "结" in found.note and "[3]" in found.note
+
+
+def test_language_keeps_words_from_materials_and_english_answers() -> None:
+    # 資料・質問にある語（技術の用語・固有名）は混ざりとみなさない
+    ok = Draft(
+        answer="dense と sparse の検索を併用し、仕入先の J. Carter が担当です [1]。",
+        question="検索の方式は？",
+        results=[ToolResult("search", "dense / sparse の混合検索。担当 J. Carter")],
+        registry=CitationRegistry(),
+    )
+    assert pick(ok) is None
+    # 英語の質問への英語の回答は見ない
+    en = Draft(
+        answer="The torque becomes 52 N·m besides the O-ring change [1].",
+        question="What is the torque?",
+        results=[ToolResult("search", "52 N·m")],
+        registry=CitationRegistry(),
+    )
+    assert pick(en) is None
+    # 日本語の常用の漢字（JIS にある字）は混ざりとみなさない
+    kanji = Draft(
+        answer="判断の過程を総括すると、決定は妥当です。",
+        question="結論は？",
+        results=[],
+        registry=CitationRegistry(),
+    )
+    assert pick(kanji) is None
+
+
+def test_uncited_answer_is_sent_back() -> None:
+    """資料があるのに引用の番号を 1 つも付けずに答えた（Qwen4 の hm41・hm52。specs/041 R18c）。"""
+    from arag.agent.domain.citations import Cited
+
+    reg = CitationRegistry()
+    reg._add(
+        "k",
+        lambda n: Cited(
+            n=n,
+            item_id=None,
+            document_id=None,
+            document_name="点検票",
+            section_id=None,  # type: ignore[arg-type]
+            heading_path="",
+            page=None,
+            block_type="text",
+            text="軸受温度 61℃",
+        ),
+    )
+    d = Draft(
+        answer="要注意は軸受温度で、測定値は 61℃ です。",
+        question="要注意の項目は？",
+        results=[],
+        registry=reg,
+        require_citations=True,
+    )
+    found = pick(d)
+    assert found is not None and found.kind == "uncited" and found.label == "引用の付け忘れ"
+    # 「見つからない」答え・引用を求めない設定・資料の無いターンは差し戻さない
+    assert (
+        pick(
+            Draft(
+                answer="資料には記載がありません。",
+                question="q",
+                results=[],
+                registry=reg,
+                require_citations=True,
+            )
+        )
+        is None
+    )
+    assert pick(Draft(answer=d.answer, question="q", results=[], registry=reg)) is None
+    assert (
+        pick(
+            Draft(
+                answer=d.answer, question="q", results=[], registry=CitationRegistry(), require_citations=True
+            )
+        )
+        is None
+    )

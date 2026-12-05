@@ -59,6 +59,10 @@ describe("systemFieldValue（システムの処理の値）", () => {
         no_evidence: "資料に根拠が無い",
       }),
     ).toBe("担当者は？（資料に根拠が無い: 「佐伯」）");
+    // 質問に無い補足の削除（specs/041 R18b）: 消した行と、その行が引いた資料
+    expect(systemFieldValue([{ line: "ペナン工場でも 52 N·m です [3]", documents: ["e01-Penang.docx"] }])).toBe(
+      "「ペナン工場でも 52 N·m です [3]」（e01-Penang.docx）",
+    );
     // 引用の刈り込み（specs/026 T31）
     expect(
       systemFieldValue([{ sentence: "締付トルクは 52 N·m です", removed: [2, 3], kept: [1], values: ["52"] }], {}, {

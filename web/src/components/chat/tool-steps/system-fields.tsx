@@ -94,6 +94,11 @@ export function systemFieldValue(
         const ignored = d.ignored?.length ? `／${prune.ignored ?? "?"}: ${d.ignored.map(String).join("・")}` : "";
         return `「${String(d.sentence)}」${prune.removed} ${marks(d.removed)}・${prune.kept} ${marks(d.kept)}（${prune.values}: ${(d.values ?? []).map(String).join("・")}${ignored}）`;
       }
+      if (x && typeof x === "object" && "line" in x && Array.isArray((x as { documents?: unknown }).documents)) {
+        // 質問に無い補足の削除（specs/041 R18b）: 消した行と、その行が引いた資料
+        const d = x as { line: unknown; documents: unknown[] };
+        return `「${String(d.line)}」（${d.documents.map(String).join("、")}）`;
+      }
       if (x && typeof x === "object" && "question" in x && "reason" in x) {
         // 落とした候補（続けて聞く）。理由は読める名前にし、根拠の語句があれば添える（specs/028 T23）
         const d = x as { question: unknown; reason: unknown; evidence?: unknown };

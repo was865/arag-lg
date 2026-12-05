@@ -320,6 +320,8 @@ export const chat = {
     dropped: "落とした候補",
     evidence: "根拠の語句",
     pruned: "外した引用",
+    asides: "消した補足",
+    main_documents: "本文が引用した資料",
     sentences: "刈り込んだ文の数",
     ms: "かかった時間（ms）",
     questions: "候補",
@@ -457,6 +459,8 @@ export const chat = {
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
       numbers: "数字の確認",
+      uncited: "引用の付け忘れ",
+      language: "言語の確認",
     },
     review: {
       omitted: "省略の読み残し",
@@ -468,6 +472,8 @@ export const chat = {
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
       numbers: "数字の確認",
+      uncited: "引用の付け忘れ",
+      language: "言語の確認",
     },
     // 確認の通過（specs/029）
     done: {
@@ -480,6 +486,8 @@ export const chat = {
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
       numbers: "数字の確認",
+      uncited: "引用の付け忘れ",
+      language: "言語の確認",
     },
     supported: { true: "あり", false: "なし" },
     skip: {
