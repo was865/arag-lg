@@ -392,6 +392,12 @@ def tool_title(name: str, ctx: RunContext | None) -> str:
     return LABELS.get(name, (name,))[0]
 
 
+def served_model(msg: Any) -> str | None:
+    """応答が返したモデルの名前（OpenAI 互換の応答の model）。"""
+    name = msg.response_metadata.get("model_name") if isinstance(msg, AIMessage) else None
+    return name if isinstance(name, str) and name else None
+
+
 def record_model_call(ctx: RunContext, emit: Any, t0: float, last: Any) -> None:
     """モデルの応答（ツールを選ぶ・回答を書く）を、測った時間とともに記録する（specs/029 T35）。
 
@@ -425,6 +431,8 @@ def record_model_call(ctx: RunContext, emit: Any, t0: float, last: Any) -> None:
         output={
             "chose": tools,
             "answer_chars": len(last.text) if isinstance(last, AIMessage) else 0,
+            # 応答が返したモデルの名前（specs/041 R9）
+            **({"model": served} if (served := served_model(last)) else {}),
             **({"tokens_out": usage.get("output_tokens")} if usage.get("output_tokens") else {}),
         },
     )

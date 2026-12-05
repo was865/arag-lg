@@ -30,6 +30,10 @@ class RunStats:
     calls_turn: str | None = None
     # 記録したモデルの応答の数（ステップの ID を run の中で一意にする。specs/029 T35）
     model_records: int = 0
+    # モデルの読み込みを待った回数（specs/041 R10）と、
+    # 記録したモデル名の食い違い（頼んだ名前, 返った名前。R9）
+    model_loads: int = 0
+    model_mismatches: set[tuple[str, str]] = field(default_factory=set)
     tool_calls: int = 0
     tool_errors: int = 0
     # 社内システム（MCP）を呼んだ回数（specs/032 R17）

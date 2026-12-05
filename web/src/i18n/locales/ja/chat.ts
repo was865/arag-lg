@@ -234,6 +234,8 @@ export const chat = {
   systemRowRemoved: "行が無くなった",
   systemAnsweredAt: "回答のときの値（{at} 取得）",
   systemQuerying: "問い合わせ中 {s} 秒",
+  // モデルの読み込みを待っている秒（specs/041 R10）
+  modelLoadWaiting: "待ち {s} 秒",
   systemQueried: "{n} 行・{s} 秒",
   // 社内システムの呼び出しの中身（specs/036）
   // 技術の用語は訳さずにそのまま（問い合わせは種類が 1 つなら SQL・Odoo RPC。ToolMessage は LangChain の名前）
@@ -382,6 +384,12 @@ export const chat = {
     next: "続けた段階",
     steps_restored: "読み戻したステップ",
     waited_sec: "枠を待った秒数",
+    // モデルの読み込みと、応答のモデル名（specs/041 R9・R10）
+    state_before: "読み込みの前",
+    loaded_before: "載っていたモデル",
+    waited_ms: "待った時間（ms）",
+    requested: "頼んだモデル",
+    served: "応答のモデル",
     sources: "引き継いだ出典",
     child_calls: "子のツールの回数",
     child_tokens: "子のトークン",
@@ -441,6 +449,7 @@ export const chat = {
   } as Record<string, string>,
   systemValues: {
     requested_mode: { guided: "通常（聞き返しへの答え）", deep: "深く調べる" },
+    state_before: { not_loaded: "載っていない", starting: "読み込み中", stopping: "下ろし中" },
     // 続けて聞くを作らなかった理由（specs/028 R7）
     skipped: { user_setting: "利用者の設定でオフ", duplicate: "同じ呼び出しの繰り返し" },
     result: {

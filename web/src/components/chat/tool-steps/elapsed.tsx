@@ -1,10 +1,11 @@
 "use client";
-/** 問い合わせ中の経過の秒（specs/033 R18）。この画面が見始めてからの秒を 1 秒ごとに数える（作った動きではない）。 */
+/** 待っている間の経過の秒（社内システムの問い合わせ specs/033 R18・モデルの読み込み specs/041 R10）。
+ * この画面が見始めてからの秒を 1 秒ごとに数える（作った動きではない）。template は {s} を含む文（既定は「問い合わせ中」）。 */
 import { useEffect, useState } from "react";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 
-export function Elapsed({ className }: { className?: string }) {
+export function Elapsed({ className, template }: { className?: string; template?: string }) {
   const { t } = useT();
   const [s, setS] = useState(0);
   useEffect(() => {
@@ -14,7 +15,7 @@ export function Elapsed({ className }: { className?: string }) {
   }, []);
   return (
     <span className={className} aria-live="off">
-      {interpolate(t.chat.systemQuerying, { s: String(s) })}
+      {interpolate(template ?? t.chat.systemQuerying, { s: String(s) })}
     </span>
   );
 }

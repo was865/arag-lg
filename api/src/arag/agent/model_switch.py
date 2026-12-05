@@ -18,6 +18,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.errors import GraphBubbleUp
 
 from arag.agent.context import RunContext
+from arag.agent.model_load import check_served, ensure_loaded
 from arag.agent.steps import Step, StepClock
 
 log = structlog.get_logger(__name__)
@@ -76,7 +77,11 @@ class ModelSwitchMiddleware(AgentMiddleware[Any, RunContext]):
             label, model = chain[i]
             started = time.perf_counter()
             ctx.model_label = label
+            used = request.model if model is None else model
+            emit = request.runtime.stream_writer
             try:
+                # 入口に載っていなければ読み込みを待ち、待った時間を記録する（specs/041 R10）
+                await ensure_loaded(ctx, emit, used)
                 resp = await handler(request if model is None else request.override(model=model))
             except GraphBubbleUp:
                 raise
@@ -87,6 +92,8 @@ class ModelSwitchMiddleware(AgentMiddleware[Any, RunContext]):
                     self._announce(request, label, chain[i + 1][0], e, started)
                 continue
             ctx.model_index = i
+            # 応答が返したモデル名が頼んだ名前と違えば記録する（R9）
+            check_served(ctx, emit, used, resp.result[-1] if resp.result else None)
             return resp
         raise ModelChainError(failures)
 

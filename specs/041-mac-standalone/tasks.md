@@ -14,8 +14,10 @@
   - [x] T3a 入口（llama-swap :8090）・会話（gemma4-12b・qwen4-35b-a3b の入れ替え）・埋め込み・rerank の常駐（別名で HF の名前を受ける・知らない名前は 404・思考は既定で切る）・launchd・`make up/down/status/logs/check`・`models.md`（版と sha256）。動かして確かめた（2026-12-05）
   - [x] T3b docling-serve 1.38.2（:5001、MPS、約 3.5GB）を入れて常駐させる。PDF・xlsx・画像の OCR（日本語）を確かめた（2026-12-05）
 - [x] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
-  - api・worker・runner の容器から埋め込み・rerank・解析・会話に届くことを ARag のクライアント（`OpenAIEmbedder`・`CohereReranker`）で確かめた。`.env` の qwen4 を入口（:8090）に向け、harukaze_mix の 1 題が出典つきで答えた（2026-12-05）。続けて `.env` の推論をすべて Mac に切り替えた（元の値は `.devdata/env.gpu-2026-12-05`）。harukaze_mix の 5 題（docx・xlsx・pptx・走査・答え無し）で事実網羅 1.000・p50 3.3 秒、3100 の質問も出典つきで 3.6 秒
-- [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
+  - api・worker・runner の容器から埋め込み・rerank・解析・会話に届くことを ARag のクライアント（`OpenAIEmbedder`・`CohereReranker`）で確かめた。`.env` の qwen4 を入口（:8090）に向け、harukaze_mix の 1 題が出典つきで答えた（2026-12-05）。続けて `.env` の推論をすべて Mac に切り替えた（元の値は `.devdata/env.gpu-2026-12-05`）。ただし管理画面で登録した Gemma の接続（`app.llm_credentials`）が GPU 機を指したままで、`.env` より優先されていた（T5 の確かめで分かった）。この接続も入口に向け直し、harukaze_mix の 5 題（docx・xlsx・pptx・走査・答え無し）を本当に Mac の Gemma で流して事実網羅 1.000・引用精度 0.900・p50 5.4 秒
+- [x] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
+  - 呼ぶ前に入口の `/running` を見て、載っていなければ `/upstream/<モデル>/health` で読み込ませて済むまで待つ（会話のモデル: `ModelSwitchMiddleware`、補助モデル: 質問の理解の前・検索語の書き換えの前）。待つ間は running のステップで画面に「モデルを読み込み中（名前）」と待ちの秒を出す。3100 で Qwen4 → Gemma の入れ替えが 3.6 秒と記録された（2026-12-05）
+  - 残り: 画像の読み取り・続けて聞く・計画の締め・理由の確かめの補助モデルの呼び出しは読み込みを待たない（会話・理解で先に載るので多くは要らない）
 - [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
   - 今の readiness は provider が `openai`・`cohere` の埋め込み・rerank を `external` とだけ出し、届くか確かめない。自前の口（`tags` や URL が host.docker.internal・私的な番地）なら疎通を確かめる
 - [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16

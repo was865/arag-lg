@@ -17,6 +17,7 @@ from langgraph.runtime import Runtime
 from arag.agent.context import Emit, Primer, RunContext
 from arag.agent.domain.system_questions import asks_current, current_note
 from arag.agent.domain.tool_output import ToolOutput
+from arag.agent.model_load import ensure_loaded
 from arag.agent.ops import (
     TOC_SECTION_ID,
     find_named_documents,
@@ -439,6 +440,8 @@ async def understand_node(state: dict[str, Any], runtime: Runtime[RunContext]) -
     question = msgs[last].text.strip()
     history = msgs[:last]
     first_turn = not any(isinstance(m, HumanMessage) for m in history)
+    # 補助モデルが入口に載っていなければ、整理（時間切れのある呼び出し）の前に読み込みを待つ（specs/041 R10）
+    await ensure_loaded(ctx, emit, ctx.utility_model)
     clock = StepClock(
         emit,
         Step(

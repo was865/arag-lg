@@ -109,14 +109,14 @@ export function AgentActivity({
             <span className="inline-flex items-center gap-1.5">
               <ActivityGlyph activity={activity} />
               <span className="text-shimmer font-medium">{nowLabel}</span>
-              {current?.name === "system_query" && <Elapsed key={current.id} className="tabular-nums text-muted" />}
+              {current && timed(current) && <Elapsed key={current.id} className="tabular-nums text-muted" template={current.name === "system" ? t.chat.modelLoadWaiting : undefined} />}
             </span>
           </span>
         ) : running ? (
           <span className="inline-flex items-center gap-2">
             <ActivityGlyph activity={activity} />
             <span className="text-shimmer font-medium">{nowLabel}</span>
-            {current?.name === "system_query" && <Elapsed key={current.id} className="tabular-nums text-muted" />}
+            {current && timed(current) && <Elapsed key={current.id} className="tabular-nums text-muted" template={current.name === "system" ? t.chat.modelLoadWaiting : undefined} />}
           </span>
         ) : story.searched > 0 ? (
           <>
@@ -208,4 +208,9 @@ export function AgentActivity({
       )}
     </div>
   );
+}
+
+/** 待ち時間を数えて見せる実行中のステップ: 社内システムの問い合わせと、モデルの読み込み（specs/041 R10）。 */
+function timed(s: ToolCall): boolean {
+  return s.name === "system_query" || (s.name === "system" && s.input?.kind === "model_load");
 }

@@ -27,6 +27,7 @@ from arag.agent.domain.table import (
 from arag.agent.domain.table import render as render_table
 from arag.agent.domain.table import summarize as summarize_table
 from arag.agent.domain.tool_output import ToolOutput
+from arag.agent.model_load import ensure_loaded
 from arag.agent.steps import Step, StepClock, record_system
 from arag.db.models import Document, Section
 from arag.logging import get_logger
@@ -325,9 +326,10 @@ def rewrite_message(question: str, query: str, hits: list[SearchHit]) -> str:
     return msg
 
 
-async def _rewrite(ctx: RunContext, query: str, res: SearchResult) -> str | None:
+async def _rewrite(ctx: RunContext, emit: Emit, query: str, res: SearchResult) -> str | None:
     if ctx.utility_model is None:
         return None
+    await ensure_loaded(ctx, emit, ctx.utility_model)
     msg = rewrite_message(ctx.question, query, res.hits)
     out = await ctx.utility_model.ainvoke([SystemMessage(load_prompt("agent_rewrite")), HumanMessage(msg)])
     text = str(out.content if isinstance(out.content, str) else out.text).strip().strip("「」\"'")
@@ -406,7 +408,7 @@ async def op_search(
             ),
         )
         try:
-            new_q = await _rewrite(ctx, used, res)
+            new_q = await _rewrite(ctx, emit, used, res)
         except Exception as e:
             log.warning("rewrite_failed", error=str(e)[:200])
             rw.done("書き換えに失敗しました", error=True)

@@ -57,7 +57,8 @@ ARag との約束（ARag が使う名前と口。local-inference はこの名前
 
 - 応答の `model`: `ChatOpenAI` の応答の `response_metadata["model_name"]` を、モデル呼び出しのステップに入れる。頼んだ名前と違えば `system` のステップ `model_mismatch`。
 - 読み込みの待ち（R10）: llama-swap は読み込みが済むまで要求を止めて待たせる。応用は呼ぶ前に入口の `/running` を見て、目的のモデルが載っていなければ
-  `model_load` のステップを始め、最初のトークンが来た時刻で閉じる（待ち時間・モデル名）。`/running` が無い入口（vLLM・外部 API）では何もしない。
+  `model_load` のステップを始め、`GET /upstream/<モデル>/health`（読み込みが済むまで返らない）で読み込ませてから閉じる（待ち時間・前に載っていたモデル）。
+  生成の時間と混ざらず、補助モデルの時間切れ（質問の理解は 15 秒）にもかからない。`/running` が無い入口（vLLM・外部 API）では何もしない（`arag/model_entry.py`・`agent/model_load.py`）。
   画面は `model_load` が開いている間「モデルを読み込み中」を出す（`system-fields.tsx`・`chat.ts`）。
 - readiness（R11）: `chat` の確かめを足す。目録の先頭の自前のモデルに `max_tokens=1` の生成を投げ、結果を 60 秒キャッシュする。
   読み込み中で返事が遅いときは `loading`（失敗にはしない）。
