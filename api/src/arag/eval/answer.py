@@ -15,6 +15,7 @@ import re
 import statistics
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from typing import Any, Literal, Protocol, TypedDict
 
 import httpx
@@ -428,8 +429,9 @@ async def run_case(
     faults: Faults | None = None,
     mode: str = "guided",
     rubric_judge: RubricJudge | None = None,
+    as_of: date | None = None,
 ) -> CaseResult:
-    kw: dict[str, Any] = {"kb_id": kb_id, "model_id": model_id, "judge": judge, "mode": mode}
+    kw: dict[str, Any] = {"kb_id": kb_id, "model_id": model_id, "judge": judge, "mode": mode, "as_of": as_of}
     if faults is not None and case.faults:
         await faults(case.faults)
         try:
@@ -467,6 +469,7 @@ async def _run_case(
     model_id: str | None,
     judge: Judge | None = None,
     mode: str = "guided",
+    as_of: date | None = None,
 ) -> CaseResult:
     def body(query: str) -> dict[str, Any]:
         return {
@@ -475,6 +478,8 @@ async def _run_case(
             "model_id": model_id,
             "include_archived": False,
             "mode": mode,
+            # 題集の前提の日付（specs/043 R6）
+            **({"as_of": as_of.isoformat()} if as_of else {}),
         }
 
     async def ask(query: str, thread_id: str | None) -> tuple[str, dict[str, Any], dict[str, Any], str]:

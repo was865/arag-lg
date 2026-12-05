@@ -477,7 +477,7 @@ export function Transcript({
               {turn.status === "done" && (
                 <TimeCompare answer={turn.answer} citationMap={turn.citationMap} sources={turn.sources} onCite={(n) => onCite(n, idx)} />
               )}
-              {turn.status === "done" && <UnverifiedNumbersNotice numbers={unverifiedNumbers(turn.steps)} />}
+              {turn.status === "done" && <UnverifiedNumbersNotice numbers={unverifiedNumbers(turn.steps)} answer={turn.answer} />}
               {turn.status === "error" && <ErrorNotice message={turn.error} onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
               {/* 回答なし（資料が無い・上限など）も「問題を報告」から過程ごと届ける（specs/028 R12） */}
               {turn.status === "done" && turn.noAnswerReason && canReport(turn) && (

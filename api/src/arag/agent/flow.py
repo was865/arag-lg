@@ -200,6 +200,18 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
     """添付画像を文章にして質問に添える（specs/017 R4・R5）。画像が無ければ流れの状態を戻すだけ。"""
     ctx = runtime.context
     ctx.tool_seen.clear()  # 同じ呼び出しの繰り返しはターンの中だけで見る
+    if ctx.as_of is not None and not ctx.child:
+        # 基準日は黙って使わず記録に出す（specs/043 R5）
+        day = ctx.as_of.isoformat()
+        # 「画像」のノードを通ったように見せないよう、質問の理解の段に出す
+        record_system(
+            tag_node(runtime.stream_writer, "understand"),
+            "system-as-of",
+            "as_of",
+            "基準日",
+            f"今日を {day} として答える（評価の指定。プロンプトの「今日」と社内システムの身元に使う）",
+            input={"as_of": day},
+        )
     fresh = _fresh_turn(state, ctx, runtime.stream_writer)
     hook = ctx.hooks.read_image
     if hook is None:

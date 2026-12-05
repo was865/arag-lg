@@ -334,6 +334,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
                     faults=faults,
                     mode=args.mode,
                     rubric_judge=rubric_judge,
+                    as_of=suite.today,
                 )
                 results.append(r)
                 faith = "—" if r.faithfulness is None else f"{r.faithfulness:.2f}"

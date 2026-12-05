@@ -23,6 +23,7 @@ from arag.agent.service import (
     QueryImageIn,
     RunRequest,
     active_run,
+    check_as_of,
     create_run,
     get_run,
     get_thread,
@@ -453,6 +454,7 @@ async def _start(
 ) -> RunCreated:
     if not p.email_verified:
         raise ApiError(403, "email_not_verified", "メールアドレスの確認が必要です")
+    check_as_of(_settings(request), body.as_of)
     catalog = await _catalog(request, s)
     try:
         model = catalog.resolve(body.model_id)

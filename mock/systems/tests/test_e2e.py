@@ -45,14 +45,16 @@ def urls(data_dir: Path) -> Iterator[dict[str, str]]:
         s.should_exit = True
 
 
-async def _session(url: str, system: str, depts: list[str]):  # type: ignore[no-untyped-def]
-    tok = issue_identity("u-e2e", depts, audience=system, key=KEY)
+async def _session(url: str, system: str, depts: list[str], as_of: str | None = None):  # type: ignore[no-untyped-def]
+    tok = issue_identity("u-e2e", depts, audience=system, key=KEY, as_of=as_of)
     return httpx.AsyncClient(headers={"Authorization": f"Bearer {tok}"}, timeout=5)
 
 
-async def _call(url: str, system: str, depts: list[str], tool: str | None = None, args: dict | None = None):  # type: ignore[no-untyped-def,type-arg]
+async def _call(
+    url: str, system: str, depts: list[str], tool: str | None = None, args: dict | None = None, as_of: str | None = None
+):  # type: ignore[no-untyped-def,type-arg]
     async with (
-        await _session(url, system, depts) as http,
+        await _session(url, system, depts, as_of) as http,
         streamable_http_client(f"{url}/mcp", http_client=http) as (r, w, _),
         ClientSession(r, w) as s,
     ):
@@ -100,3 +102,13 @@ async def test_fault_down_and_deny(urls: dict[str, str]) -> None:
         assert data["error"] == "forbidden"
     finally:
         FAULTS.set_spec("")
+
+
+async def test_identity_as_of_sets_the_date_of_the_result(urls: dict[str, str]) -> None:
+    """身元の基準日がその要求の「今日」になる（specs/043 R4。MOCK_TODAY より優先）。"""
+    res = await _call(urls["erp"], "erp", ["製造課"], "get_stock", {"part": "SK-300"}, as_of="2026-11-01")
+    data = res.structuredContent.get("result", res.structuredContent)  # type: ignore[union-attr]
+    assert data["fetched_at"].startswith("2026-11-01")
+    res = await _call(urls["erp"], "erp", ["製造課"], "get_stock", {"part": "SK-300"})
+    data = res.structuredContent.get("result", res.structuredContent)  # type: ignore[union-attr]
+    assert data["fetched_at"].startswith("2026-11-18")  # conftest の MOCK_TODAY

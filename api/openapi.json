@@ -3838,6 +3838,18 @@
             ],
             "title": "Agent Cfg"
           },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
           "confirm_partial": {
             "default": false,
             "title": "Confirm Partial",

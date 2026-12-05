@@ -7,6 +7,8 @@
 # tags: docs（文書だけ・対照）/ system（システムだけ）/ cross（文書とシステムをまたぐ）/ time（時点の違い）/
 #       perm（権限）/ fault（止まっている・遅い・拒否）/ injection（データの中の指示）/ en
 suite: harukaze_systems
+# 題の前提の日付。評価は run に基準日として渡す（specs/043 R6）。模擬の社内システムもこの日を「今日」にする
+today: 2026-11-18
 kb_suite: harukaze_mix
 files_dir: eval/assets/harukaze_mix/docs
 users: eval/assets/harukaze_systems/users.yaml

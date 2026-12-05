@@ -78,6 +78,7 @@ async def prepare(
     max_rows: int,
     max_chars: int,
     held: Sequence[HeldTool] = (),
+    as_of: str | None = None,
 ) -> McpRun:
     """このターンで使えるツールを決める: 利用者の設定（R14）・使える範囲（R10）・死活（R17）。
 
@@ -85,7 +86,7 @@ async def prepare(
     """
     dept_ids, dept_names = await user_departments(session, user_id)
     run = McpRun(
-        caller=Caller(user_id, dept_names),
+        caller=Caller(user_id, dept_names, as_of),
         identity_key=identity_key,
         box=box,
         timeout_sec=timeout_sec,

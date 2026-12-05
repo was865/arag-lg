@@ -142,7 +142,7 @@ curl -s -X POST localhost:8201/_faults -H 'content-type: application/json' -d '{
 curl -s -X POST localhost:8201/_faults -H 'content-type: application/json' -d '{}'                # 戻す
 ```
 
-- 社内システムの評価（harukaze_systems。KB は harukaze_mix を使う）。模擬の社内システムは `make up-mock-eval` で起動する（「今日」を題の前提の 2026-11-18 に固定。ふだんの `make up-mock` は実際の今日）:
+- 社内システムの評価（harukaze_systems。KB は harukaze_mix を使う）。模擬の社内システムはふだんの `make up-mock` でよい。題集の `today`（2026-11-18）を評価が run の基準日として渡し、エージェントの「今日」と社内システムの「今日」がその日になる（specs/043）。`make up-mock-eval`（模擬全体を止める）は手で確かめるときだけ:
 
 ```bash
 cd api

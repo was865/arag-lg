@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AnswerFooter, formatTokens } from "@/components/chat/answer-footer";
+import { AnswerFooter, UnverifiedNumbersNotice, formatTokens } from "@/components/chat/answer-footer";
 import { LocaleProvider } from "@/i18n/context";
 import { ja } from "@/i18n/locales/ja";
 
@@ -42,5 +42,30 @@ describe("formatTokens", () => {
     expect(formatTokens(950)).toBe("950");
     expect(formatTokens(1234)).toBe("1.2k");
     expect(formatTokens(2000)).toBe("2k");
+  });
+});
+
+describe("UnverifiedNumbersNotice", () => {
+  function notice(numbers: string[], answer: string) {
+    return renderToStaticMarkup(
+      <LocaleProvider locale="ja" dict={ja}>
+        <UnverifiedNumbersNotice numbers={numbers} answer={answer} />
+      </LocaleProvider>,
+    );
+  }
+
+  it("件数を見出しに書き、数字は回答の前後の文と一緒に出す（specs/043 R7・R8）", () => {
+    const html = notice(["19"], "納期から 19 日経過しても入荷なし。");
+    expect(html).toContain("資料で確かめられなかった数字（1 件）");
+    expect(html).toContain("<mark");
+    expect(html).toMatch(/納期から\s*<mark[^>]*>19<\/mark>\s*日経過/);
+  });
+
+  it("8 個を超えた分は「ほか N 個」にする（R9）", () => {
+    const nums = Array.from({ length: 10 }, (_, i) => String(i + 101));
+    const html = notice(nums, nums.join(" と "));
+    expect(html).toContain("（10 件）");
+    expect(html).toContain("ほか 2 個");
+    expect(html).not.toContain(">110</mark>");
   });
 });

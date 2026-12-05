@@ -127,7 +127,8 @@ def system_prompt(ctx: RunContext, now: datetime | None = None) -> str:
         if cfg.admit_unknown
         else "資料で答えきれない部分は、一般的な知識で補ってよいが、資料に基づかない部分だと明記する。"
     )
-    today = (now or datetime.now(TZ)).strftime("%Y年%m月%d日（%a）")
+    # 基準日があればそれを「今日」にする（specs/043 R3）
+    today = (ctx.as_of or (now or datetime.now(TZ))).strftime("%Y年%m月%d日（%a）")
     systems = ctx.mcp.systems if ctx.mcp is not None else []
     down = ctx.mcp.down if ctx.mcp is not None else []
     prompt = load_prompt("agent_system").format(

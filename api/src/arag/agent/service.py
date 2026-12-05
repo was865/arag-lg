@@ -1,6 +1,7 @@
 """スレッドと run の作成・取得（specs/005-agent R1〜R6・R26・R27）。"""
 
 import uuid
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -13,6 +14,7 @@ from arag.agent.query_image import DEFAULT_QUERY
 from arag.auth.principal import Principal
 from arag.db.models import Message, Run, Thread
 from arag.errors import ApiError, not_found
+from arag.settings import Settings
 
 RUNS_CHANNEL = "agent_runs"
 QUERY_MAX = 4000
@@ -23,6 +25,12 @@ ACTIVE = ("queued", "running")
 class QueryImageIn(BaseModel):
     # 元画像 8MB の base64 ＋ data URL の接頭辞まで
     data: str = Field(min_length=1, max_length=11_000_000)
+
+
+def check_as_of(settings: Settings, as_of: date | None) -> None:
+    """基準日は評価のための指定なので、開発用の認証（評価用の api）のときだけ受ける（specs/043 R2）。"""
+    if as_of is not None and settings.auth_mode != "dev":
+        raise ApiError(403, "as_of_forbidden", "基準日（as_of）は評価用の api でだけ指定できます")
 
 
 class RunRequest(BaseModel):
@@ -39,6 +47,8 @@ class RunRequest(BaseModel):
     from_message_id: uuid.UUID | None = None
     # 質問に添える画像（specs/017）。base64（data URL も可）。検証・縮小は API で行う
     image: QueryImageIn | None = None
+    # 基準日（評価の前提の日付。specs/043 R1・R2）。開発用の認証のときだけ受ける
+    as_of: date | None = None
 
     @field_validator("query")
     @classmethod
@@ -125,6 +135,7 @@ async def create_run(
             "branch_checkpoint_id": branch_ckpt,
             "principal": {"user_id": p.user_id, "role": p.role, "email": p.email},
             **({"image": image} if image else {}),
+            **({"as_of": req.as_of.isoformat()} if req.as_of else {}),
             # 今月の残りに合わせて減らした深く調べるのトークンの予算（specs/039 R15）
             **({"budget_tokens": budget_tokens} if budget_tokens is not None else {}),
         },

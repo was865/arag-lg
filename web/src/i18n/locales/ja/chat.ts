@@ -210,7 +210,8 @@ export const chat = {
   aggAvg: "平均",
   aggMax: "最大",
   aggMin: "最小",
-  unverifiedNumbers: "資料で確かめられなかった数字",
+  unverifiedNumbersCount: "資料で確かめられなかった数字（{n} 件）",
+  unverifiedNumbersMore: "ほか {n} 個",
   unverifiedNumbersHint: "元の資料で確かめてください。",
   // 社内システム（MCP。specs/032）の結果
   systemNoArgs: "引数なし",
@@ -393,6 +394,7 @@ export const chat = {
     ref: "退避の参照",
     chars: "文字数",
     requested_mode: "送った方法",
+    as_of: "基準日",
     plan: "計画",
     notes: "退避した結果",
     resume_count: "再開の回数",

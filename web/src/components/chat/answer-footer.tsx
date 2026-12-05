@@ -6,6 +6,8 @@ import { IconButton, Button } from "@/components/ui/button";
 import type { FeedbackReasonTag, TurnFeedback } from "@/lib/feedback-types";
 import type { Turn } from "@/lib/types";
 import { ApiError } from "@/lib/chat/api";
+import { interpolate } from "@/i18n/interpolate";
+import { numberContext } from "@/lib/chat/number-context";
 import { useT } from "@/i18n/context";
 import { FeedbackPopover } from "@/components/chat/feedback-popover";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -174,23 +176,44 @@ export function UncitedNotice() {
   );
 }
 
-/** 回答の数字のうち、資料・計算結果に見当たらなかったもの（specs/026 R16）。 */
-export function UnverifiedNumbersNotice({ numbers }: { numbers: string[] }) {
+/** 一度に出す数字の数（残りは「ほか N 個」。specs/043 R9） */
+const NUMBERS_SHOWN = 8;
+
+/**
+ * 回答の数字のうち、資料・計算結果に見当たらなかったもの（specs/026 R16）。
+ * 見出しに件数を書き、数字は回答の中の前後の文と一緒に出す（数字そのものを件数と読み違えないように。specs/043 R7・R8）。
+ */
+export function UnverifiedNumbersNotice({ numbers, answer = "" }: { numbers: string[]; answer?: string }) {
   const { t } = useT();
   if (numbers.length === 0) return null;
+  const shown = numbers.slice(0, NUMBERS_SHOWN);
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 card-sunken px-3.5 py-2 text-footnote text-muted">
-      <svg viewBox="0 0 16 16" width="14" height="14" className="shrink-0" aria-hidden>
-        <path d="M8 2.5l6 10.5H2z" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinejoin="round" />
-        <path d="M8 6.5v3M8 11.2v.1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-      <strong className="font-semibold text-fg">{t.chat.unverifiedNumbers}</strong>
-      {numbers.slice(0, 8).map((n) => (
-        <span key={n} className="rounded-control border-[0.5px] border-divider-strong bg-surface px-1.5 py-px font-mono text-caption tabular-nums text-fg">
-          {n}
-        </span>
-      ))}
-      <span>{t.chat.unverifiedNumbersHint}</span>
+    <div className="card-sunken px-3.5 py-2 text-footnote text-muted">
+      <div className="flex items-center gap-2">
+        <svg viewBox="0 0 16 16" width="14" height="14" className="shrink-0" aria-hidden>
+          <path d="M8 2.5l6 10.5H2z" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinejoin="round" />
+          <path d="M8 6.5v3M8 11.2v.1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+        <strong className="font-semibold text-fg">
+          {interpolate(t.chat.unverifiedNumbersCount, { n: String(numbers.length) })}
+        </strong>
+        <span>{t.chat.unverifiedNumbersHint}</span>
+      </div>
+      <ul className="mt-1.5 space-y-1 pl-[22px]">
+        {shown.map((n) => {
+          const c = numberContext(answer, n);
+          return (
+            <li key={n} className="text-fg-2">
+              {c?.before}
+              <mark className="bg-transparent font-mono font-semibold tabular-nums text-fg underline decoration-dotted underline-offset-2">{n}</mark>
+              {c?.after}
+            </li>
+          );
+        })}
+        {numbers.length > NUMBERS_SHOWN && (
+          <li>{interpolate(t.chat.unverifiedNumbersMore, { n: String(numbers.length - NUMBERS_SHOWN) })}</li>
+        )}
+      </ul>
     </div>
   );
 }

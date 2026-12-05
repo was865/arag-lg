@@ -53,6 +53,29 @@ def own_steps(custom: list[Any]) -> list[dict[str, Any]]:
     return [s for s in top_steps(custom) if not s["id"].startswith("primer-")]
 
 
+# ── 基準日（specs/043 R5）: 黙って使わず、システムの処理として記録に出す ──
+
+
+async def test_as_of_is_recorded_as_system_step() -> None:
+    from datetime import date
+
+    model = FakeToolModel(messages=script(AIMessage(content="停止する[1]。")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("MX-17 は即時停止を推奨する。"), as_of=date(2026, 11, 18))
+    _state, custom = await run(agent, c, "MX-17 はどうする？")
+    steps = [e["step"] for e in custom if e["type"] == "step" and e["step"]["input"].get("kind") == "as_of"]
+    assert len(steps) == 1
+    assert steps[0]["name"] == "system" and steps[0]["input"]["as_of"] == "2026-11-18"
+    assert "2026-11-18" in steps[0]["summary"]
+
+
+async def test_no_as_of_step_without_as_of() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="停止する[1]。")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    _state, custom = await run(agent, ctx(FakeSearch("MX-17 は即時停止を推奨する。")), "MX-17 はどうする？")
+    assert not [e for e in custom if e["type"] == "step" and e["step"]["input"].get("kind") == "as_of"]
+
+
 # ── 最初の検索はシステムが行う（specs/026。モデルが検索するかどうかに任せない） ──
 
 

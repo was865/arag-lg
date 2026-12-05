@@ -14,7 +14,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
 from langchain_core.language_models import BaseChatModel
@@ -189,6 +189,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
         mode="deep" if req.get("mode") == "deep" else "guided",
+        as_of=date.fromisoformat(req["as_of"]) if req.get("as_of") else None,
         budget=_budget_for(deps.deep_budget, req),
         citation_prune=deps.citation_prune,
     )
@@ -262,6 +263,7 @@ async def execute_run(
                         max_rows=deps.mcp.max_rows,
                         max_chars=deps.mcp.max_chars,
                         held=await load_held(s),
+                        as_of=ctx.as_of.isoformat() if ctx.as_of else None,
                     )
             except Exception:
                 # 社内システムの準備に失敗しても、文書だけで答える
