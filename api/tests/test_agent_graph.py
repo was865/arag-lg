@@ -283,6 +283,24 @@ async def test_tool_failure_becomes_error_step_and_message() -> None:
     assert [e["id"].startswith("primer-") for e in errs] == [True, False] and c.stats.tool_errors == 2
 
 
+async def test_tool_that_could_not_do_the_call_is_an_error_step() -> None:
+    """指定が正しくない・見つからないなど、言われたとおりにできなかった呼び出しは失敗の印（specs/042 R11）。
+
+    0 件の検索（呼び出しは正しく、無いことが分かった）は失敗にしない。
+    """
+    model = FakeToolModel(messages=script(tool_call("keyword_search", terms=[" "]), AIMessage(content="x")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    _, custom = await run(agent, ctx(FakeSearch("x")), "q")
+    step = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "keyword_search"][-1]
+    assert step["status"] == "error"
+    assert step["summary"].startswith("検索語を 1 つ以上指定してください")
+
+
+def test_failed_round_trips_in_artifact() -> None:
+    out = ToolOutput("資料「x」は見つかりません。", failed=True)
+    assert ToolOutput.from_artifact(out.text, out.artifact()).failed
+
+
 # ── 調べ残しの見直し（複数の資料を照合する質問で、1 回の検索だけで「資料に無い」と答えない） ──
 
 

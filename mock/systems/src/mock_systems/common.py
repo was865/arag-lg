@@ -123,9 +123,59 @@ def _sql_trace(statement: str) -> None:
         log.append({"lang": "sql", "text": statement.strip()[:MAX_TEXT], "ms": None, "rows": None})
 
 
+# SQL の用途の一言（specs/042 R13）。問い合わせの側が文の一部と用途を登録し、記録に添える
+_PURPOSES: list[tuple[str, str]] = []
+
+
+def describe(fragment: str, purpose: str) -> None:
+    """fragment を含む SQL に用途の一言を付ける（先に登録したものが優先）。"""
+    _PURPOSES.append((fragment, purpose))
+
+
+def purpose_of(sql: str) -> str | None:
+    return next((p for f, p in _PURPOSES if f in sql), None)
+
+
+class _Rows:
+    """読み終えた行（cursor の代わり。行数と時間を測るため先に読み切る）。"""
+
+    def __init__(self, rows: list[sqlite3.Row]) -> None:
+        self._rows = rows
+
+    def __iter__(self) -> Any:
+        return iter(self._rows)
+
+    def fetchone(self) -> sqlite3.Row | None:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[sqlite3.Row]:
+        return self._rows
+
+
+class _TracedCon:
+    """execute ごとに、trace に残った文へ用途・行数・時間を足す接続（specs/042 R14）。"""
+
+    def __init__(self, con: sqlite3.Connection, log: list[dict[str, Any]]) -> None:
+        self._con, self._log = con, log
+
+    def execute(self, sql: str, params: Any = ()) -> _Rows:
+        n = len(self._log)
+        t0 = time.perf_counter()
+        rows = self._con.execute(sql, params).fetchall()
+        ms = round((time.perf_counter() - t0) * 1000, 2)
+        if len(self._log) > n:
+            self._log[n].update(ms=ms, rows=len(rows), purpose=purpose_of(sql))
+        return _Rows(rows)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._con, name)
+
+
 def traced(fn: Callable[..., dict[str, Any]], *args: Any, **kw: Any) -> dict[str, Any]:
-    """fn を呼び、発行した SQL（値を埋め込んだ文）と時間を trace に足して返す。"""
+    """fn を呼び、発行した SQL（値を埋め込んだ文）と用途・行数・時間を trace に足して返す。"""
     log: list[dict[str, Any]] = []
+    if args and isinstance(args[0], sqlite3.Connection):
+        args = (_TracedCon(args[0], log), *args[1:])
     token = _LOG.set(log)
     t0 = time.perf_counter()
     try:

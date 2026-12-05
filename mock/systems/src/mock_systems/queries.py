@@ -6,13 +6,33 @@
 import sqlite3
 from typing import Any
 
-from mock_systems.common import Identity, current_basis, forbidden, like, table, today
+from mock_systems.common import Identity, current_basis, describe, forbidden, like, table, today
 from mock_systems.seed import WORK_ORDER_DEPTS
 
 ERP = "ERP"
 CMMS = "保全システム"
 DIRECTORY = "社員名簿"
 TICKETS = "課題の管理"
+
+# SQL の用途の一言（「詳細」で技術者が読む。specs/042 R13）
+for _frag, _purpose in [
+    ("FROM parts WHERE part_no LIKE", "部品を番号・名前・適用機種で探す"),
+    ("FROM parts ORDER BY", "部品をすべて読む"),
+    ("SUM(qty), 0) FROM stock_moves", "在庫の数（入出庫の合計）"),
+    ("FROM purchase_orders WHERE part_no = ? AND status = '発注済み'", "発注済みで未入荷の数"),
+    ("FROM stock_moves WHERE part_no = ? AND date <= ? ORDER BY date DESC LIMIT 1", "最後の入出庫"),
+    ("FROM stock_moves m JOIN parts", "入出庫の履歴"),
+    ("FROM purchase_orders o JOIN parts", "期間の発注を探す"),
+    ("FROM equipment ORDER BY", "設備をすべて読む"),
+    ("FROM work_records w JOIN equipment", "期間の作業記録を探す"),
+    ("FROM work_orders WHERE", "作業指示を探す"),
+    ("FROM employees", "社員を名前・部署・役職で探す"),
+    ("FROM issues WHERE no = ?", "課題を番号で読む"),
+    ("FROM issues WHERE", "課題を語と状態で探す"),
+    ("FROM comments WHERE issue_no = ? ORDER BY at DESC LIMIT 1", "課題の最新のコメント"),
+    ("FROM comments WHERE issue_no = ? ORDER BY at", "課題のコメントをすべて"),
+]:
+    describe(_frag, _purpose)
 
 # 仕入単価を見られる部門（R4）
 COST_DEPTS = frozenset({"資材係", "購買課"})

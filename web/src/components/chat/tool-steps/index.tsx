@@ -14,6 +14,7 @@ import { ToolInputBlock } from "./step-input";
 import { ToolOutputBlock } from "./step-output";
 import { SystemCallView } from "./system-call";
 import { ToolStepCard, ToolStepLog, ToolStepTimeline } from "./step-views";
+import { rowText } from "@/lib/chat/step-rows";
 
 export interface Props {
   steps: ToolCall[];
@@ -41,8 +42,10 @@ export function groupSteps(steps: ToolCall[]): { roots: ToolCall[]; childrenOf: 
 }
 
 /** 子サブステップの行。詳細があれば展開可能。card / timeline 共通。 */
-export function SubStepRow({ step, expanded, onToggle, t }: { step: ToolCall; expanded: boolean; onToggle: () => void; t: Dictionary }) {
+/** bare: まとめた行の中など、見出しが同じ名前を出しているときは名前を省く（specs/042 R9） */
+export function SubStepRow({ step, expanded, onToggle, t, bare = false }: { step: ToolCall; expanded: boolean; onToggle: () => void; t: Dictionary; bare?: boolean }) {
   const expandable = isExpandable(step);
+  const { label, summary } = rowText(step);
   const hits = searchHits(step);
   const showInput = hasInputData(step.input);
   const showOutput = step.output != null;
@@ -52,6 +55,7 @@ export function SubStepRow({ step, expanded, onToggle, t }: { step: ToolCall; ex
         type="button"
         onClick={expandable ? onToggle : undefined}
         aria-expanded={expandable ? expanded : undefined}
+        title={step.rawName ?? step.name}
         className={cn(
           "flex w-full items-center gap-2.5 border-0 bg-transparent py-[3px] text-left text-caption text-fg-2",
           expandable ? "cursor-pointer hover:text-fg" : "cursor-default",
@@ -61,9 +65,8 @@ export function SubStepRow({ step, expanded, onToggle, t }: { step: ToolCall; ex
         <span className="grid place-items-center text-muted-2">
           <svg viewBox="0 0 16 16" width="12" height="12">{TOOL_ICONS[step.name]}</svg>
         </span>
-        <span className="truncate text-caption font-semibold text-fg-2">{step.label || step.name}</span>
-        <span className="font-mono text-mini text-muted-2 max-md:hidden">{step.label ? step.name : ""}</span>
-        <span className="min-w-0 flex-1 truncate text-muted">{step.summary}</span>
+        {!bare && <span className="truncate text-caption font-semibold text-fg-2">{label}</span>}
+        <span className={cn("min-w-0 flex-1 truncate", bare ? "font-mono text-fg-2" : "text-muted")}>{summary}</span>
         <span className="font-mono text-mini tabular-nums text-muted-2">{stepDurationLabel(step)}</span>
         {expandable ? (
           <span className={cn("text-muted-2 transition-transform", expanded && "rotate-180")}>

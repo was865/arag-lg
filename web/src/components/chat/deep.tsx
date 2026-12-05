@@ -113,8 +113,15 @@ export function DeepProgressPanel({
   const done = plan.filter((it) => it.status === "done").length;
   const live = plan.filter((it) => it.status !== "dropped").length;
   const shown = running || open;
+  // 終わったのに、立てた計画の状態が一度も更新されていない（すべて「まだ」）なら、「済み 0/n」と言わない。
+  // 調べ終えて回答したのに未着手に見えてしまうため、進み具合が記録されていないことをそのまま書く（specs/042 R11）
+  const untracked = !running && plan.length > 0 && plan.every((it) => it.status === "todo");
   const count = plan.length > 0 && (
-    <span className="font-mono text-caption text-muted">{interpolate(t.chat.deepPlanCount, { done: String(done), total: String(live) })}</span>
+    <span className="font-mono text-caption text-muted">
+      {untracked
+        ? interpolate(t.chat.deepPlanNoProgress, { total: String(live) })
+        : interpolate(t.chat.deepPlanCount, { done: String(done), total: String(live) })}
+    </span>
   );
   return (
     <div className={cn("card-sunken flex flex-col gap-2.5 px-3.5 py-3", className)} data-testid="deep-progress">

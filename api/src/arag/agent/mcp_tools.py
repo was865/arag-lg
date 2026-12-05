@@ -244,6 +244,7 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
         res = await call_tool(ep, auth_headers(ep, m.caller, m.identity_key), spec.name, args, limit)
     except McpError as e:
         meta["rtt_ms"] = round((time.perf_counter() - t0) * 1000)
+        meta["failed"] = True  # 呼び出しの行に失敗の印（specs/042 R11）
         if m.on_health is not None and not isinstance(e, McpAuthError):
             await m.on_health(server, f"{type(e).__name__}: {e}", round((time.perf_counter() - t0) * 1000))
         kind = (
@@ -279,8 +280,10 @@ async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args:
         reason = str(data.get("message") or "応答しない") if down and data is not None else None
         await m.on_health(server, reason, round((time.perf_counter() - t0) * 1000))
     if data is not None and data.get("error") in ("unavailable", "too_many"):
+        meta["failed"] = True
         return _server_error(emit, call_id, label, server, spec.name, args, data)
     if data is not None and data.get("error") == "forbidden":
+        meta["failed"] = True
         msg = str(data.get("message") or "見る権限がありません")
         record_system(
             emit,

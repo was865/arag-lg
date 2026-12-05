@@ -23,6 +23,9 @@ class ToolOutput:
     fallback: Fallback | None = None
     # table_query: (表の行数, 当てはまった行数)
     rows: tuple[int, int] | None = field(default=None)
+    # 言われたとおりに呼べなかった（指定が正しくない・見つからない・実行できない。specs/042 R11）。
+    # 0 件の検索（正しく呼べて、無いと分かった）は含めない
+    failed: bool = False
 
     def artifact(self) -> dict[str, Any]:
         out = asdict(self)
@@ -44,6 +47,7 @@ class ToolOutput:
             omitted=bool(artifact.get("omitted")),
             fallback=fb if fb in ("codes", "semantic") else None,
             rows=(int(rows[0]), int(rows[1])) if isinstance(rows, list | tuple) and len(rows) == 2 else None,
+            failed=bool(artifact.get("failed")),
         )
 
     def prefixed(self, note: str) -> "ToolOutput":

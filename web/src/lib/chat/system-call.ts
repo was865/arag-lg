@@ -10,6 +10,8 @@ export interface SystemQuery {
   text: string;
   ms: number | null;
   rows: number | null;
+  /** 何をしている文か（社内システムが返したとき。specs/042 R13） */
+  purpose?: string | null;
 }
 
 export interface SystemCall {
@@ -49,7 +51,7 @@ export function callFromStep(step: ToolCall): SystemCall | null {
     ? (tr.queries as unknown[]).flatMap((q) => {
         const x = obj(q);
         return x && typeof x.text === "string"
-          ? [{ lang: String(x.lang ?? "sql"), text: x.text, ms: num(x.ms), rows: num(x.rows) }]
+          ? [{ lang: String(x.lang ?? "sql"), text: x.text, ms: num(x.ms), rows: num(x.rows), purpose: str(x.purpose) }]
           : [];
       })
     : [];

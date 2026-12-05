@@ -2,7 +2,7 @@
 
 /**
  * 等幅の文の面（SQL・RPC・JSON・モデルに渡した文）。言語の札と写すボタンを付け、長い文は高さを抑えて中で滑らせる。
- * 色は控えめに: キーワードは fg の太字、文字列は muted、数は fg-2。accent（朱）は使わない（AGENTS.md の色の使い分け）。
+ * 語の途中では折り返さない（break-words。specs/042 R12）。色は控えめに: キーワードは fg の太字、文字列は muted、数は fg-2。accent（朱）は使わない（AGENTS.md の色の使い分け）。
  */
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ export function CodeBlock({
         </button>
       </div>
       <pre
-        className="m-0 overflow-auto whitespace-pre-wrap break-all px-3 pb-2.5 pt-1 font-mono text-caption leading-[1.6]"
+        className="m-0 overflow-auto whitespace-pre-wrap break-words px-3 pb-2.5 pt-1 font-mono text-caption leading-[1.6]"
         style={{ maxHeight }}
       >
         {children ??

@@ -196,7 +196,8 @@ export function StatusIcon({ status, t, name }: { status: ToolStatus; t: Diction
     );
   if (status === "done")
     return (
-      <span className="grid h-4 w-4 place-items-center text-accent" aria-label={t.chat.statusDone}>
+      // 済みの印は淡い墨色（並ぶと朱が地の色になる。朱は回答中・引用の印だけ。specs/042）
+      <span className="grid h-4 w-4 place-items-center text-muted-2" aria-label={t.chat.statusDone}>
         <svg viewBox="0 0 16 16" width="11" height="11">
           <path d="M3 8l3.5 3.5L13 5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

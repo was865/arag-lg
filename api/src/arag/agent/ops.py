@@ -467,7 +467,7 @@ async def op_keyword_search(
     """全語の完全一致 → 型番・番号だけ → 意味検索、の順に広げる。各段は子ステップとして見せる。"""
     terms = [t.strip() for t in terms if t.strip()][:10]
     if not terms:
-        return ToolOutput("検索語を 1 つ以上指定してください。")
+        return ToolOutput("検索語を 1 つ以上指定してください。", failed=True)
     query = " ".join(terms)
     codes = code_terms(terms)
     relax = bool(codes) and len(codes) < len(terms)
@@ -674,7 +674,7 @@ async def op_get_outline(
 ) -> ToolOutput:
     doc, why = await _find_document(ctx, document)
     if doc is None:
-        return ToolOutput(why)
+        return ToolOutput(why, failed=True)
     secs = await ctx.docs.sections(doc.content_hash)
     if not secs:
         return ToolOutput(f"「{doc.filename}」には章立てがありません。")
@@ -824,7 +824,7 @@ async def find_named_documents(ctx: RunContext, question: str) -> list[tuple[str
 async def op_read_document(ctx: RunContext, document: str) -> ToolOutput:
     got = await read_document(ctx, document)
     if isinstance(got, str):
-        return ToolOutput(got)
+        return ToolOutput(got, failed=True)
     return ToolOutput(got.text, materials=got.sections, omitted=got.truncated)
 
 
@@ -848,7 +848,8 @@ async def op_read_section(ctx: RunContext, section: str) -> ToolOutput:
     found = await _visible_section(ctx, section)
     if found is None:
         return ToolOutput(
-            f"セクション「{section}」は見つかりません（セクション ID か出典番号を指定してください）。"
+            f"セクション「{section}」は見つかりません（セクション ID か出典番号を指定してください）。",
+            failed=True,
         )
     sec, doc = found
     text = sec.text
@@ -908,11 +909,11 @@ async def op_table_query(
                 input={"source": key[0], "where": key[1], "compute": key[2], "table": key[3]},
                 output={"note": note},
             )
-        return ToolOutput(note)
+        return ToolOutput(note, failed=True)
     out = await _table_query(ctx, source, where, compute, table, call_id)
     if isinstance(out, _Failure):
         ctx.table_failures[key] = out.text
-        return ToolOutput(out.text)
+        return ToolOutput(out.text, failed=True)
     return out
 
 
@@ -1032,7 +1033,9 @@ async def op_list_filtered(
             after = date.fromisoformat(registered_after.strip()[:10])
         except ValueError:
             return ToolOutput(
-                f"registered_after は 2026-10-01 の形で指定してください（受け取った値: {registered_after}）。"
+                "registered_after は 2026-10-01 の形で指定してください"
+                f"（受け取った値: {registered_after}）。",
+                failed=True,
             )
     rows = await ctx.docs.list_filtered(query, LIST_MAX + 1, kind=kind, registered_after=after, folder=folder)
     if rows is None:
@@ -1078,10 +1081,10 @@ async def op_compare_documents(ctx: RunContext, a: str, b: str) -> ToolOutput:
 
     doc_a, why = await _find_document(ctx, a)
     if doc_a is None:
-        return ToolOutput(why)
+        return ToolOutput(why, failed=True)
     doc_b, why = await _find_document(ctx, b)
     if doc_b is None:
-        return ToolOutput(why)
+        return ToolOutput(why, failed=True)
     secs_a = await ctx.docs.sections(doc_a.content_hash)
     secs_b = await ctx.docs.sections(doc_b.content_hash)
     if not secs_a or not secs_b:
@@ -1133,7 +1136,7 @@ async def op_grep_sections(
     from arag.agent.domain.compare import check_pattern, snippet
 
     if why := check_pattern(pattern):
-        return ToolOutput(f"パターン「{pattern[:60]}」は使えません: {why}。")
+        return ToolOutput(f"パターン「{pattern[:60]}」は使えません: {why}。", failed=True)
     ids, unknown = _doc_ids_for_search(ctx, document_ids)
     try:
         rows = await ctx.docs.grep_sections(pattern, ids, GREP_MAX)
@@ -1141,7 +1144,8 @@ async def op_grep_sections(
         log.warning("grep_failed", error=f"{type(e).__name__}: {e}"[:200])
         return ToolOutput(
             f"パターン「{pattern[:60]}」で探せませんでした（時間がかかりすぎたか、正規表現として読めない）。"
-            "もっと具体的な語にしてください。"
+            "もっと具体的な語にしてください。",
+            failed=True,
         )
     if rows is None:
         return ToolOutput("検索範囲に文書がありません。")

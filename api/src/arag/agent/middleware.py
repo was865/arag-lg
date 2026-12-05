@@ -885,7 +885,12 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
             summary = f"完全一致 0 件 → セマンティック検索で資料 {n} 件"
         elif n and out.fallback == "codes":
             summary = f"完全一致 0 件 → 型番のみで資料 {n} 件"
-        clock.done(summary, output)
+        # 言われたとおりに呼べなかった呼び出しは失敗の印。要約はモデルに返した文の 1 行目（specs/042 R11）
+        failed = out.failed or bool(output.get("failed"))
+        if failed:
+            # tool_errors（例外）は回答の分類に使うので数えない。印だけ
+            summary = (text.strip().splitlines() or [summary])[0][:160]
+        clock.done(summary, output, error=failed)
         return result
 
 

@@ -188,6 +188,8 @@ async def test_down_server_is_reported_not_guessed() -> None:
         state_, custom = await run(agent, c, "在庫は？")
     assert "確かめられませんでした" in state_["messages"][-2].text
     assert "mcp_unavailable" in systems(custom)
+    # 呼び出しの行にも失敗の印（specs/042 R11）
+    assert steps_of(custom, t.agent_name)[-1]["status"] == "error"
 
 
 async def test_timeout_and_call_limit() -> None:

@@ -206,14 +206,14 @@ describe("カードの見方（利用者の設定。specs/029 T38）", () => {
     expect(inv2.replace(/<[^>]+>/g, " ")).toMatch(/^[^]*?調査（2 周目）/);
   });
 
-  it("段階の中は起きた順（モデルの応答 → それが選んだ検索）", () => {
+  it("段階の中: モデルの応答は単独の行にせず、それが選んだ検索の行に「判断」として添える（specs/042 R8）", () => {
     for (const variant of ["card", "timeline"] as const) {
       const steps = stepsOf("tool_then_answer");
       const html = wrap(<RunFlow route={routeOf(steps)} flow={flowOf(steps)} steps={steps as unknown as ToolCall[]} variant={variant} />);
-      const model = html.indexOf('data-step="system-model-1"');
+      expect(html, variant).not.toContain('data-step="system-model-1"');
       const search = html.search(/data-step="(?!system|primer|understand)[^"]+"/);
-      expect(model, variant).toBeGreaterThan(-1);
-      expect(model, variant).toBeLessThan(search);
+      expect(search, variant).toBeGreaterThan(-1);
+      expect(html.slice(search), variant).toMatch(/^[^]*?判断 /);
     }
   });
 });

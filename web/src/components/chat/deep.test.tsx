@@ -123,6 +123,25 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).toContain("権限が無く見られない");
   });
 
+  it("終わった後、計画の進み具合が一度も記録されていないときは「済み 0/n」と言わない（specs/042 R11）", () => {
+    const html = r(
+      <DeepProgressPanel
+        running={false}
+        progress={{
+          plan: [
+            { text: "部品台帳を特定する", status: "todo" },
+            { text: "ERP の在庫を取る", status: "todo" },
+          ],
+          budget: null,
+          delegates: 0,
+          unfinished: [],
+        }}
+      />,
+    );
+    expect(html).not.toContain("済み 0/2");
+    expect(html).toContain("2 項目・進み具合の記録なし");
+  });
+
   it("勧めは種類ごとの文とボタンを出す", () => {
     expect(r(<DeepOffer kind="fallback" onDeep={() => {}} />)).toContain("答えきれませんでした");
     expect(r(<DeepOffer kind="suggest" onDeep={() => {}} />)).toContain("突き合わせる質問です");

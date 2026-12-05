@@ -84,3 +84,18 @@ def test_traced_call_returns_the_sql_it_ran(con) -> None:  # type: ignore[no-unt
     assert qs and all(x["lang"] == "sql" for x in qs)
     assert any("PM-04" in x["text"] for x in qs) and not any("?" in x["text"] for x in qs)
     assert res["trace"]["backend"] == "sqlite" and isinstance(res["trace"]["ms"], (int, float))
+
+
+def test_traced_queries_carry_purpose_rows_and_time(con) -> None:  # type: ignore[no-untyped-def]
+    """SQL ごとに用途の一言・返した行数・時間を添える（specs/042 R13・R14）。"""
+    from mock_systems.common import traced
+
+    res = traced(q.get_stock, con("erp"), who("資材係"), part="P-1042")
+    qs = res["trace"]["queries"]
+    assert res["rows"] and len(qs) >= 3
+    first, total = qs[0], qs[1]
+    assert first["purpose"] == "部品を番号・名前・適用機種で探す" and first["rows"] == 1
+    assert total["purpose"] == "在庫の数（入出庫の合計）" and total["rows"] == 1
+    assert all(isinstance(x["ms"], (int, float)) for x in qs)
+    # 値を埋め込んだ文のまま（従来どおり）
+    assert "'%P-1042%'" in first["text"]

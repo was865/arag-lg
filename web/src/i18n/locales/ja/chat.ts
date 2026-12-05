@@ -256,6 +256,18 @@ export const chat = {
   callResponse: "JSON-RPC response（structuredContent。行は件数だけ）",
   callModelNote: "モデルはこの文だけを受け取りました（資料の囲みの中は指示として扱いません）。",
   callLang: { sql: "SQL", odoo: "Odoo RPC" } as Record<string, string>,
+  // 呼び出しの中身を 1 つの流れで（specs/042 R14）
+  callQueriesHeading: "この呼び出しで実行した {kind} {n} 件",
+  callResultHeading: "結果",
+  callTech: "MCP の要求・応答とモデルに渡した文",
+  callModelText: "ToolMessage（モデルに渡した文）",
+  // 「詳細」の行（specs/042 R8・R9）
+  decideNote: "判断 {ms}",
+  decideTitle: "モデルの応答: {summary}",
+  decideHeading: "この動作を選んだモデルの応答",
+  groupSummary: "{tool} ×{n}",
+  groupCalls: "呼び出し {n} 回",
+  groupDecides: "モデルの応答 {n} 回",
   copy: "コピー",
   systemsLabel: "社内システム",
   systemsHeading: "回答に使える社内システム",
@@ -419,6 +431,8 @@ export const chat = {
   deepPlan: "計画",
   deepPlanEmpty: "計画を立てています",
   deepPlanCount: "済み {done}/{total}",
+  // 終わった後、計画の進み具合が一度も記録されなかったとき（specs/042 R11）
+  deepPlanNoProgress: "{total} 項目・進み具合の記録なし",
   // 回答の後に閉じても済みにならなかった項目（調べた記録が無い。specs/039 R22・R26）
   deepPlanUnfinished: "{n} 項目は調べないまま回答しました",
   deepPlanUnfinishedPartly: "{n} 項目は調べ終えないまま回答しました",
