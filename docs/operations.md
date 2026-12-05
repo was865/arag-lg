@@ -87,7 +87,7 @@ GPU 機（[A]）は控え。GPU 機は 24GB なので Qwen4 は載らず、GPU �
 1. local-inference で `make up && make check`（入口 :8090 と解析 :5001。launchd が常駐させる）。
 2. `.env` を [D] に戻す（`.env.example` の [D]）。`ARAG_TEI_*_URL` は空、`ARAG_EMBED_PROVIDER=openai`・`ARAG_RERANK_PROVIDER=cohere`、URL はどれも `http://host.docker.internal:8090/v1`（解析は `:5001`）、
    会話・補助・文脈付与・図の説明は `qwen4-35b-a3b`、`ARAG_CHAT_MODELS` は `qwen4-35b-a3b` を先頭に。
-3. 管理画面で、接続「Gemma 4 12B の接続」の base_url を `http://host.docker.internal:8090/v1` に戻し、モデル「Gemma 4 12B」を無効にする。
+3. 管理画面で、モデル「Gemma 4 12B」を無効にする。Mac には Gemma を置いていない（2026-12-06 に local-inference から外した）ので、接続の base_url は GPU 機のままでよい。
 4. `docker compose up -d`（と `make eval-api`）。
 5. `/readyz` を見る。`chat` が `loading` なら Qwen4 がまだ載っていないだけ（最初の質問で読み込み、「詳細」に「モデルを読み込み中」が出る）。3100 で Qwen4 35B A3B を選んで質問する。
 6. GPU 機は止めてよい: GPU 機で `docker compose -f compose.gpu.yaml --profile llm down`。

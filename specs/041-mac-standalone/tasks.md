@@ -36,5 +36,5 @@
   - [x] T10c docling を上げて（docling-serve 1.41.0・docling-core 2.109.0、api も同時に）札 `dl141` で入れ直し、T10b と比べる → `report.md`
 - [x] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
   - AGENTS.md に地図の local-inference と「Mac の推論」の節、GPU 機の節は控えとして残した。operations.md に 2.1（Mac と GPU 機の切り替え）。architecture.html の構成図と表を Mac・Qwen4 にした（2026-12-05）
-- [ ] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21
+- [x] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21（2026-12-06。使わない重み・Gemma 4 12B〔Mac から外した〕・比べた KB 2 つ・評価用アカウントのスレッド 5,726 件と監査ログ 6,901 件・Docker の build キャッシュ）
 - [ ] T13 `make lint test`・3100 で質問（文書・社内システム・深く調べる）を確かめる
