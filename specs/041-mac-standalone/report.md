@@ -125,4 +125,4 @@ mix と systems を 1 回ずつ答えさせた（`eval/.reports/harukaze_{mix,sy
   - hm15（xlsx）: 表ではなく ERP の在庫を引いて答え、引用精度 0。
   - hm57（答えの無い題）: 「見つからない」と書いたが、関連の文書を引いたので回答として数えられた。
 - harukaze の 16 文書はどの版でもほぼ満点で、解析の差が出にくい。差を見るなら、複雑な表・崩れた走査の文書を足した題集が要る。
-- 版は上げたままにする（docling-core は api と local-inference で同じ版にそろえる決まり。local-inference の `models.md`）。
+- 版は上げたままにする。当時は docling-core を api と local-inference で同じ版にそろえる決まりだったが、2026-12-06 に、解析サービスをほかの項目とも共有するためやめ、api の側で返す形式の版を確かめる形にした（specs/003 R42）。

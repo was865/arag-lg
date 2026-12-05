@@ -100,9 +100,15 @@ def _window_doc(start: int, end: int) -> dict[str, Any]:
 
 class FakeDocling:
     def __init__(
-        self, *, fail: str | None = None, pending_polls: int = 1, result_status: str = "success"
+        self,
+        *,
+        fail: str | None = None,
+        pending_polls: int = 1,
+        result_status: str = "success",
+        doc_version: str | None = None,
     ) -> None:
         self.fail = fail
+        self.doc_version = doc_version
         self.result_status = result_status
         self.pending_polls = pending_polls
         self.requests: list[dict[str, Any]] = []
@@ -127,10 +133,13 @@ class FakeDocling:
             return httpx.Response(200, json={"task_id": tid, "task_status": "success" if done else "started"})
         if path.startswith("/v1/result/"):
             s, e = self._tasks[path.rsplit("/", 1)[1]]
+            content = _window_doc(s, e)
+            if self.doc_version:
+                content["version"] = self.doc_version
             return httpx.Response(
                 200,
                 json={
-                    "document": {"json_content": _window_doc(s, e)},
+                    "document": {"json_content": content},
                     "status": self.result_status,
                     "errors": [{"message": "ocr failed"}] if self.result_status != "success" else [],
                 },
@@ -227,3 +236,27 @@ async def test_docling_partial_success_is_kept_with_errors(tmp_path: Path) -> No
 
 async def test_plain_has_no_docling_meta(tmp_path: Path) -> None:
     assert (await _parse_plain(tmp_path, "a.txt", "x")).meta is None
+
+
+# ── 解析サービスの文書形式の版（specs/003 R42）: 読めない版は再試行せず、両方の版を添えて失敗にする ──
+
+
+@pytest.mark.parametrize("bump", ["minor", "major"])
+async def test_docling_newer_format_fails_clearly(tmp_path: Path, bump: str) -> None:
+    from docling_core.types.doc.common.constants import CURRENT_VERSION
+
+    major, minor, _ = (int(x) for x in CURRENT_VERSION.split("."))
+    newer = f"{major}.{minor + 1}.0" if bump == "minor" else f"{major + 1}.0.0"
+    with pytest.raises(ParseError) as e:
+        await _parser(FakeDocling(doc_version=newer)).parse(_pdf(tmp_path, 1), "a.pdf", "pdf")
+    assert e.value.retryable is False
+    assert "解析サービス" in e.value.user_message and "docling-core" in e.value.user_message
+    assert newer in str(e.value) and CURRENT_VERSION in str(e.value)
+
+
+async def test_docling_older_format_is_read(tmp_path: Path) -> None:
+    from docling_core.types.doc.common.constants import CURRENT_VERSION
+
+    major = CURRENT_VERSION.split(".")[0]
+    r = await _parser(FakeDocling(doc_version=f"{major}.0.0")).parse(_pdf(tmp_path, 1), "a.pdf", "pdf")
+    assert r.doc.version == CURRENT_VERSION

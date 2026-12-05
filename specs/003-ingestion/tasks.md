@@ -53,3 +53,4 @@
 - [x] G3 Mac: `cli reindex` / `cli ingest-dir` — R41
 - [x] G4 Mac: 評価用 PDF 7 件を `eval/assets/agentic_rag_demo/` に複製し、fixture JSON を作成（`api/tests/fixtures/04-cross-page-table.docling.json`）
 - [x] G5 Mac+Win:（文脈付与の費用は deepseek-flash で実測） E1〜E5（requirements「完了の確認」）を GPU 機のサービスに向けて実行し、結果（所要時間・チャンク数・文脈付与の費用）を `specs/003-ingestion/report.md` に記録
+- [x] G6 Mac: 解析サービスの文書形式の版を確かめ、読めない版は再試行せずに両方の版を添えて失敗にする（`parser._check_format`、`tests/test_parser.py`）— R42

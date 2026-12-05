@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
+from docling_core.types.base import VERSION_PATTERN
+from docling_core.types.doc.common.constants import CURRENT_VERSION
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.items.table.table_data import TableCell, TableData
 from docling_core.types.doc.labels import DocItemLabel
@@ -279,11 +281,34 @@ class DoclingServeParser:
         content: Any = (result.get("document") or {}).get("json_content")
         if not content:
             raise ParseError("文書の解析結果が空でした", "json_content is empty", retryable=False)
+        _check_format(content.get("version"))
         return (
             DoclingDocument.model_validate(content),
             str(result["status"]),
             list(result.get("errors") or []),
         )
+
+
+def _check_format(version: Any) -> None:
+    """解析サービスが返した文書形式の版を、この api の docling-core が読めるか確かめる（specs/003 R42）。
+
+    解析サービス（docling-serve）はほかの項目とも共有するので、版はそちらの都合で上がる。
+    読めない版は何度試しても読めないので、再試行せず、両方の版を添えて失敗にする。
+    読める条件は docling-core の検証と同じ（major が同じで、minor がこちら以下）。"""
+    if not isinstance(version, str):
+        return  # 版が無ければ docling-core の検証に任せる
+    got = re.match(VERSION_PATTERN, version)
+    sdk = re.match(VERSION_PATTERN, CURRENT_VERSION)
+    if got is None or sdk is None:
+        return
+    if int(got["major"]) == int(sdk["major"]) and int(got["minor"]) <= int(sdk["minor"]):
+        return
+    raise ParseError(
+        f"解析サービスの文書の形式（{version}）がこの api では読めません。"
+        f"api の docling-core を上げてください（今は {CURRENT_VERSION} まで読めます）",
+        f"docling-serve の文書形式 {version} は api のスキーマ {CURRENT_VERSION} と互換がない",
+        retryable=False,
+    )
 
 
 def select_parser(ext: str, plain: PlainTextParser, docling: DoclingServeParser | None) -> Parser:
