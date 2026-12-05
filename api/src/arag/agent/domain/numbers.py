@@ -12,7 +12,8 @@ from itertools import combinations
 from typing import Any
 
 _MARK = re.compile(r"\[\d+\]")
-_LIST_HEAD = re.compile(r"^\s*\d{1,2}[.)]\s", re.MULTILINE)
+# 行頭の箇条書きの番号（「1. 」「2) 」）と、見出しの節番号（「#### 1.1 」「## 3. 」。specs/041）
+_LIST_HEAD = re.compile(r"^\s*(?:\d{1,2}[.)]\s|#{1,6}\s*\d{1,2}(?:\.\d{1,2})*[.)]?\s)", re.MULTILINE)
 # 前が英数字・小数点のときだけ数として拾わない（型番の中の数字）。\w は日本語を含むので使わない
 _NUM = re.compile(r"(?<![A-Za-z0-9.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 # 1万8,400 / 2.5万 / 3千 / 1億2000万

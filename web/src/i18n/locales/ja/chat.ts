@@ -458,6 +458,7 @@ export const chat = {
       current: "今の値の確認",
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
+      phantom: "無い出典番号の確認",
       numbers: "数字の確認",
       uncited: "引用の付け忘れ",
       language: "言語の確認",
@@ -471,6 +472,7 @@ export const chat = {
       current: "今の値の確認",
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
+      phantom: "無い出典番号の確認",
       numbers: "数字の確認",
       uncited: "引用の付け忘れ",
       language: "言語の確認",
@@ -485,6 +487,7 @@ export const chat = {
       current: "今の値の確認",
       system_gap: "社内システムの確認",
       system_missed: "残りのシステムの確認",
+      phantom: "無い出典番号の確認",
       numbers: "数字の確認",
       uncited: "引用の付け忘れ",
       language: "言語の確認",
@@ -497,6 +500,7 @@ export const chat = {
     reason: {
       no_citations: "引用が消えた",
       reply_to_request: "依頼への返事だった",
+      lost_content: "依頼への返事で、下書きの資料の大半が消えた",
       asked_last_turn: "前のターンで聞き返した",
     },
     used: {

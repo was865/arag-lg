@@ -693,6 +693,37 @@ async def test_rewrite_after_calling_a_tool_is_kept() -> None:
     assert discarded_steps(custom) == []
 
 
+async def test_reply_after_calling_a_tool_that_lost_the_report_falls_back_to_the_draft() -> None:
+    """041: Qwen4 が calculate の後に「確認して訂正します…申し訳ありません」だけを書き、報告を失った。"""
+    draft = TABLE_DRAFT + "\n\n経過は [2] と [3] のとおり。"
+    model = FakeToolModel(
+        messages=script(
+            AIMessage(content=draft),
+            tool_call("table_query", source="1", where="在庫 < 発注点"),
+            AIMessage(content="確認して訂正します。申し訳ありません。合計は 10 です [1]。"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    u = utility('{"kind": "docs", "queries": ["在庫が発注点を下回る部品"], "table": true}')
+    state, custom = await run(agent, ctx(FakeSearch(TABLE), utility_model=u), "在庫が発注点を下回る部品は？")
+    assert "経過は" in state["messages"][-1].text
+    [step] = discarded_steps(custom)
+    assert step["input"]["reason"] == "lost_content"
+
+
+def test_discard_reason_after_tools_needs_a_reply_and_lost_sources() -> None:
+    from arag.agent.middleware import discard_reason
+
+    draft = "A [1]。B [2]。C [3]。D [4]。"
+    assert discard_reason(draft, "申し訳ありません。A です [1]。", used_tools=True) == "lost_content"
+    # 返事でも資料を保っていれば、ツールの結果で書き直したものとして残す
+    assert discard_reason(draft, "了解しました。A [1] B [2] C [3]。", used_tools=True) is None
+    # 返事でなければ、資料が減っても残す（確認で不確かな行を落とした書き直し）
+    assert discard_reason(draft, "A です [1]。", used_tools=True) is None
+    # 下書きの引用が少なければ判断しない
+    assert discard_reason("A [1]。B [2]。", "申し訳ありません。A [1]。", used_tools=True) is None
+
+
 async def test_draft_without_citations_does_not_use_the_citation_rule() -> None:
     model = FakeToolModel(
         messages=script(

@@ -139,6 +139,7 @@ class FlowState(TypedDict):
     empty_pending: NotRequired[dict[str, Any] | None]
     announce_pending: NotRequired[dict[str, Any] | None]
     rewrite_of: NotRequired[str | None]
+    rewrite_tools: NotRequired[bool]
     chain: NotRequired[int]
     # 差し戻した下書きの確認の種類
     draft_kind: NotRequired[str | None]
@@ -177,6 +178,7 @@ FRESH: dict[str, Any] = {
     "empty_pending": None,
     "announce_pending": None,
     "rewrite_of": None,
+    "rewrite_tools": False,
     "chain": 0,
     "reviews_done": [],
     "empty_retries": 0,
@@ -248,8 +250,8 @@ async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any
 
     - 空の生成（本文もツール呼び出しも無い）: ターンに 1 度だけやり直す。だめなら差し戻した下書きを
       回答にする。下書きも無ければ空のまま確定へ（empty_generation）。
-    - 差し戻しの直後にツールを呼ばずに書いた書き直しが、差し戻しへの返事・引用の消えたものなら、
-      取り消して下書きへ。
+    - 差し戻しの後の書き直しが、差し戻しへの返事・引用の消えたもの（ツールを呼んだ後なら、返事で
+      中身を失ったもの）なら、取り消して下書きへ。
     どの場合も記録に残す。
     """
     ctx, emit = runtime.context, tag_node(runtime.stream_writer, "guard")
@@ -325,11 +327,12 @@ async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any
     rewrite_of = state.get("rewrite_of")
     if answer is not None and rewrite_of is not None and draft is not None:
         assert last is not None and last.id is not None
-        if reason := discard_reason(rewrite_of, answer):
+        if reason := discard_reason(rewrite_of, answer, bool(state.get("rewrite_tools"))):
             record_discarded(ctx, emit, reason, state.get("draft_kind") or "", answer)
             return {
                 "messages": [RemoveMessage(id=last.id), draft],
                 "rewrite_of": None,
+                "rewrite_tools": False,
                 "guard": "use_draft",
                 "outcome": "used_draft",
             }
@@ -347,7 +350,7 @@ async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any
         input={"checks": checks},
         output={"result": "ok"},
     )
-    return {"rewrite_of": None, "guard": "ok", "outcome": "answered"}
+    return {"rewrite_of": None, "rewrite_tools": False, "guard": "ok", "outcome": "answered"}
 
 
 async def review(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:

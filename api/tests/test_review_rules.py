@@ -25,6 +25,7 @@ def test_rules_have_unique_kinds_and_labels() -> None:
         "gap",
         "table",
         "structure",
+        "phantom",
         "numbers",
         "uncited",
         "language",
@@ -155,3 +156,38 @@ def test_uncited_answer_is_sent_back() -> None:
         )
         is None
     )
+
+
+def test_phantom_citations_are_sent_back() -> None:
+    """このターンに無い出典番号を書いた（社内システムを呼ばずに記録を作った。
+    Qwen4 の p01・p03。specs/041 R18d）。"""
+    from arag.agent.domain.citations import Cited
+
+    reg = CitationRegistry()
+    for i in range(3):
+        reg._add(
+            f"k{i}",
+            lambda n: Cited(  # type: ignore[arg-type]
+                n=n,
+                item_id=None,
+                document_id=None,
+                document_name="d",
+                section_id=None,
+                heading_path="",
+                page=None,
+                block_type="text",
+                text="x",
+            ),
+        )
+    from types import SimpleNamespace
+
+    mcp = SimpleNamespace(usable={"erp__get_stock": object()})
+    answer = "Q-001 は完了 [2]。11 月の不良率は 0.4% [10][11]。"
+    d = Draft(answer=answer, question="q", results=[], registry=reg, mcp=mcp)  # type: ignore[arg-type]
+    found = pick(d)
+    assert found is not None and found.kind == "phantom" and found.label == "無い出典番号の確認"
+    assert "[10]" in found.trigger and "[11]" in found.trigger and "[2]" not in found.trigger
+    ok = Draft(answer="Q-001 は完了 [2]。", question="q", results=[], registry=reg, mcp=mcp)  # type: ignore[arg-type]
+    assert pick(ok) is None
+    # 社内システムの無いターンの番号の書き損じは差し戻さない（整形で消す）
+    assert pick(Draft(answer=answer, question="q", results=[], registry=reg)) is None

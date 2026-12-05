@@ -8,6 +8,7 @@
   - [x] T2a rerank の候補（llama.cpp で動くもの 3 つ）を検索の評価で ruri と比べる → どれも負けた。Q2 を決めた（ruri を sentence-transformers・MPS で出す）。評価の構成に rerank の口（`provider: cohere`）を足した
   - [x] T2b ruri の rerank サービスを local-inference に書き、TEI と順位が合うか・jqara の点と速さを確かめる（上位 10 の重なり 0.996・点は同じ・p50 約 0.5 秒）
 - [x] T2c Qwen4 の弱いところへの手当て: 回答の範囲（1 つの値には補足を足さない）・社内システムの時点を今日として数える・呼んでいない記録を書かない・比べた差は読んだ文だけ（プロンプト）、言語の混ざりの見直し（`language`）・引用の付け忘れ（`uncited`）・質問に無い補足の削除（`aside_dropped`） — R18・R18a〜R18c
+- [x] T2d 導く流れの作り話: 無い出典番号の差し戻し（`phantom`）・見出しの節番号を数字の照合から外す・ツールを呼んだ後の書き直しで中身を失ったものを取り消す（`lost_content`）。harukaze_explore（導く）・systems で確かめる — R18d・R18e
 - [ ] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
 - [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
 - [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10

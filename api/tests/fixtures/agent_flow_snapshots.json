@@ -4045,7 +4045,8 @@
      "input": {
       "checks": [
        "empty",
-       "announce_only"
+       "announce_only",
+       "rewrite_reply"
       ],
       "kind": "guard_passed"
      },
@@ -4055,7 +4056,7 @@
       "result": "ok"
      },
      "status": "done",
-     "summary": "空の応答・予告だけの回答のどれでもないので通した"
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
     },
     "type": "step"
    },
@@ -6573,7 +6574,8 @@
      "input": {
       "checks": [
        "empty",
-       "announce_only"
+       "announce_only",
+       "rewrite_reply"
       ],
       "kind": "guard_passed"
      },
@@ -6583,7 +6585,7 @@
       "result": "ok"
      },
      "status": "done",
-     "summary": "空の応答・予告だけの回答のどれでもないので通した"
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
     },
     "type": "step"
    },

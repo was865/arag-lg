@@ -79,6 +79,12 @@ STRUCTURE_NOTE = (
     "目次の節を read_section で読んで確かめ、資料に書かれたとおりの見出しだけを書いてください。"
     + KEEP_CITATIONS
 )
+PHANTOM_NOTE = (
+    "この下書きの出典番号 {marks} の資料は、このターンにありません"
+    "（ツールを呼んで得た結果だけに番号があります）。"
+    "社内システムの記録（課題・作業指示・発注・在庫・不良率など）を書くなら、先にそのツールを呼んで確かめてください。"
+    "呼ばずに分からない点は、確かめていないと書き、値を作らないでください。" + KEEP_CITATIONS
+)
 UNCITED_NOTE = (
     "この下書きには、根拠にした資料の番号が 1 つも付いていません。"
     "内容は変えずに、事実・数字を書いた文の末尾に、その値が書かれた資料の番号を付けて"
@@ -326,6 +332,19 @@ def _numbers(d: Draft) -> Found:
     return None
 
 
+def _phantom(d: Draft) -> Found:
+    # このターンに無い出典番号を書いた（ツールを呼ばずに記録を作った。Qwen4 の p01・p03。specs/041 R18d）
+    # 社内システムを使えるターンだけ（文書だけのターンの番号の書き損じは、整形で消して記録する）
+    known = set(d.registry.numbers())
+    if not known or d.mcp is None or not d.mcp.usable:
+        return None
+    marks = sorted({int(n) for n in _MARK_N.findall(d.answer)} - known)
+    if not marks:
+        return None
+    shown = "".join(f"[{n}]" for n in marks[:8])
+    return f"無い出典番号 {shown}", PHANTOM_NOTE.format(marks=shown)
+
+
 def _uncited(d: Draft) -> Found:
     # 資料があるのに番号を付けずに答えた（Qwen4 の hm41・hm52。specs/041 R18c）。「見つからない」答えは除く
     if not d.require_citations or not len(d.registry) or _MARK_N.search(d.answer):
@@ -366,6 +385,7 @@ RULES: tuple[ReviewRule, ...] = (
     ReviewRule("gap", "調べ残しの見直し", _gap),
     ReviewRule("table", "表の集計の確認", _table),
     ReviewRule("structure", "章の見出しの確認", _structure),
+    ReviewRule("phantom", "無い出典番号の確認", _phantom),
     ReviewRule("numbers", "数字の確認", _numbers),
     ReviewRule("uncited", "引用の付け忘れ", _uncited),
     ReviewRule("language", "言語の確認", _language),

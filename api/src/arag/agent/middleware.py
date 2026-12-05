@@ -182,8 +182,10 @@ class InvestigateState(AgentState[Any]):
     empty_pending: NotRequired[dict[str, Any] | None]
     # 予告だけの回答のやり直し（直前の回答を渡して、ツールを呼ぶよう依頼する）
     announce_pending: NotRequired[dict[str, Any] | None]
-    # 差し戻しの直後に、ツールを呼ばずに書いた書き直しの元の下書き（guard が取り消しを判断する）
+    # 差し戻した下書き（その後の書き直しを guard が見て、取り消すかを判断する）
     rewrite_of: NotRequired[str | None]
+    # 書き直しの前にツールを呼んだか（呼んだなら、取り消すのは中身を失った返事だけ）
+    rewrite_tools: NotRequired[bool]
     # 同じ呼び出しの続きとして数える差し戻しの回数（ツールを呼んだら 0 に戻す。回数の上限の判断に使う）
     chain: NotRequired[int]
 
@@ -294,8 +296,10 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         if send_back := state.get("send_back"):
             finish_send_back(emit, send_back, last, ctx=ctx)
             update["send_back"] = None
-            # ツールを呼ばずに書き直したなら、取り消すかを見張りが判断する
-            update["rewrite_of"] = None if last.tool_calls else send_back["input"]["draft"]
+            # 書き直しを取り消すかを見張りが判断する。ツールを呼んでから書き直した場合も見る
+            # （Qwen4 が calculate の後に差し戻しへの返事だけを書き、報告を失った。specs/041 R18e）
+            update["rewrite_of"] = send_back["input"]["draft"]
+            update["rewrite_tools"] = bool(last.tool_calls)
         if last.tool_calls and state.get("chain"):
             update["chain"] = 0
         return update
@@ -477,22 +481,35 @@ _REPLY = re.compile(
     re.IGNORECASE,
 )
 REPLY_HEAD_CHARS = 40
+# 中身を失った書き直しと見なす下書きの引用の数の下限（少ない下書きは書き直しで減っても判断できない）
+LOST_MIN_MARKS = 3
 _DISCARD_SUMMARY = {
     "no_citations": "書き直しで引用がすべて消えたため、差し戻す前の下書きを回答にした（確認は未了）",
     "reply_to_request": "書き直しが差し戻しへの返事だったため、差し戻す前の下書きを回答にした（確認は未了）",
+    "lost_content": "ツールを呼んだ後の書き直しが差し戻しへの返事で、下書きの資料の大半を落としていたため、"
+    "差し戻す前の下書きを回答にした（確認は未了）",
 }
 
 
-def discard_reason(draft: str, rewrite: str) -> str | None:
-    """差し戻しの後、ツールを呼ばずに書いた書き直しを捨てる理由。捨てないなら None。
+def discard_reason(draft: str, rewrite: str, used_tools: bool = False) -> str | None:
+    """差し戻しの後の書き直しを捨てる理由。捨てないなら None。
 
-    呼び出し側は、書き直しがツール呼び出しの無い応答（差し戻しの直後の最終回答）のときだけ使う。
+    呼び出し側は、書き直しがツール呼び出しの無い応答（差し戻しの後の最終回答）のときだけ使う。
+    ツールを呼んでから書き直したなら、新しい資料で書き直した見込みがあるので、差し戻しへの返事で
+    始まり、かつ下書きの引いた資料の半分も引いていない（中身を失った）ときだけ捨てる。
     """
     if not rewrite.strip():
         return None
+    replied = bool(_REPLY.search(rewrite.strip()[:REPLY_HEAD_CHARS]))
+    if used_tools:
+        before = set(_MARK.findall(normalize_markers(draft)))
+        after = set(_MARK.findall(normalize_markers(rewrite)))
+        if replied and len(before) >= LOST_MIN_MARKS and len(after) * 2 < len(before):
+            return "lost_content"
+        return None
     if _MARK.search(normalize_markers(draft)) and not _MARK.search(normalize_markers(rewrite)):
         return "no_citations"
-    if _REPLY.search(rewrite.strip()[:REPLY_HEAD_CHARS]):
+    if replied:
         return "reply_to_request"
     return None
 

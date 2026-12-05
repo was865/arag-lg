@@ -79,3 +79,9 @@ def test_no_rescue_when_answer_has_more_than_twelve_grounded_numbers() -> None:
 def test_products_are_not_derived() -> None:
     # 25 × 30 = 750 は和でも差でもないので未確認のまま（calculate を使わせる）
     assert ungrounded("25 分 × 30 回 = 750 分", PM04) == ["750"]
+
+
+def test_heading_section_numbers_are_ignored() -> None:
+    # 見出しの節番号（「#### 1.1 月次点検」）は数として照合しない（specs/041。Qwen4 の PM-04 の報告）
+    answer = "#### 1.1 月次点検\n在庫 6 [1]\n### 2.2 発注\n## 3. 記録\n1.25 倍です"
+    assert ungrounded(answer, SRC) == ["1.25"]
