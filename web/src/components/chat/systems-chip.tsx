@@ -2,7 +2,7 @@
 /**
  * 入力欄の「社内システム」の札（specs/033 R19）。この利用者が使える社内システムと、接続の状態を出す。
  * 検索範囲の隣に置く（どこから答えを探すか、の並び）。ふだんは「社内システム 4」とだけ出し、
- * 遅い・止まっているものがあるときだけ名前を添える。押すと 1 件ずつの状態（応答の速さ・確認の時刻）を開く。
+ * 遅い・止まっているものがあるときだけ「N 件停止」「N 件遅い」を添える（名前は開いた一覧に。specs/042 R4）。押すと 1 件ずつの状態（応答の速さ・確認の時刻）を開く。
  * 状態は runner と api の本当の死活の確認（30 秒）と、回答中の呼び出しで分かった死活から。回答が終わったらすぐ読み直す。
  * 作った動きは出さない。使えるシステムが無ければ何も出さない。
  */
@@ -82,10 +82,11 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
           <span className="max-md:hidden">{t.chat.systemsLabel}</span>
           <Dot state={worst} />
           <span className="tabular-nums">{systems.length}</span>
+          {/* 札には数だけ（名前を並べると欄の釣り合いが崩れる。specs/042 R4）。名前は title と開いた一覧に */}
           {down.length > 0 ? (
-            <span className="max-w-[160px] truncate text-danger">{summary}</span>
+            <span className="whitespace-nowrap text-danger">{interpolate(t.chat.systemsDownCount, { n: String(down.length) })}</span>
           ) : slow.length > 0 ? (
-            <span className="max-w-[160px] truncate max-md:hidden">{summary}</span>
+            <span className="whitespace-nowrap max-md:hidden">{interpolate(t.chat.systemsSlowCount, { n: String(slow.length) })}</span>
           ) : null}
         </button>
       </PopoverTrigger>

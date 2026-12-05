@@ -207,7 +207,7 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
         ) : (
           <>
         <div className="mb-4 flex min-w-0 items-start gap-2.5">
-          <span className="pt-[3px] text-accent">
+          <span className="pt-[3px] text-muted">
             <SourceIcon type={active.type} />
           </span>
           <h2 className="m-0 min-w-0 text-headline font-bold leading-[1.35] tracking-[-0.01em] text-fg [overflow-wrap:anywhere]">{active.title}</h2>

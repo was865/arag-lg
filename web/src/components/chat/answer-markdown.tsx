@@ -30,8 +30,14 @@ function citeBtnClass(style: CitationStyle) {
     return cn(base, "mx-0.5 h-[18px] rounded-control border border-accent-soft bg-surface px-[5px] text-mini font-semibold text-accent hover:bg-accent-soft");
   if (style === "pill")
     return cn(base, "mx-0.5 h-[18px] rounded-full bg-accent-fill px-[7px] text-mini font-semibold text-white");
-  // numbered: 朱の印（specs/025 R43）。ホバーで少し浮き、周りに淡い輪が出る
-  return cn(sealClass({ size: "sm" }), "mx-0.5 cursor-pointer border-0 align-[2px] transition-[transform,box-shadow] duration-(--duration-fast) hover:-translate-y-px hover:scale-110 hover:shadow-[0_0_0_4px_var(--accent-soft)] motion-reduce:hover:transform-none");
+  // numbered: 朱の印（specs/025 R43）。ふだんは淡く、ホバー・連動（data-on）で朱の塗りになる（specs/042 R2）。
+  // 並ぶと本文より目立つので、大きさ・位置は動かさない
+  return cn(sealClass({ size: "sm", tone: "soft" }), "mx-0.5 cursor-pointer border-0 align-[2px] hover:bg-accent-fill hover:text-white");
+}
+
+/** 連動（data-on）の見え方。番号の印は塗りに変わるだけ（Seal の soft）、ほかの形は今までどおり少し浮く */
+function citeOnClass(style: CitationStyle) {
+  return style === "numbered" ? "" : "data-[on]:-translate-y-px data-[on]:scale-110 data-[on]:shadow-[0_0_0_4px_var(--accent-soft)]";
 }
 
 /** 引用番号ボタン。クリックで該当出典を開く（onCite）。ホバー・フォーカスで同じ番号の根拠カードを光らせる。 */
@@ -41,7 +47,7 @@ function CitationButton({ n, style, onCite }: { n: number; style: CitationStyle;
   return (
     <button
       data-cite={n}
-      className={cn(citeBtnClass(style), "data-[on]:-translate-y-px data-[on]:scale-110 data-[on]:shadow-[0_0_0_4px_var(--accent-soft)]")}
+      className={cn(citeBtnClass(style), citeOnClass(style))}
       title={interpolate(t.chat.openCitation, { n: String(n) })}
       onClick={() => onCite(n)}
       onPointerEnter={link(true)}

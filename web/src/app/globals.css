@@ -115,10 +115,10 @@
   /* 自分の発言は墨色の吹き出しに紙色の文字 */
   --bubble-user: #17181a;
   --bubble-user-fg: #f5f4f1;
-  /* 誤り・取消・危険操作。朱（アクセント）と見分けが付くよう、青みのある紅にする */
-  --danger: #b0203a;
-  --danger-fill: #b0203a;
-  --danger-soft: #fbecef;
+  /* 誤り・取消・危険操作。朱（アクセント）と見分けが付くよう、色相を朱から 30° 以上離した臙脂寄りの紅にする（specs/042 R1） */
+  --danger: #a8174e;
+  --danger-fill: #a8174e;
+  --danger-soft: #fbecf2;
   /* 接続の状態だけに使う（社内システムの札の点）。朱・danger と混ざらない、彩度を抑えた緑と琥珀 */
   --ok: #2e8b57;
   --warn: #b7791f;
@@ -148,9 +148,9 @@
   --bubble-user: #2c2e34;
   --bubble-user-fg: #ecebe7;
   /* ダークでは明るめにしてコントラストを確保する */
-  --danger: #f27a8e;
-  --danger-fill: #c2334c;
-  --danger-soft: rgba(176, 32, 58, 0.22);
+  --danger: #f07aa6;
+  --danger-fill: #b0225a;
+  --danger-soft: rgba(168, 23, 78, 0.22);
   --ok: #5cc48a;
   --warn: #e3a94f;
   --code-bg: #0d0e10;

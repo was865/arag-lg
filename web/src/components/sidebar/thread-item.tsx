@@ -50,7 +50,7 @@ export function ThreadRow({
     return (
       <div className="my-px flex w-full items-center gap-2 rounded-control bg-surface px-2 py-1 shadow-e1">
         {thread.pinned && (
-          <span className="shrink-0 text-accent">
+          <span className="shrink-0 text-muted">
             <Icon name="starFilled" size={11} />
           </span>
         )}
@@ -92,7 +92,7 @@ export function ThreadRow({
         )}
       >
         {thread.pinned && (
-          <span className="shrink-0 text-accent">
+          <span className="shrink-0 text-muted">
             <Icon name="starFilled" size={11} />
           </span>
         )}

@@ -2,12 +2,12 @@
 
 ## 1. 配色
 
-- [ ] T1 危険色の値と検査（`globals.css`・`lib/palette.test.ts`）（R1）
-- [ ] T2 `Seal` の `tone`（soft・solid）、本文の印と根拠カードの番号を soft に（R2・R3）
-- [ ] T3 入力欄: 社内システムの札を「N 件停止」に、モデルの点を淡く（R4・R5）
-- [ ] T4 朱をやめるもの（R6）
-- [ ] T5 見本 `/dev/ui`（R7）
-- [ ] T6 3100 で両テーマを見る
+- [x] T1 危険色の値と検査（`globals.css`・`lib/palette.test.ts`）（R1）
+- [x] T2 `Seal` の `tone`（soft・solid）、本文の印と根拠カードの番号を soft に（R2・R3）
+- [x] T3 入力欄: 社内システムの札を「N 件停止」に、モデルの点を淡く（R4・R5）
+- [x] T4 朱をやめるもの（R6）
+- [x] T5 見本 `/dev/ui`（R7）
+- [x] T6 3100 で両テーマを見る
 
 ## 2. 「詳細」
 

@@ -90,7 +90,7 @@ export function ChatHeader({
       <div className="flex items-center gap-1.5 max-md:gap-0.5">
         {phase !== "empty" && sourceCount > 0 && (
           <button
-            className="inline-flex h-[30px] items-center gap-1.5 rounded-control border border-accent bg-transparent px-2.5 text-footnote font-medium text-accent hover:bg-accent-soft max-md:h-8 max-md:px-2.5 max-md:text-caption"
+            className="inline-flex h-[30px] items-center gap-1.5 rounded-control border border-divider-strong bg-transparent px-2.5 text-footnote font-medium text-fg-2 hover:bg-divider hover:text-fg max-md:h-8 max-md:px-2.5 max-md:text-caption"
             onClick={onOpenSources}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>

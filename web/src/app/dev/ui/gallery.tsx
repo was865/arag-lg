@@ -184,7 +184,7 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </div>
       </Block>
 
-      <Block title="色・印・ロゴ（朱は引用の印・送信・注意だけに使う）">
+      <Block title="色・印・ロゴ（朱は引用の印・送信・選択中・回答中だけに使う。紅は朱から色相を 30° 以上離す）">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             {COLORS.map(([cls, name]) => (
@@ -196,9 +196,12 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
           </div>
           <p className="m-0 max-w-[46ch] text-callout leading-[1.8] text-fg-2">
             9 月に PM-04 が保守で止まった時間は、合計 <strong className="font-semibold text-fg">135 分</strong>です
-            <Seal n={1} className="mx-0.5 align-[2px]" />。いちばん長かったのは 9 月 19 日の軸受交換でした
-            <Seal n={1} className="mx-0.5 align-[2px]" />
-            <Seal n={2} className="align-[2px]" />。
+            <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />。いちばん長かったのは 9 月 19 日の軸受交換でした
+            <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />
+            <Seal n={2} tone="soft" data-on="" className="align-[2px]" />。
+          </p>
+          <p className="m-0 text-caption text-muted">
+            本文と根拠カードの印は soft（淡い朱）。印やカードにホバーすると連動して solid（朱の塗り）になる（上の 2 は光っている状態）
           </p>
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-2 text-headline font-semibold tracking-[-0.015em]">
@@ -208,7 +211,7 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
             <BrandTile size={44} />
             <Seal n={3} size="md" />
             <div className="flex items-center gap-2 card px-3 py-2 shadow-e2">
-              <Seal n={1} />
+              <Seal n={1} tone="soft" />
               <span className="text-footnote font-semibold">x02-保守記録_2026-09.xlsx</span>
               <span className="text-caption text-muted">関連度 0.98</span>
             </div>

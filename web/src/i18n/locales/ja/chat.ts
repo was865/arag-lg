@@ -261,6 +261,9 @@ export const chat = {
   systemsHeading: "回答に使える社内システム",
   systemsTitle: "社内システム {n} 件: {summary}",
   systemsAllOk: "すべて応答あり",
+  // 入力欄の札に出す短い要約（名前は title と一覧に。specs/042 R4）
+  systemsDownCount: "{n} 件停止",
+  systemsSlowCount: "{n} 件遅い",
   systemsNote: "{at} に確認（30 秒ごと）",
   compareTitle: "時点の比較",
   compareItem: "項目",

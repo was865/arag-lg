@@ -32,6 +32,7 @@
 | 場所 | 前 | 後 |
 |---|---|---|
 | `sidebar-footer.tsx` 利用者のアイコン・メニューの頭 | `bg-accent-fill text-white` | `bg-fg text-bg`（墨の地に紙の文字） |
+| `sidebar-footer.tsx` メニューの管理画面の行 | `bg-accent-soft` の地 | `bg-surface-2`（ホバーで `bg-divider`） |
 | `thread-item.tsx` ピン留めの星 | `text-accent` | `text-muted` |
 | `chat-header.tsx` 出典ボタン | 朱の枠・朱の文字 | `border-divider-strong text-fg-2`（ホバーで `bg-divider`） |
 | `evidence-rail.tsx` 関連度の帯 | `bg-accent` | `bg-muted-2` |

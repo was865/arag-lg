@@ -61,12 +61,13 @@ export function EvidenceRail({ items, onOpen }: { items: Evidence[]; onOpen: (n:
               title={interpolate(t.chat.openCitation, { n: String(e.numbers[0]) })}
               className={cn(
                 cardClass({ tone: "linked" }),
-                "flex w-[220px] max-w-[78%] min-w-0 shrink-0 snap-start flex-col gap-1.5 p-2.5 text-left @[760px]:w-full @[760px]:max-w-full @[760px]:shrink-0 @[760px]:data-[on]:-translate-x-0.5",
+                "group/ev flex w-[220px] max-w-[78%] min-w-0 shrink-0 snap-start flex-col gap-1.5 p-2.5 text-left @[760px]:w-full @[760px]:max-w-full @[760px]:shrink-0 @[760px]:data-[on]:-translate-x-0.5",
               )}
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 {e.numbers.map((n) => (
-                  <Seal key={n} n={n} />
+                  // カードが光る（data-on）とき、番号の印も朱の塗りになる（specs/042 R3）
+                  <Seal key={n} n={n} tone="soft" className="group-data-[on]/ev:bg-accent-fill group-data-[on]/ev:text-white" />
                 ))}
                 <span className="shrink-0" style={{ color: meta.color }}>
                   <Icon name={meta.iconName} size={12} />
@@ -83,7 +84,7 @@ export function EvidenceRail({ items, onOpen }: { items: Evidence[]; onOpen: (n:
               {e.score != null && (
                 <span className="flex items-center gap-2 text-mini text-muted-2">
                   <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-divider">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(Math.min(1, Math.max(0, e.score)) * 100)}%` }} />
+                    <span className="block h-full rounded-full bg-muted-2" style={{ width: `${Math.round(Math.min(1, Math.max(0, e.score)) * 100)}%` }} />
                   </span>
                   <span className="nums font-mono">{e.score.toFixed(2)}</span>
                 </span>
