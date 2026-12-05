@@ -47,3 +47,4 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [039](039-autonomous-investigation/) | 自律の調査（深く調べる）と新しい場面（横断・版の比較・網羅・突き合わせ・影響・報告）— 着手 |
 | [040](040-document-access/) | 文書単位の利用範囲と外部のモデルに送る KB — 草案 |
 | [041](041-mac-standalone/) | MacBook 1 台で動かす（推論を macOS の上に置き、HTTP の境界は残す・同じ索引で比べてからモデルを決める）— 草案 |
+| [042](042-answer-view-polish/) | 回答の画面の整理（配色・「詳細」・SQL）— 着手 |
