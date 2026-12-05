@@ -13,7 +13,8 @@
 - [x] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
   - [x] T3a 入口（llama-swap :8090）・会話（gemma4-12b・qwen4-35b-a3b の入れ替え）・埋め込み・rerank の常駐（別名で HF の名前を受ける・知らない名前は 404・思考は既定で切る）・launchd・`make up/down/status/logs/check`・`models.md`（版と sha256）。動かして確かめた（2026-12-05）
   - [x] T3b docling-serve 1.38.2（:5001、MPS、約 3.5GB）を入れて常駐させる。PDF・xlsx・画像の OCR（日本語）を確かめた（2026-12-05）
-- [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
+- [x] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
+  - api・worker・runner の容器から埋め込み・rerank・解析・会話に届くことを ARag のクライアント（`OpenAIEmbedder`・`CohereReranker`）で確かめた。`.env` の qwen4 を入口（:8090）に向け、harukaze_mix の 1 題が出典つきで答えた（2026-12-05）。`.env` の残り（埋め込み・rerank・解析・Gemma）はまだ GPU 機
 - [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
 - [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
 - [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
