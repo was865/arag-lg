@@ -501,6 +501,7 @@ export const chat = {
       no_citations: "引用が消えた",
       reply_to_request: "依頼への返事だった",
       lost_content: "依頼への返事で、下書きの資料の大半が消えた",
+      review_report: "回答ではなく下書きの点検だった",
       asked_last_turn: "前のターンで聞き返した",
     },
     used: {

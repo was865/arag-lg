@@ -26,6 +26,8 @@ Emit = Callable[[dict[str, Any]], None]
 @dataclass
 class RunStats:
     model_calls: int = 0
+    # model_calls を数えているターン（質問のメッセージの ID）。別のターンでは数え直す（specs/041 R18f）
+    calls_turn: str | None = None
     # 記録したモデルの応答の数（ステップの ID を run の中で一意にする。specs/029 T35）
     model_records: int = 0
     tool_calls: int = 0

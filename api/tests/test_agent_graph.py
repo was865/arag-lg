@@ -724,6 +724,38 @@ def test_discard_reason_after_tools_needs_a_reply_and_lost_sources() -> None:
     assert discard_reason("A [1]。B [2]。", "申し訳ありません。A [1]。", used_tools=True) is None
 
 
+async def test_reply_head_after_a_send_back_is_removed() -> None:
+    """041: 書き直しの頭に「失礼しました。…以下、訂正した回答です」が残った。本文は残し、頭だけ外す。"""
+    head = "失礼しました。数字は資料になく、私の推測でした。以下、訂正した回答です。"
+    state, custom, _ = await table_send_back(
+        tool_call("table_query", source="1", where="在庫 < 発注点"),
+        AIMessage(content=head + "\n\n---\n\nP-1042 です [1]。"),
+    )
+    assert state["messages"][-1].text == "P-1042 です [1]。"
+    step = system_steps(custom)["reply_head_dropped"]
+    assert step["output"]["head"] == head and step["input"]["reviews"] == ["table"]
+
+
+async def test_reply_head_without_a_send_back_is_kept() -> None:
+    text = "すみません、お待たせしました。\n\nSK-300 の在庫は 6 個です [1]。"
+    model = FakeToolModel(messages=script(AIMessage(content=text)))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    state, custom = await run(agent, ctx(FakeSearch("SK-300 在庫 6")), "SK-300 の在庫は？")
+    assert state["messages"][-1].text == text
+    assert "reply_head_dropped" not in system_steps(custom)
+
+
+async def test_review_report_instead_of_an_answer_falls_back_to_the_draft() -> None:
+    """041: 書き直しが「下書きの内容を確認しました…一致しています」という点検の報告になった。"""
+    state, custom, _ = await table_send_back(
+        tool_call("table_query", source="1", where="在庫 < 発注点"),
+        AIMessage(content="下書きの内容を資料と照らし合わせて確認しました。在庫は 6 [1] で一致しています。"),
+    )
+    assert state["messages"][-1].text == TABLE_DRAFT
+    [step] = discarded_steps(custom)
+    assert step["input"]["reason"] == "review_report"
+
+
 async def test_draft_without_citations_does_not_use_the_citation_rule() -> None:
     model = FakeToolModel(
         messages=script(
@@ -1407,3 +1439,22 @@ def test_structure_note_only_for_structure_questions() -> None:
     assert "番号の付いた最後" in structure_note("この資料の最後の章の内容を教えて")
     assert "番号の付いた最後" not in structure_note("目次を教えて") and structure_note("目次を教えて")
     assert structure_note("HP-300 の締付トルクは？") == ""
+
+
+# ── 呼び出しの数は要約で減らない（specs/041 R18f） ──
+
+
+def test_call_count_does_not_drop_after_history_summary() -> None:
+    """041: 会話の要約で古い応答が消え、数え直した呼び出しの数が減って上限に届かず、段数の上限で落ちた。"""
+    from arag.agent.middleware import count_calls
+
+    c = ctx(FakeSearch("本文"))
+    call = AIMessage(content="", tool_calls=[{"name": "search", "args": {}, "id": "1"}])
+    msgs: list[Any] = [HumanMessage("q", id="h1"), call]
+    assert count_calls(c, msgs, 0, again=False) == 2
+    c.stats.model_calls = 9  # 要約の前に 9 回呼んでいた
+    assert count_calls(c, msgs, 0, again=False) == 10  # 要約で 1 件に減っても 10 回目
+    # 差し戻し・やり直しで同じ呼び出しをし直すときは数を足さない
+    assert count_calls(c, msgs, 0, again=True) == 9
+    # 次のターンでは数え直す
+    assert count_calls(c, [HumanMessage("次", id="h2")], 0, again=False) == 1

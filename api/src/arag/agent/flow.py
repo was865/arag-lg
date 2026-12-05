@@ -369,7 +369,8 @@ async def review(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, An
         return {"send_back": None}
     turn = msgs[turn_start(msgs) :]
     # 同じモデル呼び出しの続きとして数える（ツールを呼ばずに書き直した差し戻しの回数を足す）
-    calls = sum(1 for m in turn if isinstance(m, AIMessage))
+    # 会話の要約で応答が消えても減らないよう、調査で数えた回数を下限にする（specs/041 R18f）
+    calls = max(sum(1 for m in turn if isinstance(m, AIMessage)), ctx.stats.model_calls)
     has_tools = calls < ctx.cfg.max_steps
     done = list(state.get("reviews_done") or [])
     used = calls + state.get("chain", 0)

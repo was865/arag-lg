@@ -31,6 +31,7 @@ from arag.agent.domain.asides import drop_asides, single_question
 from arag.agent.domain.citations import normalize_markers, strip_unknown
 from arag.agent.domain.numbers import numbers_in
 from arag.agent.domain.prune import prune_citations
+from arag.agent.domain.reply_head import strip_reply_head
 from arag.agent.domain.review_rules import (
     KEEP_CITATIONS,
     REASON,
@@ -221,7 +222,7 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         ):
             q = compact[start]
             compact[start] = q.model_copy(update={"content": with_primer(q.text, ctx.primer)})
-        calls = sum(1 for m in msgs[start:] if isinstance(m, AIMessage)) + 1
+        calls = count_calls(ctx, msgs, start, again)
         ctx.stats.model_calls = calls
         emit = request.runtime.stream_writer
         if calls == 1 and not again:  # 呼び出しのたびに置き換えるが、記録はターンに 1 回
@@ -303,6 +304,20 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         if last.tool_calls and state.get("chain"):
             update["chain"] = 0
         return update
+
+
+def count_calls(ctx: RunContext, msgs: list[AnyMessage], start: int, again: bool) -> int:
+    """このターンで何回目のモデル呼び出しか。
+
+    会話の応答の数から数えるが、会話の要約で古い応答が消えると数が減る。減ると呼び出しの上限
+    （`max_steps`）に届かず、LangGraph の段数の上限で回答が落ちた（specs/041 R18f）ので、これまでに
+    数えた回数より減らさない。差し戻し・やり直しで同じ呼び出しをし直すとき（again）は足さない。
+    """
+    counted = sum(1 for m in msgs[start:] if isinstance(m, AIMessage)) + 1
+    turn = msgs[start].id if start < len(msgs) else None
+    if turn != ctx.stats.calls_turn:
+        ctx.stats.calls_turn, ctx.stats.model_calls = turn, 0
+    return max(counted, ctx.stats.model_calls + (0 if again else 1))
 
 
 def compact_prior(msgs: list[AnyMessage], start: int) -> list[AnyMessage]:
@@ -481,11 +496,15 @@ _REPLY = re.compile(
     re.IGNORECASE,
 )
 REPLY_HEAD_CHARS = 40
+# 書き直しが下書きについて話している（差し戻しの依頼の言葉をそのまま受けた点検の報告。specs/041 R18g）
+_DRAFT_TALK = re.compile(r"下書き")
 # 中身を失った書き直しと見なす下書きの引用の数の下限（少ない下書きは書き直しで減っても判断できない）
 LOST_MIN_MARKS = 3
 _DISCARD_SUMMARY = {
     "no_citations": "書き直しで引用がすべて消えたため、差し戻す前の下書きを回答にした（確認は未了）",
     "reply_to_request": "書き直しが差し戻しへの返事だったため、差し戻す前の下書きを回答にした（確認は未了）",
+    "review_report": "書き直しが回答ではなく下書きの点検の報告だったため、"
+    "差し戻す前の下書きを回答にした（確認は未了）",
     "lost_content": "ツールを呼んだ後の書き直しが差し戻しへの返事で、下書きの資料の大半を落としていたため、"
     "差し戻す前の下書きを回答にした（確認は未了）",
 }
@@ -501,6 +520,9 @@ def discard_reason(draft: str, rewrite: str, used_tools: bool = False) -> str | 
     if not rewrite.strip():
         return None
     replied = bool(_REPLY.search(rewrite.strip()[:REPLY_HEAD_CHARS]))
+    if _DRAFT_TALK.search(rewrite.strip()[:REPLY_HEAD_CHARS]):
+        # 回答ではなく「下書きの内容を確かめました…一致しています」という点検の報告（ツールの有無によらない）
+        return "review_report"
     if used_tools:
         before = set(_MARK.findall(normalize_markers(draft)))
         after = set(_MARK.findall(normalize_markers(rewrite)))
@@ -878,7 +900,8 @@ def clean_answer(ctx: RunContext, emit: Any, last: AIMessage) -> AIMessage | Non
     stripped = strip_unknown(normalized, known)
     tailed = drop_repeated_tail(stripped)
     tail_dropped = len(stripped) - len(tailed)
-    pruned = _prune(ctx, emit, tailed) if ctx.citation_prune else tailed
+    headed = _drop_reply_head(ctx, emit, tailed)
+    pruned = _prune(ctx, emit, headed) if ctx.citation_prune else headed
     fixed = _drop_asides(ctx, emit, pruned)
     if fixed == text:
         return None
@@ -892,7 +915,9 @@ def clean_answer(ctx: RunContext, emit: Any, last: AIMessage) -> AIMessage | Non
         notes.append("資料に無い番号 " + "".join(f"[{n}]" for n in removed) + " を消した")
     if tail_dropped:
         notes.append(f"末尾の言い直し {tail_dropped} 文字を消した")
-    if tailed != pruned:
+    if headed != tailed:
+        notes.append("差し戻しへの返事の前置きを外した")
+    if headed != pruned:
         notes.append("値を書いていない資料の番号を外した（引用の刈り込み）")
     if pruned != fixed:
         notes.append("質問に無い補足の行を消した")
@@ -944,6 +969,24 @@ def _prune(ctx: RunContext, emit: Any, answer: str) -> str:
             output={"pruned": pruned},
         )
     return pruned_text
+
+
+def _drop_reply_head(ctx: RunContext, emit: Any, answer: str) -> str:
+    """差し戻した後の回答の頭にある、差し戻しへの返事の段落を外す（specs/041 R18g）。外したら記録に残す。"""
+    if not any(ctx.stats.review_counts.values()):
+        return answer
+    fixed, head = strip_reply_head(answer)
+    if head is not None:
+        record_system(
+            emit,
+            "system-reply-head-dropped",
+            "reply_head_dropped",
+            "差し戻しへの返事の削除",
+            "書き直した回答の頭に差し戻しへの返事があったので外した",
+            input={"reviews": sorted(k for k, v in ctx.stats.review_counts.items() if v)},
+            output={"head": head},
+        )
+    return fixed
 
 
 def _drop_asides(ctx: RunContext, emit: Any, answer: str) -> str:

@@ -36,6 +36,7 @@ from arag.agent.middleware import (
     RecordedSummarization,
     StepMiddleware,
     compact_prior,
+    count_calls,
     discard_reason,
     empty_detail,
     finish_send_back,
@@ -218,7 +219,7 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         msgs = list(request.messages)
         start = turn_start(msgs)
         compact = compact_prior(msgs, start)
-        calls = sum(1 for m in msgs[start:] if isinstance(m, AIMessage)) + 1
+        calls = count_calls(ctx, msgs, start, again=False)
         ctx.stats.model_calls = calls
         emit = request.runtime.stream_writer
         first = calls == 1
