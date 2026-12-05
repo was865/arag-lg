@@ -14,9 +14,10 @@
   - [x] T3a 入口（llama-swap :8090）・会話（gemma4-12b・qwen4-35b-a3b の入れ替え）・埋め込み・rerank の常駐（別名で HF の名前を受ける・知らない名前は 404・思考は既定で切る）・launchd・`make up/down/status/logs/check`・`models.md`（版と sha256）。動かして確かめた（2026-12-05）
   - [x] T3b docling-serve 1.38.2（:5001、MPS、約 3.5GB）を入れて常駐させる。PDF・xlsx・画像の OCR（日本語）を確かめた（2026-12-05）
 - [x] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
-  - api・worker・runner の容器から埋め込み・rerank・解析・会話に届くことを ARag のクライアント（`OpenAIEmbedder`・`CohereReranker`）で確かめた。`.env` の qwen4 を入口（:8090）に向け、harukaze_mix の 1 題が出典つきで答えた（2026-12-05）。`.env` の残り（埋め込み・rerank・解析・Gemma）はまだ GPU 機
+  - api・worker・runner の容器から埋め込み・rerank・解析・会話に届くことを ARag のクライアント（`OpenAIEmbedder`・`CohereReranker`）で確かめた。`.env` の qwen4 を入口（:8090）に向け、harukaze_mix の 1 題が出典つきで答えた（2026-12-05）。続けて `.env` の推論をすべて Mac に切り替えた（元の値は `.devdata/env.gpu-2026-12-05`）。harukaze_mix の 5 題（docx・xlsx・pptx・走査・答え無し）で事実網羅 1.000・p50 3.3 秒、3100 の質問も出典つきで 3.6 秒
 - [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
 - [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
+  - 今の readiness は provider が `openai`・`cohere` の埋め込み・rerank を `external` とだけ出し、届くか確かめない。自前の口（`tags` や URL が host.docker.internal・私的な番地）なら疎通を確かめる
 - [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
 - [ ] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
 - [ ] T9 候補の比較（同じ索引・同じ題集）。会話のモデルを決め、役ごとに分けるか（Q4）を決める — R14・R18
