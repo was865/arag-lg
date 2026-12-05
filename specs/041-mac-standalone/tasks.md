@@ -4,7 +4,8 @@
 
 - [x] T0 移行: 今の Mac から volume・git の外のファイル・auto memory を戻し、GPU 機の推論で 3100 から質問に出典つきで答えることを確かめる（2026-12-04）
 - [x] T1 ライセンスの確認（llama.cpp・llama-swap・mlx-lm・docling-serve・候補の重み）と `licenses.md` — R4
-- [ ] T2 試し: 候補 4 つ × 引擎 2 つの速さ・画像とツール・日本語、embed / rerank の合わせ → `trial.md`。Q1・Q2 を決める — R16・R18
+- [x] T2 試し: 候補 4 つ × 引擎 2 つの速さ・画像とツール・日本語、embed / rerank の合わせ → `trial.md`。Q1・Q2 を決める — R16・R18
+  - Gemma 4 12B（llama.cpp・MLX）と Qwen4-35B-A3B（llama.cpp）まで試した。Q1 は llama.cpp。T9 で Qwen4 に決めたので、残りの候補（Gemma 4 26B A4B・Qwen3.8-27B）は試さない（2026-12-05）
   - [x] T2a rerank の候補（llama.cpp で動くもの 3 つ）を検索の評価で ruri と比べる → どれも負けた。Q2 を決めた（ruri を sentence-transformers・MPS で出す）。評価の構成に rerank の口（`provider: cohere`）を足した
   - [x] T2b ruri の rerank サービスを local-inference に書き、TEI と順位が合うか・jqara の点と速さを確かめる（上位 10 の重なり 0.996・点は同じ・p50 約 0.5 秒）
 - [x] T2c Qwen4 の弱いところへの手当て: 回答の範囲（1 つの値には補足を足さない）・社内システムの時点を今日として数える・呼んでいない記録を書かない・比べた差は読んだ文だけ（プロンプト）、言語の混ざりの見直し（`language`）・引用の付け忘れ（`uncited`）・質問に無い補足の削除（`aside_dropped`） — R18・R18a〜R18c
@@ -21,7 +22,8 @@
 - [x] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
   - 目録の先頭の自前のモデルに 1 トークンの生成（ok は 60 秒使い回す）。入口に載っていなければ生成せず `loading`（入れ替えを起こさない）、1.5 秒で返らなければ `slow`。どちらも 503 にしない
   - `openai`・`cohere` の埋め込み・rerank でも、私的な番地（host.docker.internal・私的な IP・Tailscale・compose の名前）なら根の `/health` を確かめる（以前は `external` とだけ出した）。3100 の構成で embed・rerank・chat が ok、入口のモデルを替えると `loading` になり、入れ替えは起きないことを確かめた（2026-12-05）
-- [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
+- [x] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
+  - 要らない: Mac と TEI の埋め込みの cosine は平均 0.999997・最小 0.999942（目安 0.995 を大きく上回る。`trial.md`）。作らない
 - [x] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
   - 1 回が約 4 時間かかるので、mix・systems は 2 回、explore は 1 回で止めた（ユーザーと決めた）。systems の事実網羅が −0.031 でわずかに外れ、ほかは下限の内
 - [x] T9 候補の比較（同じ索引・同じ題集）。会話のモデルを決め、役ごとに分けるか（Q4）を決める — R14・R18
@@ -29,6 +31,7 @@
   - Q4: 分けない。補助・文脈付与・図の説明も qwen4-35b-a3b（Qwen4 と Gemma は同時に載らず、分けると R14 に反する）
   - `.env` を切り替え、管理画面の Gemma 4 12B のモデルを無効にした（目録の先頭が Qwen4 になる）。3100 で社内システムの質問を確かめた（入れ替えの読み込みは 6.8 秒）
 - [ ] T10 新しい入庫を別の KB で確かめ、古い索引と比べる — R19
-- [ ] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
+- [x] T11 `AGENTS.md`・`docs/operations.md`・`docs/architecture.html` を直す — R20
+  - AGENTS.md に地図の local-inference と「Mac の推論」の節、GPU 機の節は控えとして残した。operations.md に 2.1（Mac と GPU 機の切り替え）。architecture.html の構成図と表を Mac・Qwen4 にした（2026-12-05）
 - [ ] T12 片付けの一覧をユーザーに見せ、了承を得てから消す — R21
 - [ ] T13 `make lint test`・3100 で質問（文書・社内システム・深く調べる）を確かめる
