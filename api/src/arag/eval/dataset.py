@@ -1,7 +1,6 @@
 """評価題集（golden.yaml）。旧版 rag/eval/dataset.py を移植。"""
 
 from collections.abc import Collection
-from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -77,8 +76,6 @@ class GoldenSuite(BaseModel):
     files_dir: str | None = None
     kb_suite: str | None = None  # 別の題集の KB をそのまま使う（訳した題集など）
     users: str | None = None  # 題の as_user を引く利用者の定義（リポジトリからの相対パス。specs/032）
-    # 題の前提の日付（社内システムの「今日」）。あれば run に基準日として渡す（specs/043 R6）
-    today: date | None = None
     documents: list[str]
     thresholds: Thresholds = Thresholds()
     cases: list[Case]

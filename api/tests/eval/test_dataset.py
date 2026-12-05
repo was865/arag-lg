@@ -104,14 +104,3 @@ def test_case_system_fields_and_users(tmp_path) -> None:
     us = load_users(p)
     assert us["seizo"].id == "eval-seizo" and us["seizo"].departments == ["製造課"]
     assert us["none"].departments == []
-
-
-def test_suite_today_is_parsed() -> None:
-    """題集の前提の日付（specs/043 R6）。実際の題集にも書いてある。"""
-    from datetime import date
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[3] / "eval" / "suites"
-    for name in ("harukaze_systems", "harukaze_explore", "harukaze_plant"):
-        assert load_suite(root / name / "golden.yaml").today == date(2026, 11, 18), name
-    assert load_suite(root / "harukaze_mix" / "golden.yaml").today is None

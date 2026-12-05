@@ -441,15 +441,3 @@ async def test_deep_asks_before_starting_with_less_quota_than_the_budget(
     await _finish(sessionmaker, r.json()["run_id"], 3)
     q = {"query": "q", "model_id": "cloud"}
     assert (await c.post(f"/v1/threads/{tid}/runs", json=q, headers=ALICE)).status_code == 202
-
-
-async def test_run_keeps_as_of_with_dev_auth(
-    api: httpx.AsyncClient, sessionmaker: async_sessionmaker[AsyncSession]
-) -> None:
-    """基準日は開発用の認証（評価用の api）で受け、run の要求に残す（specs/043 R1・R2）。"""
-    created = await _ask(api, "SK-300 の在庫は？", as_of="2026-11-18")
-    async with sessionmaker() as s:
-        run = await s.get(Run, uuid.UUID(created["run_id"]))
-        assert run is not None and run.request["as_of"] == "2026-11-18"
-    r = await api.post("/v1/runs", json={"query": "x", "as_of": "11/18"}, headers=ALICE)
-    assert r.status_code == 422

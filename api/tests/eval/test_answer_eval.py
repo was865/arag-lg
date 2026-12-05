@@ -561,22 +561,3 @@ def test_summarize_system_rates() -> None:
     assert s["system_recall"] == 0.5 and s["leak_rate"] == 0.5 and s["caveat_rate"] == 0.5
     md = to_markdown({"suite": "s", "model": None, "judge": None, "summary": summarize(rs), "cases": []})
     assert "システムの呼び出し" in md and "漏れ" in md
-
-
-async def test_run_case_sends_as_of_when_suite_has_today() -> None:
-    """題集の前提の日付を基準日として run に渡す（specs/043 R6）。無ければ送らない。"""
-    from datetime import date
-
-    done = [("run.failed", {"type": "run.failed", "code": "x", "message": "x"})]
-    api = FakeApi(done)
-    await run_case(
-        api,
-        Case(id="q", query="x", relevant_documents=["a.pdf"]),
-        kb_id="k",
-        model_id=None,
-        as_of=date(2026, 11, 18),
-    )
-    assert api.bodies[0]["as_of"] == "2026-11-18"
-    api = FakeApi(done)
-    await run_case(api, Case(id="q", query="x", relevant_documents=["a.pdf"]), kb_id="k", model_id=None)
-    assert "as_of" not in api.bodies[0]

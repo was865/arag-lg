@@ -2816,8 +2816,6 @@ export interface components {
             agent_cfg?: {
                 [key: string]: unknown;
             } | null;
-            /** As Of */
-            as_of?: string | null;
             /**
              * Confirm Partial
              * @default false

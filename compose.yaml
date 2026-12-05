@@ -49,6 +49,8 @@ services:
       ARAG_DATABASE_URL: postgresql://arag:arag@postgres:5432/arag
       ARAG_QDRANT_URL: http://qdrant:6333
       ARAG_REDIS_URL: redis://redis:6379/0
+      # 評価の再現用に「今日」を固定する（make up-mock-eval が runner に渡す。specs/043）。空なら実際の日付
+      ARAG_TODAY: ${ARAG_TODAY:-}
       ARAG_TEI_EMBED_URL: ${ARAG_TEI_EMBED_URL:-}
       ARAG_TEI_RERANK_URL: ${ARAG_TEI_RERANK_URL:-}
       # 推論の部品（specs/016）: 自前（tei）か外部 API（openai / cohere 互換）かを選ぶ。例は .env.example
@@ -159,7 +161,7 @@ services:
     environment:
       # 未設定なら起動時に説明を出して止まる（ここで必須にすると、起動しない構成でも compose 全体の検証が落ちる）
       ARAG_MCP_IDENTITY_KEY: ${ARAG_MCP_IDENTITY_KEY:-}
-      # 空なら実際の今日。評価は make up-mock-eval（2026-11-18 に固定。specs/032）
+      # 空なら実際の今日。評価は make up-mock-eval（エージェントと一緒に 2026-11-18 に固定。specs/032・043）
       MOCK_TODAY: ${MOCK_TODAY:-}
       MOCK_FAULTS: ${MOCK_FAULTS:-}
       MOCK_ADMIN: "1"

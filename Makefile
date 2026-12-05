@@ -1,5 +1,5 @@
 # 開発用コマンド（specs/001-p0-skeleton R2）。
-.PHONY: up-mock-eval erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down test lint gen gen-check graph graph-check licenses
+.PHONY: up-mock-eval up-mock-real erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down test lint gen gen-check graph graph-check licenses
 
 setup: ## 依存をロックどおりに導入
 	cd api && uv sync --locked
@@ -27,8 +27,15 @@ up-mock: ## 模擬の社内システム（specs/032）を起動し、MCP サー�
 	docker compose --profile mock up -d --build --wait mock-systems
 	docker compose exec api python -m arag.cli mcp-register --mock
 
-up-mock-eval: ## 模擬の社内システム全体の「今日」を 2026-11-18 に固定して起動する（手で確かめる用。評価は題集の today を run の基準日で渡すので不要。specs/043）
-	MOCK_TODAY=2026-11-18 $(MAKE) up-mock
+EVAL_TODAY ?= 2026-11-18
+
+up-mock-eval: ## 評価の再現用に、エージェント（runner）と模擬の社内システムの「今日」を EVAL_TODAY（既定 2026-11-18）に固定する（specs/043）。戻すのは make up-mock-real
+	ARAG_TODAY=$(EVAL_TODAY) docker compose up -d runner
+	MOCK_TODAY=$(EVAL_TODAY) $(MAKE) up-mock
+
+up-mock-real: ## up-mock-eval で固定した「今日」を実際の日付に戻す
+	docker compose up -d runner
+	$(MAKE) up-mock
 
 ODOO_DUMP ?= .data/erp/harukaze-034.dump
 

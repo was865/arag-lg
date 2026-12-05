@@ -86,6 +86,8 @@ class RunnerDeps:
     followups_timeout_sec: float = TIMEOUT_SEC
     # 引用の刈り込み（ARAG_CITATION_PRUNE、specs/026 T31）
     citation_prune: bool = True
+    # 評価の再現のために固定する「今日」（ARAG_TODAY）。None なら実際の日付
+    today: date | None = None
     # 深く調べるの予算（ARAG_DEEP_BUDGET_*、specs/039 R6）
     deep_budget: DeepBudget = field(default_factory=DeepBudget)
 
@@ -189,7 +191,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
         mode="deep" if req.get("mode") == "deep" else "guided",
-        as_of=date.fromisoformat(req["as_of"]) if req.get("as_of") else None,
+        as_of=deps.today,
         budget=_budget_for(deps.deep_budget, req),
         citation_prune=deps.citation_prune,
     )
@@ -263,7 +265,6 @@ async def execute_run(
                         max_rows=deps.mcp.max_rows,
                         max_chars=deps.mcp.max_chars,
                         held=await load_held(s),
-                        as_of=ctx.as_of.isoformat() if ctx.as_of else None,
                     )
             except Exception:
                 # 社内システムの準備に失敗しても、文書だけで答える
@@ -1141,6 +1142,7 @@ async def main() -> None:
             image_reader=build_query_image_reader(settings),
             followups_timeout_sec=settings.followups_timeout_sec,
             citation_prune=settings.citation_prune,
+            today=date.fromisoformat(settings.today) if settings.today else None,
             deep_budget=DeepBudget.clamped(
                 tokens=settings.deep_budget_tokens,
                 seconds=settings.deep_budget_seconds,

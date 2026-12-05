@@ -234,7 +234,7 @@ class RunContext:
     cfg: AgentCfg = field(default_factory=AgentCfg)
     # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
     mode: str = "guided"
-    # 基準日（評価の前提の日付。specs/043）。あればプロンプトの「今日」と社内システムの身元に使う
+    # 固定した「今日」（ARAG_TODAY、評価の再現用。specs/043）。あればプロンプトの「今日」に使う
     as_of: date | None = None
     budget: DeepBudget = field(default_factory=DeepBudget)
     # 子の調査の実行文脈か（聞き返し・子の調査はできない。specs/039 R9）

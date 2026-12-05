@@ -3,8 +3,7 @@
 import os
 import sqlite3
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -28,8 +27,6 @@ class IdentityError(Exception):
 class Identity:
     user_id: str
     depts: frozenset[str]
-    # 呼び出し側が指定した基準日（評価の前提の日付。specs/043 R4）。無ければ None
-    as_of: date | None = None
 
     def in_any(self, depts: frozenset[str]) -> bool:
         return bool(self.depts & depts)
@@ -61,30 +58,24 @@ def verify_identity(authorization: str | None, *, audience: str, key: str) -> Id
     depts = claims.get("depts") or []
     if not isinstance(depts, list) or not all(isinstance(d, str) for d in depts):
         raise IdentityError("depts が文字列の一覧ではありません")
-    raw = claims.get("as_of")
-    try:
-        as_of = date.fromisoformat(raw) if raw else None
-    except (TypeError, ValueError) as e:
-        raise IdentityError("as_of が YYYY-MM-DD ではありません") from e
-    return Identity(user_id=str(claims["sub"]), depts=frozenset(depts), as_of=as_of)
+    return Identity(user_id=str(claims["sub"]), depts=frozenset(depts))
 
 
-def issue_identity(
-    user_id: str, depts: list[str], *, audience: str, key: str, ttl_s: int = 60, as_of: str | None = None
-) -> str:
+def issue_identity(user_id: str, depts: list[str], *, audience: str, key: str, ttl_s: int = 60) -> str:
     """テストと手元の確かめ用（本番の発行は api 側）。"""
     now = datetime.now(UTC)
-    claims: dict[str, Any] = {
-        "sub": user_id,
-        "depts": depts,
-        "aud": audience,
-        "iss": ISSUER,
-        "iat": now,
-        "exp": now + timedelta(seconds=ttl_s),
-    }
-    if as_of is not None:
-        claims["as_of"] = as_of
-    return jwt.encode(claims, key, algorithm="HS256")
+    return jwt.encode(
+        {
+            "sub": user_id,
+            "depts": depts,
+            "aud": audience,
+            "iss": ISSUER,
+            "iat": now,
+            "exp": now + timedelta(seconds=ttl_s),
+        },
+        key,
+        algorithm="HS256",
+    )
 
 
 # ── 時計 ──
@@ -94,27 +85,11 @@ def issue_identity(
 EVAL_TODAY = "2026-11-18"
 
 
-# 要求ごとの基準日（身元の as_of。specs/043 R4）
-_AS_OF: ContextVar[date | None] = ContextVar("mock_as_of", default=None)
-
-
-@contextmanager
-def as_of_scope(as_of: date | None) -> Iterator[None]:
-    """この中の today()・now() を基準日にする（None なら何もしない）。"""
-    token = _AS_OF.set(as_of)
-    try:
-        yield
-    finally:
-        _AS_OF.reset(token)
-
-
 def today() -> date:
-    """模擬の「今日」。順に、要求の基準日（身元の as_of）→ MOCK_TODAY → 実際の今日（JST）。
+    """模擬の「今日」。MOCK_TODAY があればその日に固定する（評価の再現）。無ければ実際の今日（JST）。
 
     以前は既定で 2026-11-18 に固定していたが、画面で「最新にする」で取り直しても「16 日前」と出るなど、
-    ふだんの操作やデモで不自然だった（specs/032）。評価は題集の前提の日付を身元で渡す（specs/043）。"""
-    if (req := _AS_OF.get()) is not None:
-        return req
+    ふだんの操作やデモで不自然だった（specs/032）。"""
     fixed = os.environ.get("MOCK_TODAY", "").strip()
     return date.fromisoformat(fixed) if fixed else datetime.now(JST).date()
 

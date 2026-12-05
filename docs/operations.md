@@ -142,7 +142,7 @@ curl -s -X POST localhost:8201/_faults -H 'content-type: application/json' -d '{
 curl -s -X POST localhost:8201/_faults -H 'content-type: application/json' -d '{}'                # 戻す
 ```
 
-- 社内システムの評価（harukaze_systems。KB は harukaze_mix を使う）。模擬の社内システムはふだんの `make up-mock` でよい。題集の `today`（2026-11-18）を評価が run の基準日として渡し、エージェントの「今日」と社内システムの「今日」がその日になる（specs/043）。`make up-mock-eval`（模擬全体を止める）は手で確かめるときだけ:
+- 社内システムの評価（harukaze_systems。KB は harukaze_mix を使う）。評価の前に `make up-mock-eval` で、エージェント（runner）と模擬の社内システムの「今日」を題の前提の 2026-11-18 に固定する（specs/043。固定した run は「詳細」に「基準日」と出る）。終わったら `make up-mock-real` で実際の日付に戻す（固定している間は 3100 の回答も 11-18 になる）:
 
 ```bash
 cd api

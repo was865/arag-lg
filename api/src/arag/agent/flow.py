@@ -209,7 +209,7 @@ async def read_image(state: FlowState, runtime: Runtime[RunContext]) -> dict[str
             "system-as-of",
             "as_of",
             "基準日",
-            f"今日を {day} として答える（評価の指定。プロンプトの「今日」と社内システムの身元に使う）",
+            f"今日を {day} として答える（ARAG_TODAY で固定。評価の再現用）",
             input={"as_of": day},
         )
     fresh = _fresh_turn(state, ctx, runtime.stream_writer)

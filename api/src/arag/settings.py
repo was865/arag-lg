@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     rerank_api_key: SecretStr = SecretStr("")
     ready_timeout_sec: float = 2.0
     log_level: str = "INFO"
+    # 評価の再現用に「今日」を固定する（YYYY-MM-DD、specs/043）。空なら実際の日付。ふだんは空のまま
+    today: str = ""
 
     # --- P1 入庫（specs/003-ingestion/design.md §6）---
     # dev: X-Dev-User-Id / X-Dev-Role ヘッダで利用者を指定（開発・評価用）

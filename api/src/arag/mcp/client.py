@@ -54,8 +54,6 @@ class Caller:
 
     user_id: str
     depts: tuple[str, ...] = ()
-    # 基準日（評価の前提の日付、YYYY-MM-DD。specs/043 R4）。あるときだけ身元に入れる
-    as_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,18 +73,15 @@ class CallResult:
 
 def identity_token(key: str, caller: Caller, audience: str, *, ttl_sec: int = IDENTITY_TTL_SEC) -> str:
     now = datetime.now(UTC)
-    claims: dict[str, Any] = {
-        "sub": caller.user_id,
-        "depts": list(caller.depts),
-        "aud": audience,
-        "iss": IDENTITY_ISSUER,
-        "iat": now,
-        "exp": now + timedelta(seconds=ttl_sec),
-    }
-    if caller.as_of:
-        claims["as_of"] = caller.as_of
     return jwt.encode(
-        claims,
+        {
+            "sub": caller.user_id,
+            "depts": list(caller.depts),
+            "aud": audience,
+            "iss": IDENTITY_ISSUER,
+            "iat": now,
+            "exp": now + timedelta(seconds=ttl_sec),
+        },
         key,
         algorithm="HS256",
         headers={"kid": os.environ.get("ARAG_MCP_IDENTITY_KID", "k1")},

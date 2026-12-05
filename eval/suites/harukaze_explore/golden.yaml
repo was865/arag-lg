@@ -7,8 +7,6 @@
 # 準備: harukaze_mix を ingest・make up-mock・uv run python -m arag.cli eval-users --suite harukaze_systems
 # tags: version（版の比較）/ reconcile（文書とシステムの突き合わせ）/ summary（横断のまとめ）/ enumerate（網羅の列挙）/ impact（影響の洗い出し）/ report（調査の報告）/ ja / en
 suite: harukaze_explore
-# 題の前提の日付。評価は run に基準日として渡す（specs/043 R6）。模擬の社内システムもこの日を「今日」にする
-today: 2026-11-18
 kb_suite: harukaze_mix
 files_dir: eval/assets/harukaze_mix/docs
 users: eval/assets/harukaze_systems/users.yaml
