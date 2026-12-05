@@ -11,6 +11,8 @@
 - [x] T2d 導く流れの作り話: 無い出典番号の差し戻し（`phantom`）・見出しの節番号を数字の照合から外す・ツールを呼んだ後の書き直しで中身を失ったものを取り消す（`lost_content`）。harukaze_explore（導く）・systems で確かめる — R18d・R18e
 - [x] T2e 導く流れの揺れの確認で出た問題: 要約の後も呼び出しの回数を減らさない（段数の上限で落ちない）・差し戻しへの返事の前置きを外す・下書きの点検の報告を取り消す — R18f・R18g
 - [ ] T3 別のリポジトリ local-inference を作る（llama-swap の設定・別名・launchd・docling-serve・`make up/down/status/logs`・重みの取得の手順・README）。ARag の名前を入れない — R1〜R4・R6・R7・R12
+  - [x] T3a 入口（llama-swap :8090）・会話（gemma4-12b・qwen4-35b-a3b の入れ替え）・埋め込み・rerank の常駐（別名で HF の名前を受ける・知らない名前は 404・思考は既定で切る）・launchd・`make up/down/status/logs/check`・`models.md`（版と sha256）。動かして確かめた（2026-12-05）
+  - [ ] T3b docling-serve（:5001、MPS）を入れて常駐させる（取得の了承待ち）
 - [ ] T4 `.env.example` に GPU 機と Mac の節。容器から `host.docker.internal` で届くことを確かめる — R5
 - [ ] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
 - [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
