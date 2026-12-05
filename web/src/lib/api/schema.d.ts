@@ -2623,7 +2623,7 @@ export interface components {
         Readiness: {
             /** Checks */
             checks: {
-                [key: string]: "ok" | "fail" | "skipped" | "external";
+                [key: string]: "ok" | "fail" | "skipped" | "external" | "loading" | "slow";
             };
             /**
              * Status

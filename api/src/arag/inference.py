@@ -4,6 +4,7 @@
 起動時の設定だけで選ぶ。入庫・検索・readiness はすべてここを通す。
 """
 
+import ipaddress
 from typing import Any
 from urllib.parse import urlparse
 
@@ -109,15 +110,46 @@ def describe_inference(settings: Settings) -> dict[str, dict[str, str]]:
     }
 
 
-def inference_checks(settings: Settings) -> list[Check]:
-    """readiness: 自前のサービスだけ /health を確かめる。外部 API は external（課金・鍵の露出を避ける）。"""
+# 同じ機械・私的な網の名前（Docker の中から見た Mac、mDNS）
+_PRIVATE_NAMES = ("localhost", "host.docker.internal", "gateway.docker.internal")
+# Tailscale などの CGNAT（100.64.0.0/10）も私的な網とみなす
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
 
-    def role(name: str, url: str, external: bool) -> Check:
+
+def is_private(url: str) -> bool:
+    """URL が自前の機械（同じ機械・私的な網・compose のサービス名）を指すか。外部 API なら偽。"""
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return False
+    if host in _PRIVATE_NAMES or host.endswith((".local", ".internal", ".localhost", ".test")):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host  # 点の無い名前は compose のサービス名
+    return ip.is_private or ip.is_loopback or ip in _CGNAT
+
+
+def _health_url(url: str) -> str:
+    """OpenAI・Cohere 互換の口（…/v1）は、その根の /health で確かめる（llama-swap・vLLM）。"""
+    root = url.rstrip("/")
+    for suffix in ("/v1", "/v2"):
+        root = root.removesuffix(suffix)
+    return root + "/health"
+
+
+def inference_checks(settings: Settings) -> list[Check]:
+    """readiness: 自前のサービスだけ /health を確かめる。外部 API は external（課金・鍵の露出を避ける）。
+
+    OpenAI・Cohere 互換の口でも、私的な番地（この Mac の入口など）なら自前として確かめる（specs/041）。
+    """
+
+    def role(name: str, url: str, compatible: bool) -> Check:
         if not url:
             return Check(name, None)
-        if external:
+        if compatible and not is_private(url):
             return Check(name, None, external=True)
-        return Check(name, http_check(url.rstrip("/") + "/health"))
+        return Check(name, http_check(_health_url(url) if compatible else url.rstrip("/") + "/health"))
 
     return [
         role("embed", embed_endpoint(settings), settings.embed_provider != "tei"),

@@ -226,9 +226,9 @@ def test_inference_checks_skip_external_apis() -> None:
         for c in inference_checks(
             _settings(
                 embed_provider="openai",
-                embed_url="https://api/v1",
+                embed_url="https://api.openai.com/v1",
                 rerank_provider="cohere",
-                rerank_url="https://x",
+                rerank_url="https://api.cohere.com/v2",
             )
         )
     }

@@ -13,7 +13,7 @@ make up-prod           # 本番と同じ構成（build した image。compose.ov
 | URL | 中身 |
 |---|---|
 | http://localhost:3100 | 画面（compose の `web`）。実際の質問はここで |
-| http://localhost:8100 | API（`/healthz`・`/readyz`。readyz は推論の部品まで確かめる） |
+| http://localhost:8100 | API（`/healthz`・`/readyz`。readyz は推論の部品まで確かめる。会話のモデル `chat` は 1 トークンの生成で確かめ 60 秒使い回す。入口に載っていなければ `loading`、遅ければ `slow`（どちらも 503 にしない）） |
 | http://localhost:8025 | mailpit（確認・再設定のメール） |
 | http://localhost:3100/dev/ui | UI 部品の見本（開発構成のときだけ） |
 

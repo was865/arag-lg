@@ -10,6 +10,7 @@ from arag import analytics_router, audit_router, feedback_admin_router, health, 
 from arag.agent import router as router_agent
 from arag.agent.adapters.redis_stream import redis_client
 from arag.agent.openapi import install_event_schemas
+from arag.chat_ready import chat_check, db_catalog
 from arag.db.engine import make_engine, make_sessionmaker
 from arag.errors import install_error_handlers
 from arag.health import Check
@@ -54,10 +55,15 @@ def create_app(
     get_logger("arag.main").info("inference_config", **describe_inference(settings))
     app = FastAPI(title="ARag API", version="0.1.0", lifespan=_lifespan)
     app.state.settings = settings
-    app.state.checks = checks if checks is not None else health.build_checks(settings)
     # エンジン作成だけでは接続しない（DB が落ちていても起動・/healthz は通る）
     app.state.engine = make_engine(settings.database_url)
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
+    # 会話のモデルの確かめは目録（DB）を読むので、session を作った後に足す（specs/041 R11）
+    app.state.checks = (
+        checks
+        if checks is not None
+        else [*health.build_checks(settings), chat_check(db_catalog(app.state.sessionmaker, settings))]
+    )
     app.state.storage = LocalStorage(settings.storage_dir)
     # Qdrant クライアントも作るだけでは接続しない
     app.state.index = index or QdrantIndex(

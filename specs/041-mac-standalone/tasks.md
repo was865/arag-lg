@@ -18,8 +18,9 @@
 - [x] T5 記録: 応答の `model`・`model_mismatch`・`model_load`（待ち時間・画面の「モデルを読み込み中」）。偽の入口でテスト — R8〜R10
   - 呼ぶ前に入口の `/running` を見て、載っていなければ `/upstream/<モデル>/health` で読み込ませて済むまで待つ（会話のモデル: `ModelSwitchMiddleware`、補助モデル: 質問の理解の前・検索語の書き換えの前）。待つ間は running のステップで画面に「モデルを読み込み中（名前）」と待ちの秒を出す。3100 で Qwen4 → Gemma の入れ替えが 3.6 秒と記録された（2026-12-05）
   - 残り: 画像の読み取り・続けて聞く・計画の締め・理由の確かめの補助モデルの呼び出しは読み込みを待たない（会話・理解で先に載るので多くは要らない）
-- [ ] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
-  - 今の readiness は provider が `openai`・`cohere` の埋め込み・rerank を `external` とだけ出し、届くか確かめない。自前の口（`tags` や URL が host.docker.internal・私的な番地）なら疎通を確かめる
+- [x] T6 readiness の `chat`（短い生成・キャッシュ・`loading`） — R11
+  - 目録の先頭の自前のモデルに 1 トークンの生成（ok は 60 秒使い回す）。入口に載っていなければ生成せず `loading`（入れ替えを起こさない）、1.5 秒で返らなければ `slow`。どちらも 503 にしない
+  - `openai`・`cohere` の埋め込み・rerank でも、私的な番地（host.docker.internal・私的な IP・Tailscale・compose の名前）なら根の `/health` を確かめる（以前は `external` とだけ出した）。3100 の構成で embed・rerank・chat が ok、入口のモデルを替えると `loading` になり、入れ替えは起きないことを確かめた（2026-12-05）
 - [ ] T7 `arag.cli reembed`（保存したチャンクの文・文脈のまま dense だけ作り直す。今の `reindex` は図の説明・文脈付与をやり直すので使わない）。埋め込みのずれが目安を下回れば実行 — R16
 - [ ] T8 1 台・Gemma 4 12B で harukaze 3 題集 × 3 回。基準と並べて `report.md` — R17
 - [ ] T9 候補の比較（同じ索引・同じ題集）。会話のモデルを決め、役ごとに分けるか（Q4）を決める — R14・R18

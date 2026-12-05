@@ -15,7 +15,8 @@ from arag.settings import Settings
 
 log = get_logger(__name__)
 
-CheckResult = Literal["ok", "fail", "skipped", "external"]
+# loading: モデルを読み込み中、slow: 返事が遅い（混んでいる）。どちらも失敗には数えない（specs/041 R11）
+CheckResult = Literal["ok", "fail", "skipped", "external", "loading", "slow"]
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,8 @@ class Check:
     """依存先 1 件の疎通確認。run=None は未設定（skipped）か外部 API（external、確かめない）。"""
 
     name: str
-    run: Callable[[], Awaitable[bool]] | None
+    # 偽なら fail。"loading"・"slow" などの結果をそのまま返してもよい
+    run: Callable[[], Awaitable[bool | CheckResult]] | None
     external: bool = False
 
 
@@ -49,6 +51,8 @@ async def _run_one(check: Check, limit_sec: float) -> CheckResult:
         # 失敗の詳細（ホスト名など）は応答に載せずログにだけ残す
         log.warning("readiness チェックが失敗", check=check.name, exc_info=True)
         return "fail"
+    if isinstance(ok, str):
+        return ok
     if not ok:
         log.warning("readiness チェックが偽を返した", check=check.name)
     return "ok" if ok else "fail"

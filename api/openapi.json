@@ -3377,7 +3377,9 @@
                 "ok",
                 "fail",
                 "skipped",
-                "external"
+                "external",
+                "loading",
+                "slow"
               ],
               "type": "string"
             },
