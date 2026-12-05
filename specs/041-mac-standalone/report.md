@@ -73,3 +73,35 @@ explore の rubric は Claude Opus 5.5 が判定した（`eval/suites/harukaze_e
 - 精度は GPU 機とほぼ同じ。決め手は速さ。Qwen4-35B-A3B（生成が 2 倍以上速い、`trial.md`）と、prefill の速いモデルを T9 で比べる。
 - 導く流れの誤りが GPU 機の基準より多いのが 041 の変更によるものかは、GPU 機を動かしたときに同じ版のコードで取り直さないと分からない。
 - 社内システムの題で、エージェントが「今日」を Mac の実際の日付（12/05）で書く（模擬システムの今日は 11/18）。`trial.md` の「残り」の日付の扱い。
+
+---
+
+# T10: Mac で入れ直した索引と古い索引（R19）
+
+2026-12-05〜06。harukaze_mix の 16 文書を札 `mac` で入れ直し（KB「評価: harukaze_mix（mac）」）、Mac の docling-serve で解析し、
+文脈付与は Qwen4-35B-A3B、埋め込みは bge-m3。古い KB（GPU 機の docling・Gemma で文脈付与）と、同じコード・同じ設定・会話のモデル Qwen4 で
+mix と systems を 1 回ずつ答えさせた（`eval/.reports/harukaze_{mix,systems}/t10b-{new,old}`）。
+
+## 結論
+
+- **Mac で入れ直しても答えの質は変わらない。** 差はどれも 1 回ごとの揺れ（同じ古い KB で 2 回答えさせて systems の引用精度が 0.783 と 0.731）の内。
+- チャンクの数は新旧とも 53 で同じ。落ちた題も新旧でほぼ同じ（systems は hs13 だけ、mix は答えの無い題 hm56・hm58、古い KB だけ hm54-multi）。
+- 古い KB を置き換えるかは決めていない（R19 のとおり、両方を残す）。
+
+| 題集 | 指標 | 古い KB | Mac で入れ直した KB | 差 |
+|---|---|---|---|---|
+| mix | 引用精度 | 0.901 | 0.896 | −0.005 |
+| mix | 事実網羅 | 0.964 | 0.971 | +0.007 |
+| mix | p50 / p95 | 9.4 秒 / 23.9 秒 | 9.5 秒 / 28.2 秒 | ― |
+| systems | 引用精度 | 0.731 | 0.779 | +0.048 |
+| systems | 事実網羅 | 0.989 | 0.989 | 0 |
+| systems | p50 / p95 | 14.4 秒 / 41.7 秒 | 14.9 秒 / 35.1 秒 | ― |
+
+## 入れ直しで見つかったこと（local-inference で直した）
+
+1. **解析が全部失敗した。** Mac の docling-serve（1.38.2）は GPU 機の容器と同じ版だが、uv が docling-core 2.109.0 を選び、返す文書の形式が 1.12.0 になった。
+   api の docling-core（2.106.0）は 1.11.0 までしか読めない（`Doc version 1.12.0 incompatible with SDK schema version 1.11.0`）。
+   local-inference で docling-core を 2.106.0 に固定した（返す形式 1.11.0）。docling-core を上げるときは api と同時に上げる。
+2. **文脈付与が 37 チャンク落ちた。** 入庫 2 本 × 文脈付与 8 本 = 16 本を同時に投げ、入口（llama-swap）がモデルごとの同時の要求の上限を超えた分を 429 で断った（待たせない）。
+   チャンクは文脈なしで ready になり、記録には `contextualize_failed` として残る。各モデルに `concurrencyLimit: 64` を書き、llama-server の列に並べるようにした。
+   直したあと入れ直して 0 件。会話（runner）の記録には 429 は無く、T8・T9 の評価はこの影響を受けていない。
