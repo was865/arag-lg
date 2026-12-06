@@ -28,6 +28,7 @@ from arag.agent.config import AgentCfg
 from arag.agent.context import Completion, DeepBudget, RunContext, RunHooks, SearchFn
 from arag.agent.domain.citations import CitationRegistry, Cited, FinalCitations, finalize_citations
 from arag.agent.domain.thinking import ThinkSplitter
+from arag.agent.figures import attach_figures, figure_sections, load_figures
 from arag.agent.flow import NO_ANSWER_TEXT
 from arag.agent.followups import HISTORY_TURNS, TIMEOUT_SEC, Followups, excerpts, suggest
 from arag.agent.graph import build_agent
@@ -157,7 +158,17 @@ def _sources_event(reg: CitationRegistry) -> dict[str, Any]:
     return {"citation_map": {str(k): v for k, v in cmap.items()}, "sources": sources}
 
 
-def _final_sources(fin: FinalCitations) -> dict[str, Any]:
+async def _final_sources(deps: RunnerDeps, fin: FinalCitations) -> dict[str, Any]:
+    """確定した出典。引用した節の原図を添える（specs/044 R3。失敗しても回答は出す）。"""
+    sections = figure_sections(fin)
+    figures: dict[uuid.UUID, list[dict[str, str]]] = {}
+    if sections:
+        try:
+            async with deps.sessionmaker() as s:
+                figures = await load_figures(s, sections)
+        except Exception as e:  # 原図は添え物。読めなくても回答は止めない
+            log.warning("answer_figures_failed", error=type(e).__name__)
+    attach_figures(fin, figures)
     return {"citation_map": {str(k): v for k, v in fin.cmap.items()}, "sources": fin.sources}
 
 
@@ -280,7 +291,7 @@ async def execute_run(
 
         # グラフのノードから呼ぶ入出力（specs/029。確定 → 保存と完了、続けて聞く候補、添付画像）
         async def completed(c: Completion) -> None:
-            src = _final_sources(c.citations)
+            src = await _final_sources(deps, c.citations)
             # 子の調査のトークン（親のストリームの外で数えた分。specs/039 R9）
             turn.tokens_in += ctx.stats.child_tokens_in
             turn.tokens_out += ctx.stats.child_tokens_out
@@ -398,7 +409,7 @@ async def execute_run(
     if status == "failed":
         reason = "generation_failed"
         answer = answer or NO_ANSWER_TEXT["generation_failed"]
-    src = _final_sources(fin)
+    src = await _final_sources(deps, fin)
     turn.stop()
     await asyncio.shield(
         _persist(

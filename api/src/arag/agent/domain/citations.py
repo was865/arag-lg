@@ -178,6 +178,8 @@ def group_sources(items: dict[int, Cited]) -> tuple[dict[int, dict[str, str]], l
             "body": excerpt(c.text),
             "block_type": c.block_type,
             "page": c.page,
+            # 原図は確定時に添える（specs/044 R3。arag.agent.figures）
+            "figures": [],
         }
         if c.record is not None:
             sec["record"] = c.record

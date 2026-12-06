@@ -228,6 +228,8 @@ class Chunk(Base):
     context_source: Mapped[str] = mapped_column(String(16), nullable=False, default="heading")
     token_len: Mapped[int] = mapped_column(Integer, nullable=False)
     boxes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    # 図チャンクが説明した原図（コンテンツの assets/ の下の名前。specs/044 R1）。図チャンク以外は NULL
+    asset: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class IngestJob(Base):

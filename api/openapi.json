@@ -1510,6 +1510,25 @@
         "title": "FeedbackSummary",
         "type": "object"
       },
+      "FigureRef": {
+        "description": "出典の箇所に添える原図（specs/044 R3）。画像は /v1/documents/{id}/assets/{name}。",
+        "properties": {
+          "caption": {
+            "default": "",
+            "title": "Caption",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FigureRef",
+        "type": "object"
+      },
       "FolderCreate": {
         "properties": {
           "name": {
@@ -4581,6 +4600,14 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "figures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FigureRef"
+            },
+            "title": "Figures",
+            "type": "array"
           },
           "heading": {
             "title": "Heading",

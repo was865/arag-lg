@@ -53,6 +53,8 @@ class ChunkDraft:
     text: str
     token_len: int
     boxes: list[dict[str, Any]] = field(default_factory=list)
+    asset: str | None = None
+    """図チャンクが説明した原図（`assets/` の下の名前。specs/044 R1）。図チャンク以外は None"""
 
 
 @dataclass(slots=True)

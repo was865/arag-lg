@@ -10,6 +10,7 @@ import { OriginalPreview, originalTabLabel } from "@/components/documents/origin
 import type { CitationMap, Source, SourceType } from "@/lib/types";
 import { IconButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FigureStrip } from "@/components/chat/answer-figures";
 import { Segmented } from "@/components/ui/segmented";
 import { SystemRecordLive } from "@/components/chat/tool-steps/system-record-live";
 
@@ -232,12 +233,19 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
                 </div>
               )}
               <h3 className="mb-1.5 min-w-0 text-footnote font-bold tracking-[-0.005em] text-fg [overflow-wrap:anywhere]">{sec.heading}</h3>
+              {/* 図の説明はモデルが書いた文（specs/044 R8） */}
+              {sec.blockType === "figure" && <Badge className="mb-1.5">{t.sources.figureDescribed}</Badge>}
               {sec.record ? (
                 <SystemRecordLive record={sec.record} messageId={messageId} sectionId={sec.id} t={t} />
               ) : effectiveMode === "text" ? (
                 <PlainSectionBody body={sec.body} />
               ) : (
                 <RenderedSectionBody body={sec.body} blockType={sec.blockType} />
+              )}
+              {sec.figures && sec.figures.length > 0 && (
+                <div className="mt-2.5">
+                  <FigureStrip size="sm" items={sec.figures.map((f) => ({ sourceId: active.id, name: f.name, caption: f.caption }))} />
+                </div>
               )}
             </div>
           );

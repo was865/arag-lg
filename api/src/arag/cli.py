@@ -26,7 +26,7 @@ from arag.db.models import Chunk, Content, IngestJob
 from arag.devapi import DEV_API_URL, check_dev_api
 from arag.ingest import queue
 from arag.ingest.chunking import CHUNKER_VERSION
-from arag.ingest.figures import fill_figure_boxes
+from arag.ingest.figures import fill_figure_refs
 from arag.ingest.gc import run_gc
 from arag.ingest.index import QdrantIndex, QdrantPayloadSync
 from arag.ingest.report import build_report, load_report_dict, save_report
@@ -97,7 +97,7 @@ async def reindex(
 async def reparse_report(settings: Settings, *, hashes: list[str]) -> int:
     """保存済みの docling.json と DB のチャンクから解析の記録を作り直す（specs/030 R8）。
 
-    あわせて、位置を持たない図チャンク（図の枠を記録する前に入庫したもの）に図の位置を補う。
+    あわせて、図チャンクに足りない図の位置（030）と原図の名前（044 R2）を補う。
     """
     from docling_core.types.doc.document import DoclingDocument
 
@@ -122,7 +122,7 @@ async def reparse_report(settings: Settings, *, hashes: list[str]) -> int:
                         select(Chunk).where(Chunk.content_hash == c.content_hash).order_by(Chunk.ordinal)
                     )
                 )
-                figures += fill_figure_boxes(doc, chunks)
+                figures += fill_figure_refs(doc, chunks)
                 previous = await load_report_dict(storage, prefix)
                 assets: set[str] = set()
                 for p in doc.pictures:
@@ -143,7 +143,8 @@ async def reparse_report(settings: Settings, *, hashes: list[str]) -> int:
                 done += 1
             await s.commit()
         print(
-            f"作り直しました: {done} 件（docling.json が無い: {skipped} 件・図の位置を補った: {figures} 件）"
+            f"作り直しました: {done} 件（docling.json が無い: {skipped} 件・"
+            f"図の位置・原図の名前を補った: {figures} 件）"
         )
         return 0
     finally:

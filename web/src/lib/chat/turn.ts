@@ -73,6 +73,8 @@ export function toSource(s: ApiSource): Source {
       blockType: sec.block_type,
       page: sec.page ?? undefined,
       ...(sec.record ? { record: toRecord(sec.record) } : {}),
+      // 044 より前の記録には無い
+      ...(sec.figures?.length ? { figures: sec.figures.map((f) => ({ name: f.name, caption: f.caption })) } : {}),
     })),
   };
 }

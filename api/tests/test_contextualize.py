@@ -7,7 +7,7 @@ from docling_core.types.doc.document import DoclingDocument, ImageRef, Provenanc
 
 from arag.ingest.chunking import ChunkDraft, chunk_document
 from arag.ingest.contextualize import HeadingContextualizer, LlmContextualizer, Usage
-from arag.ingest.figures import describe_figures, figure_candidates, fill_figure_boxes
+from arag.ingest.figures import describe_figures, figure_candidates, fill_figure_refs
 from arag.ingest.parser import extract_images
 
 from .docling_fixtures import CharTokenizer, regulation_doc
@@ -149,15 +149,36 @@ async def test_figure_chunk_has_picture_box() -> None:
     assert figs[0].boxes == [{"page": 2, "bbox": [0.0, 400.0, 300.0, 100.0], "origin": "TOPLEFT"}]
 
 
-def test_fill_figure_boxes_for_saved_chunks() -> None:
-    """入庫済みの図チャンク（位置なし）に、docling.json の図の位置を補う。"""
+async def test_figure_chunk_records_its_image() -> None:
+    """図チャンクは説明した原図の名前を持つ（回答に原図を添えるため。specs/044 R1）。"""
+    doc, assets = _doc_with_pictures()
+    sections, chunks = _chunked()
+    figs = await describe_figures(doc, assets, sections, chunks, _Describer())
+    assert figs[0].asset == "fig-1.png"
+    assert figs[0].asset in assets
+
+
+def test_fill_figure_refs_for_saved_chunks() -> None:
+    """入庫済みの図チャンク（位置・原図の名前なし）に、図の位置と原図の名前を補う（specs/030・044 R2）。"""
     doc, _ = _doc_with_pictures()
     fig = ChunkDraft(0, 0, "figure", "", 2, 2, "図: フロー図", 3, [])
     text = ChunkDraft(1, 0, "text", "", 2, 2, "本文", 1, [])
     other_page = ChunkDraft(2, 0, "figure", "", 5, 5, "図: 別の図", 3, [])
-    assert fill_figure_boxes(doc, [fig, text, other_page]) == 1
+    assert fill_figure_refs(doc, [fig, text, other_page]) == 1
     assert fig.boxes and fig.boxes[0]["page"] == 2
+    assert fig.asset == "fig-1.png"
     assert text.boxes == [] and other_page.boxes == []
+    assert text.asset is None and other_page.asset is None
+
+
+def test_fill_figure_refs_adds_only_the_missing_name() -> None:
+    """位置は補済みで原図の名前だけ無い図チャンク（030 の後・044 の前）にも名前を補う。位置は変えない。"""
+    doc, _ = _doc_with_pictures()
+    box = [{"page": 2, "bbox": [1.0, 2.0, 3.0, 4.0], "origin": "TOPLEFT"}]
+    fig = ChunkDraft(0, 0, "figure", "", 2, 2, "図: フロー図", 3, list(box))
+    assert fill_figure_refs(doc, [fig]) == 1
+    assert fig.asset == "fig-1.png" and fig.boxes == box
+    assert fill_figure_refs(doc, [fig]) == 0  # もう補うものは無い
 
 
 async def test_figure_failure_is_skipped() -> None:

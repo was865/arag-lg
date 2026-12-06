@@ -41,6 +41,13 @@ class RecordView(BaseModel):
     note: str | None = None
 
 
+class FigureRef(BaseModel):
+    """出典の箇所に添える原図（specs/044 R3）。画像は /v1/documents/{id}/assets/{name}。"""
+
+    name: str
+    caption: str = ""
+
+
 class SourceSection(BaseModel):
     id: str
     n: int
@@ -49,6 +56,7 @@ class SourceSection(BaseModel):
     block_type: str
     page: int | None = None
     record: RecordView | None = None
+    figures: list[FigureRef] = []
 
 
 class SourceView(BaseModel):

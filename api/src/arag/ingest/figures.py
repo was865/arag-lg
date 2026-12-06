@@ -163,22 +163,31 @@ async def describe_figures(
                 text=body,
                 token_len=count_tokens(body),
                 boxes=fig.boxes,
+                asset=fig.asset,
             )
         )
     return out
 
 
-def fill_figure_boxes(doc: DoclingDocument, chunks: Sequence[Any]) -> int:
-    """位置を持たない図チャンク（specs/030 より前に入庫したもの）に、同じ頁の図の位置を補う。
+def _asset_name(pic: PictureItem) -> str | None:
+    uri = str(pic.image.uri) if pic.image else ""
+    return uri.removeprefix("assets/") if uri.startswith("assets/") else None
+
+
+def fill_figure_refs(doc: DoclingDocument, chunks: Sequence[Any]) -> int:
+    """入庫済みの図チャンクに、足りない図の位置（specs/030）と原図の名前（specs/044 R2）を補う。
 
     同じ頁に図が 1 つならそれを、複数ならキャプションで始まる本文（「図: {キャプション}」）の図を使う。
-    決められなければ補わない。補った数を返す。chunks は ChunkDraft か Chunk 行。
+    決められなければ補わない。既にある値は変えない。補った図チャンクの数を返す。
+    chunks は ChunkDraft か Chunk 行。
     """
     # 入庫時と同じく、小さな画像（アイコン等）は図チャンクにならないので候補から外す
     pics = [p for p in doc.pictures if p.prov and _area_ratio(doc, p) >= MIN_AREA_RATIO]
     filled = 0
     for ch in chunks:
-        if getattr(ch, "block_type", None) != "figure" or ch.boxes or ch.page_start is None:
+        if getattr(ch, "block_type", None) != "figure" or ch.page_start is None:
+            continue
+        if ch.boxes and getattr(ch, "asset", None):
             continue
         same_page = [p for p in pics if p.prov[0].page_no == ch.page_start]
         if len(same_page) > 1:
@@ -187,7 +196,14 @@ def fill_figure_boxes(doc: DoclingDocument, chunks: Sequence[Any]) -> int:
                 for p in same_page
                 if (cap := p.caption_text(doc).strip()) and ch.text.startswith(f"図: {cap}")
             ]
-        if len(same_page) == 1:
+        if len(same_page) != 1:
+            continue
+        changed = False
+        if not ch.boxes:
             ch.boxes = prov_boxes(same_page[0].prov)
-            filled += 1
+            changed = True
+        if not getattr(ch, "asset", None) and (name := _asset_name(same_page[0])):
+            ch.asset = name
+            changed = True
+        filled += changed
     return filled

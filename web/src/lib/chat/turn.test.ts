@@ -18,7 +18,7 @@ const source = {
   id: "d1",
   title: "規程.pdf",
   score: 0.8,
-  sections: [{ id: "x1", n: 1, heading: "3 章", body: "即時停止", block_type: "text", page: 4 }],
+  sections: [{ id: "x1", n: 1, heading: "3 章", body: "即時停止", block_type: "text", page: 4, figures: [] }],
 };
 
 function play(events: RunEvent[]) {

@@ -48,6 +48,8 @@ export const chat = {
   evidenceHeading: "根拠",
   evidenceCount: "{n} 件",
   evidencePage: "{n} ページ",
+  /** 回答の下の原図（specs/044） */
+  figuresHeading: "回答の図",
   stepUnit: "ステップ",
 
   // composer

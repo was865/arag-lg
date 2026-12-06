@@ -36,6 +36,12 @@ export const sources = {
   imageLoadFailed: "画像を読み込めませんでした",
   imageLoadFailedWithAlt: "画像を読み込めませんでした（{alt}）",
 
+  // 原図（specs/044）
+  figureUntitled: "図",
+  figureUnavailable: "図を表示できません",
+  figureEnlarge: "{caption}を拡大",
+  figureDescribed: "図の説明（自動生成）",
+
   // HtmlTable expand button
   expandTable: "表を全画面で開く",
 

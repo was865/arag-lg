@@ -1942,6 +1942,19 @@ export interface components {
             /** Up */
             up: number;
         };
+        /**
+         * FigureRef
+         * @description 出典の箇所に添える原図（specs/044 R3）。画像は /v1/documents/{id}/assets/{name}。
+         */
+        FigureRef: {
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Name */
+            name: string;
+        };
         /** FolderCreate */
         FolderCreate: {
             /** Name */
@@ -3103,6 +3116,11 @@ export interface components {
             block_type: string;
             /** Body */
             body: string;
+            /**
+             * Figures
+             * @default []
+             */
+            figures: components["schemas"]["FigureRef"][];
             /** Heading */
             heading: string;
             /** Id */

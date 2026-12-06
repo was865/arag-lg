@@ -276,6 +276,7 @@ async def run_ingest(job_id: uuid.UUID, deps: IngestDeps) -> str:
                     context_source=ctx.sources[i],
                     token_len=ch.token_len,
                     boxes=ch.boxes,
+                    asset=ch.asset,
                 )
                 for i, ch in enumerate(chunks)
             )

@@ -11,6 +11,8 @@ import { DeepOffer, DeepProgressPanel } from "@/components/chat/deep";
 import { deepProgress, isDeepTurn } from "@/lib/chat/deep";
 import { EvidenceRail } from "@/components/chat/evidence-rail";
 import { evidenceList } from "@/lib/chat/evidence";
+import { AnswerFigures } from "@/components/chat/answer-figures";
+import { answerFigures } from "@/lib/chat/figures";
 import { ActivityGlyph } from "@/components/chat/activity-glyph";
 import {
   AnswerFooter,
@@ -469,6 +471,8 @@ export function Transcript({
                   </div>
                 </div>
               )}
+              {/* 引用した節の原図（確定した出典にだけ付く。specs/044 R6） */}
+              {turn.answer.length > 0 && <AnswerFigures items={answerFigures(turn.citationMap, turn.sources)} />}
               {/* 取消でも途中までの回答は残す（runner が保存する） */}
               {turn.status === "cancelled" && <CancelledNotice onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
               {turn.status === "done" && turn.noAnswerReason === "no_relevant_sources" && turn.answer.trim() && (

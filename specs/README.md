@@ -49,3 +49,4 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [041](041-mac-standalone/) | MacBook 1 台で動かす（推論を macOS の上に置き、HTTP の境界は残す・同じ索引で比べてからモデルを決める）— 草案 |
 | [042](042-answer-view-polish/) | 回答の画面の整理（配色・「詳細」・SQL）— 着手 |
 | [043](043-as-of-date/) | 評価の「今日」の固定（ARAG_TODAY・MOCK_TODAY をそろえる）と、確かめられなかった数字の見せ方 — 実装済み |
+| [044](044-answer-figures/) | 回答に原図を添える（図チャンクと原図の対応・出典の図・回答の下の図の列）— 着手 |

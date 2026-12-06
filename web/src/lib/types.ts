@@ -22,6 +22,12 @@ export interface SystemRecord {
   note?: string | null;
 }
 
+/** 出典の箇所に添えた原図（specs/044 R3）。画像は文書のアセット API。 */
+export interface FigureRef {
+  name: string;
+  caption: string;
+}
+
 export interface SourceSection {
   id: string;
   heading: string;
@@ -31,6 +37,8 @@ export interface SourceSection {
   page?: number;
   /** 社内システムの結果（type が "system" の出典だけ） */
   record?: SystemRecord;
+  /** 原図（引用した節にある図。specs/044） */
+  figures?: FigureRef[];
 }
 
 export interface Source {
