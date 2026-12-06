@@ -181,6 +181,7 @@ class DoclingServeParser:
         base_url: str,
         *,
         page_window: int = 20,
+        ocr_preset: str = "",
         ocr_lang: list[str] | None = None,
         timeout_sec: float = 900.0,
         http_timeout_sec: float = 60.0,
@@ -190,6 +191,7 @@ class DoclingServeParser:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.page_window = page_window
+        self.ocr_preset = ocr_preset
         self.ocr_lang = list(ocr_lang or [])
         self.timeout_sec = timeout_sec
         self.http_timeout_sec = http_timeout_sec
@@ -238,7 +240,12 @@ class DoclingServeParser:
                 "errors": errors,
                 "windows": len(windows),
                 "elapsed_sec": round(time.monotonic() - started, 1),
-                "options": {"do_ocr": True, "ocr_lang": self.ocr_lang, "page_window": self.page_window},
+                "options": {
+                    "do_ocr": True,
+                    "ocr_preset": self.ocr_preset,
+                    "ocr_lang": self.ocr_lang,
+                    "page_window": self.page_window,
+                },
             },
         )
 
@@ -251,7 +258,9 @@ class DoclingServeParser:
             "image_export_mode": "embedded",
             "do_ocr": "true",
         }
-        # 未指定ならサーバ既定のエンジン・言語に任せる（specs/003-ingestion/design.md §11）
+        # エンジン・言語は設定で名指しする。空ならサーバ既定（auto）に任せる（specs/003 R43・design.md §11）
+        if self.ocr_preset:
+            form["ocr_preset"] = self.ocr_preset
         if self.ocr_lang:
             form["ocr_lang"] = list(self.ocr_lang)
         if window:

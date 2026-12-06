@@ -41,9 +41,11 @@ class Settings(BaseSettings):
     storage_dir: str = "./.data/storage"
     docling_url: str = ""
     docling_page_window: int = 20
-    # 空なら docling-serve の既定（RapidOCR・PP-OCRv5 多言語。日本語も読める）。
-    # RapidOCR は 1 言語のみ（例 "iso:ja"）。"ja,en" のような複数指定は変換が失敗する
-    docling_ocr_lang: str = ""
+    # OCR のエンジン（docling-serve の ocr_preset）と言語（specs/003 R43）。空ならサーバ既定（auto）。
+    # 名指しするのは、サーバに入っているエンジンが変わっても結果が黙って変わらないため。
+    # RapidOCR は 1 言語のみ（"iso:ja" は英字・型番も読む）。"ja,en" や "ja" は変換が失敗する
+    docling_ocr_preset: str = "rapidocr"
+    docling_ocr_lang: str = "iso:ja"
     docling_timeout_sec: float = 900.0
     upload_max_mb: int = 200
     chunk_max_tokens: int = 512

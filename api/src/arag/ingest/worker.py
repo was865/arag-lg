@@ -166,6 +166,7 @@ def build_deps(settings: Settings) -> IngestDeps:
         docling=DoclingServeParser(
             settings.docling_url,
             page_window=settings.docling_page_window,
+            ocr_preset=settings.docling_ocr_preset,
             ocr_lang=[x.strip() for x in settings.docling_ocr_lang.split(",") if x.strip()],
             timeout_sec=settings.docling_timeout_sec,
             http_timeout_sec=settings.http_timeout_sec,

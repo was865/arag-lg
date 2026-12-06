@@ -145,7 +145,8 @@ arq は redis-py < 6 に固定されており Redis 8 用クライアントと�
 | `ARAG_STORAGE_DIR` | `/data/storage` | LocalStorage の root |
 | `ARAG_DOCLING_URL` | 空 | docling-serve。空なら PDF 等の入庫はエラー（テキスト系のみ可） |
 | `ARAG_DOCLING_PAGE_WINDOW` | `20` | R15 |
-| `ARAG_DOCLING_OCR_LANG` | （空） | 空ならサーバ既定（RapidOCR）。指定は 1 言語のみ |
+| `ARAG_DOCLING_OCR_PRESET` | `rapidocr` | OCR のエンジン（docling-serve の `ocr_preset`）。空ならサーバ既定（auto）。R43 |
+| `ARAG_DOCLING_OCR_LANG` | `iso:ja` | OCR の言語。1 言語のみ（`ja,en`・`ja` は失敗）。空ならサーバ既定。R43 |
 | `ARAG_UPLOAD_MAX_MB` | `200` | R11 |
 | `ARAG_CHUNK_MAX_TOKENS` / `ARAG_SECTION_MAX_TOKENS` / `ARAG_SECTION_LEVEL` | `512` / `2000` / `2` | R17 |
 | `ARAG_EMBED_TOKENIZER` | `BAAI/bge-m3` | トークン数の計測 |
@@ -187,7 +188,7 @@ arq は redis-py < 6 に固定されており Redis 8 用クライアントと�
 |---|---|---|
 | 表の直列化 | 子チャンクの表は Markdown（`MarkdownTableSerializer`）。分割時はヘッダ行を各片に繰り返す | 既定の triplet 形式（「A, 値 = 1」）は分割片のヘッダが崩れ、引用表示でも読みにくい |
 | スライド・シート | `DoclingDocument.filter(page_nrs=…)` で 1 枚ずつ切る | `merge_peers` が見出しの無い枚をまたいで結合するため |
-| 日本語 OCR | docling-serve の既定（`ocr_preset=auto` → RapidOCR、PP-OCRv5）に任せ、`ocr_lang` は送らない。`ARAG_DOCLING_OCR_LANG` で 1 言語だけ指定可（例 `iso:ja`） | 評価 PDF 2 件の 1 頁目を 145dpi 画像化し `force_ocr` で比較：テキスト層との一致率 0.95（既定・`iso:ja` とも同じ）。`ocr_lang=ja,en` は RapidOCR が 1 言語のみのため変換失敗。EasyOCR は v1.38.2 イメージで失敗、Tesseract は jpn 未同梱 |
+| 日本語 OCR | RapidOCR を名指しする（`ocr_preset=rapidocr`・`ocr_lang=iso:ja`、R43。2026-12-07 に auto から改めた: 解析サービスの OCR エンジンが増えると auto の選ぶものが黙って変わるため。Mac の local-inference に onnxruntime が入り名指しが通るようになった。ONNX 版と torch 版は同じ重み PP-OCRv6 small で、走査の頁の出力は同じ、6 頁で 11.7 秒 → 7.0 秒。`iso:ja` と言語の指定なしも同じ出力）。以前は docling-serve の既定（`ocr_preset=auto` → RapidOCR）に任せていた | 評価 PDF 2 件の 1 頁目を 145dpi 画像化し `force_ocr` で比較：テキスト層との一致率 0.95（既定・`iso:ja` とも同じ）。`ocr_lang=ja,en` は RapidOCR が 1 言語のみのため変換失敗。EasyOCR は v1.38.2 イメージで失敗、Tesseract は jpn 未同梱 |
 | ページをまたぐ表 | チャンク化の前に、続きの表（直前が表・次ページ開始・列数同じ・列ヘッダ／キャプション無し）を前の表へ結合（`merge_continued_tables`、chunker v2） | docling は改ページで表を分け、続きの先頭データ行がヘッダ扱いになる（評価 PDF 04） |
 | アーカイブ | 閲覧・書込は変えず、Qdrant payload の `kb_ids` / `document_ids` から外す（検索対象外） | 旧版と同じ意味。切替時に payload を同期する |
 | 権限外の応答 | 閲覧不可は 404、閲覧可だが書込不可は 403 | 閲覧できる KB の存在は秘匿の対象ではない |

@@ -16,7 +16,7 @@
 ```
 { "version": 1, "parser": "docling-serve@1.38.2",
   "docling": { "statuses": ["success"], "errors": [], "windows": 3, "elapsed_sec": 41.2,
-               "options": {"do_ocr": true, "ocr_lang": [], "page_window": 20} } | null,
+               "options": {"do_ocr": true, "ocr_preset": "rapidocr", "ocr_lang": ["iso:ja"], "page_window": 20} } | null,
   "totals": { "pages": 12, "texts": 340, "tables": 4, "pictures": 6, "chars": 18230, "chunks": 58 },
   "pages": [ { "page": 1, "items": 31, "chars": 1200, "tables": 0, "pictures": 1, "chunks": 5 } ],
   "warnings": [ { "code": "image_only_page", "severity": "warn", "page": 7, "message": "…" } ] }

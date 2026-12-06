@@ -120,7 +120,14 @@ class FakeDocling:
         if path == "/v1/convert/file/async":
             body = req.content.decode("latin-1")
             pr = [int(x) for x in _form_values(body, "page_range")]
-            self.requests.append({"page_range": pr, "ocr_lang": _form_values(body, "ocr_lang"), "body": body})
+            self.requests.append(
+                {
+                    "page_range": pr,
+                    "ocr_preset": _form_values(body, "ocr_preset"),
+                    "ocr_lang": _form_values(body, "ocr_lang"),
+                    "body": body,
+                }
+            )
             tid = f"t{len(self._tasks)}"
             self._tasks[tid] = (pr[0], pr[1]) if pr else (1, 1)
             return httpx.Response(200, json={"task_id": tid, "task_status": "pending"})
@@ -171,7 +178,8 @@ async def test_docling_windows_and_merge(tmp_path: Path) -> None:
 
     r = await _parser(fake, page_window=2).parse(_pdf(tmp_path, 5), "規程.pdf", "pdf", on_progress)
     assert [q["page_range"] for q in fake.requests] == [[1, 2], [3, 4], [5, 5]]
-    assert fake.requests[0]["ocr_lang"] == []  # 既定はサーバ任せ（送らない）
+    assert fake.requests[0]["ocr_lang"] == []  # 解析器の既定はサーバ任せ（送らない）
+    assert fake.requests[0]["ocr_preset"] == []
     assert r.page_count == 5
     assert sorted(r.doc.pages) == [1, 2, 3, 4, 5]
     assert [t.text for t in r.doc.texts] == ["p1", "p2", "p3", "p4", "p5"]
@@ -215,8 +223,18 @@ async def test_docling_connection_error(tmp_path: Path) -> None:
 
 async def test_docling_ocr_lang_when_configured(tmp_path: Path) -> None:
     fake = FakeDocling()
-    await _parser(fake, ocr_lang=["iso:ja"]).parse(_pdf(tmp_path, 1), "a.pdf", "pdf")
+    await _parser(fake, ocr_preset="rapidocr", ocr_lang=["iso:ja"]).parse(_pdf(tmp_path, 1), "a.pdf", "pdf")
+    assert fake.requests[0]["ocr_preset"] == ["rapidocr"]  # R43: エンジンを名指しする
     assert fake.requests[0]["ocr_lang"] == ["iso:ja"]
+
+
+def test_ocr_defaults_name_rapidocr_and_one_language() -> None:
+    """R43: 既定は RapidOCR を名指しし、言語は 1 つ（RapidOCR は ja,en を受けない）。"""
+    from arag.settings import Settings
+
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.docling_ocr_preset == "rapidocr"
+    assert s.docling_ocr_lang == "iso:ja"
 
 
 async def test_docling_meta_records_status_and_options(tmp_path: Path) -> None:
@@ -224,7 +242,7 @@ async def test_docling_meta_records_status_and_options(tmp_path: Path) -> None:
     assert r.meta is not None
     assert r.meta["statuses"] == ["success", "success"] and r.meta["errors"] == []
     assert r.meta["windows"] == 2 and r.meta["elapsed_sec"] >= 0
-    assert r.meta["options"] == {"do_ocr": True, "ocr_lang": [], "page_window": 2}
+    assert r.meta["options"] == {"do_ocr": True, "ocr_preset": "", "ocr_lang": [], "page_window": 2}
 
 
 async def test_docling_partial_success_is_kept_with_errors(tmp_path: Path) -> None:
