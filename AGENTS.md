@@ -15,7 +15,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 | `eval/` | 評価の題と資料（`suites/`・`assets/`）、比較する構成（`variants.yaml`） |
 | `mock/systems/` | 評価用の模擬の社内システム（ERP・保全・名簿・課題）を MCP サーバとして出す（`specs/032`、uv の別プロジェクト。`make up-mock`） |
 | `compose.yaml` / `compose.gpu.yaml` | 開発機（Mac）の全体 / GPU 機（Windows + RTX 4090）の推論（控え） |
-| `~/Documents/projects/local-inference` | 別のリポジトリ。Mac の推論（入口 llama-swap :8090・docling-serve :5001、launchd）。ARag の名前を入れない（`specs/041`） |
+| `~/dev/local-inference` | 別のリポジトリ。Mac の推論（入口 llama-swap :8090・docling-serve :5001、launchd）。ARag の名前を入れない（`specs/041`） |
 
 旧プロジェクト `/Users/ansen/Documents/Projects/playground/a-rag` は参照専用（変更禁止）。
 
