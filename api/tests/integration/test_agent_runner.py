@@ -414,8 +414,8 @@ async def test_followups_are_made_after_the_answer_and_saved(
         {"question": "停止の判断は誰がする？", "reason": "no_evidence", "evidence": "工場長が判断"}
     ]
     assert "model" in step["input"]
-    # 打ち切りの秒数は 5 秒（ARAG_FOLLOWUPS_TIMEOUT_SEC、specs/028 T25）
-    assert step["input"]["timeout_sec"] == 5.0
+    # 打ち切りの秒数は 10 秒（ARAG_FOLLOWUPS_TIMEOUT_SEC、specs/028 T25・045 R13）
+    assert step["input"]["timeout_sec"] == 10.0
     # 検索に出た資料の抜粋を <資料> で囲んで渡し、件数と字数を記録する（T6b）
     human = utility.calls[-1][-1].text
     assert "規程.pdf" in human and "<資料>" in human and "MX-17 は即時停止を推奨する" in human

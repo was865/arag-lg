@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from langchain.tools import ToolRuntime
+from langchain_core.messages import AIMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -78,6 +79,7 @@ async def prepare(
     max_rows: int,
     max_chars: int,
     held: Sequence[HeldTool] = (),
+    max_parallel: int = 10,
 ) -> McpRun:
     """このターンで使えるツールを決める: 利用者の設定（R14）・使える範囲（R10）・死活（R17）。
 
@@ -92,6 +94,7 @@ async def prepare(
         max_calls=max_calls,
         max_rows=max_rows,
         max_chars=max_chars,
+        max_parallel=max_parallel,
     )
     if use_systems:
         for h in held:
@@ -209,30 +212,91 @@ def build_tool(spec: ToolSpec) -> BaseTool:
     desc = f"［社内システム: {label}］{spec.description}".strip()
 
     async def _run(runtime: ToolRuntime[RunContext], **args: Any) -> str:
-        return await invoke(runtime.context, runtime.stream_writer, runtime.tool_call_id or "", spec, args)
+        cid = runtime.tool_call_id or ""
+        return await invoke(
+            runtime.context, runtime.stream_writer, cid, spec, args, round_of(runtime.state, cid)
+        )
 
     schema = dict(spec.input_schema or {"type": "object", "properties": {}})
     return StructuredTool(name=name, description=desc[:1024], args_schema=schema, coroutine=_run)
 
 
-async def invoke(ctx: RunContext, emit: Any, call_id: str, spec: ToolSpec, args: dict[str, Any]) -> str:
+def round_of(state: Any, call_id: str) -> str:
+    """呼び出しを出したモデルの応答の ID（並べて呼んだ分を 1 回と数える。specs/045 R1）。"""
+    msgs = state.get("messages", []) if isinstance(state, dict) else getattr(state, "messages", [])
+    for msg in reversed(msgs or []):
+        if isinstance(msg, AIMessage) and any(tc.get("id") == call_id for tc in msg.tool_calls):
+            return msg.id or call_id
+    return call_id
+
+
+LIMIT_NOTE = (
+    "呼べなかった値（{tool} {args}）は、回答に「確かめられなかった」と書いてください。"
+    "文書の値を今の値として書かないでください（文書の値は、文書名と時点を付けて別に添えてかまいません）。"
+)
+
+
+def _blocked(
+    emit: Any, m: McpRun, call_id: str, spec: ToolSpec, args: dict[str, Any], why: str, msg: str
+) -> str:
+    """上限で呼ばなかった呼び出しを記録し、呼べなかったことをモデルに伝える（specs/045 R2）。"""
+    label, server = spec.server.label, spec.server.name
+    m.blocked.append({"tool": spec.name, "args": args})
+    m.blocked_ids.add(call_id)
+    record_system(
+        emit,
+        f"system-mcp_limit-{call_id}",
+        "mcp_limit",
+        "社内システムの呼び出しの上限",
+        f"{why}ので「{label}」を呼ばなかった",
+        input={
+            "server": server,
+            "tool": spec.name,
+            "args": args,
+            "max_calls": m.max_calls,
+            "max_parallel": m.max_parallel,
+        },
+    )
+    return msg + LIMIT_NOTE.format(tool=spec.name, args=_args_text(args) or "（引数なし）")
+
+
+async def invoke(
+    ctx: RunContext,
+    emit: Any,
+    call_id: str,
+    spec: ToolSpec,
+    args: dict[str, Any],
+    round_id: str | None = None,
+) -> str:
     m = ctx.mcp
     label, server = spec.server.label, spec.server.name
     if m is None or spec.agent_name not in m.usable:
         return f"社内システム「{label}」はこのターンでは使えません。文書で答えられる部分を答えてください。"
-    if m.calls >= m.max_calls:
-        record_system(
+    rid = round_id or call_id
+    if rid not in m.rounds and m.exhausted:
+        return _blocked(
             emit,
-            f"system-mcp_limit-{call_id}",
-            "mcp_limit",
-            "社内システムの呼び出しの上限",
-            f"このターンの上限（{m.max_calls} 回）に達したので「{label}」を呼ばなかった",
-            input={"server": server, "tool": spec.name, "args": args, "max_calls": m.max_calls},
+            m,
+            call_id,
+            spec,
+            args,
+            f"このターンの上限（{m.max_calls} 回の問い合わせ）に達した",
+            f"社内システムへの問い合わせは、このターンの上限"
+            f"（{m.max_calls} 回。並べて呼んだ分は 1 回）に達しました。"
+            "これまでの結果と文書で答えてください。",
         )
-        return (
-            f"社内システムの呼び出しはこのターンの上限（{m.max_calls} 回）に達しました。"
-            "これまでの結果と文書で答えてください。"
+    if m.rounds.get(rid, 0) >= m.max_parallel:
+        return _blocked(
+            emit,
+            m,
+            call_id,
+            spec,
+            args,
+            f"1 回に並べて呼べる件数（{m.max_parallel} 件）を超えた",
+            f"社内システムを 1 回に並べて呼べるのは {m.max_parallel} 件までです。"
+            "複数の値は 1 回の呼び出しでまとめて聞いてください（ツールの説明を見る）。",
         )
+    m.rounds[rid] = m.rounds.get(rid, 0) + 1
     m.calls += 1
     ctx.stats.mcp_calls += 1
     ep = spec.server.endpoint(m.box)

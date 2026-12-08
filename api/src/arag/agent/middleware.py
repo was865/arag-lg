@@ -854,6 +854,10 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
                 name=name,
                 status="error",
             )
+        if spec is not None and ctx.mcp is not None and cid in ctx.mcp.blocked_ids:
+            # 上限で呼ばなかった呼び出しは「呼んだ」に数えない（次に同じ引数で呼んでも重複にしない。
+            # 失敗した呼び出しは数えたまま: 同じ引数で呼び直しても同じく失敗する。specs/045 R4）
+            ctx.tool_seen.discard(key)
         tm = result if isinstance(result, ToolMessage) else _command_tool_message(result)
         text = tm.text if tm is not None else ""
         out = ToolOutput.from_artifact(text, tm.artifact if tm is not None else None)

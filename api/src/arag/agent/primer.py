@@ -296,8 +296,10 @@ async def _search(
     query: str,
     role: str,
     scope: tuple[list[str], list[str]] | None = None,
+    asked: str = "",
 ) -> ToolOutput:
-    """scope は（文書 ID, 文書名）。「さっきの資料」のとき、前のターンで引用した文書に絞る。"""
+    """scope は（文書 ID, 文書名）。「さっきの資料」のとき、前のターンで引用した文書に絞る。
+    asked は利用者の質問（今の値を問うかを見る）。"""
     sid = f"primer-{index}"
     label, purpose = ROLES[role]
     if scope and scope[0]:
@@ -316,20 +318,31 @@ async def _search(
     )
     ctx.stats.primer_searches += 1
     how = "search"
+    # 今の値を問う質問で社内システムを使えるなら、関連の低い検索を書き換えない（specs/045 R12）
+    rewrite = not (
+        ctx.mcp is not None and ctx.mcp.usable and asks_current(asked or ctx.user_question or ctx.question)
+    )
     try:
         if scope and scope[0]:
             read = await _read_scoped(ctx, emit, sid, scope) if len(scope[0]) == 1 else None
             if read is not None:
                 out, how = read, "read"
             else:
-                out = await op_search(ctx, emit, sid, query, document_ids=scope[0])
+                out = await op_search(ctx, emit, sid, query, document_ids=scope[0], rewrite=rewrite)
             if how != "read" and _weak(out):
                 # 絞った範囲に答えが無いときは、範囲を外して探し直す（記録に残る）
                 out = await op_search(
-                    ctx, emit, sid, query, step_tag="all", label="範囲を外して再検索", running="再検索中"
+                    ctx,
+                    emit,
+                    sid,
+                    query,
+                    step_tag="all",
+                    label="範囲を外して再検索",
+                    running="再検索中",
+                    rewrite=rewrite,
                 )
         else:
-            out = await op_search(ctx, emit, sid, query)
+            out = await op_search(ctx, emit, sid, query, rewrite=rewrite)
     except Exception as e:
         ctx.stats.tool_errors += 1
         clock.done("失敗しました", {"error": str(e)[:300]}, error=True)
@@ -485,7 +498,8 @@ async def understand_node(state: dict[str, Any], runtime: Runtime[RunContext]) -
     if first_turn:
         # 質問文での検索は整理を待たずに始める（待ち時間を増やさない）
         u, text = await asyncio.gather(
-            understand(ctx.utility_model, history, question), _search(ctx, emit, 1, question, "question")
+            understand(ctx.utility_model, history, question),
+            _search(ctx, emit, 1, question, "question", asked=question),
         )
         finish(u)
         ctx.primer_texts = [text]
@@ -543,10 +557,11 @@ async def primer_search_node(state: dict[str, Any], runtime: Runtime[RunContext]
     if extra := u["extra"]:
         start = u["start"]
         scope = (u["scope"]["ids"], u["scope"]["names"])
-        jobs = [_search(ctx, emit, start + i, q, "understood", scope) for i, q in enumerate(extra)]
+        asked = u.get("question", "")
+        jobs = [_search(ctx, emit, start + i, q, "understood", scope, asked) for i, q in enumerate(extra)]
         # 絞ったときも、絞らない普通の検索を足す。「この資料と新版の違い」のように、前の文書だけでは足りない
         jobs += [
-            _search(ctx, emit, start + len(extra) + i, q, "understood")
+            _search(ctx, emit, start + len(extra) + i, q, "understood", asked=asked)
             for i, q in enumerate(u.get("plain") or [])
         ]
         texts += await asyncio.gather(*jobs)

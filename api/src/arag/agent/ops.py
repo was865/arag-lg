@@ -351,8 +351,12 @@ async def op_search(
     label: str = "検索",
     running: str = "検索中",
     next_on_empty: str | None = None,
+    rewrite: bool = True,
 ) -> ToolOutput:
-    """step_tag は同じ呼び出しで 2 回検索するときのステップ ID の区別（親は call_id のまま）。"""
+    """step_tag は同じ呼び出しで 2 回検索するときのステップ ID の区別（親は call_id のまま）。
+
+    rewrite=False なら、関連が低くてもクエリを書き換えない（今の値は社内システムで確かめる。specs/045 R12）。
+    """
     sid = f"{call_id}:{step_tag}" if step_tag else call_id
     docs, unknown = _doc_ids_for_search(ctx, document_ids)
     base: dict[str, Any] = {
@@ -391,9 +395,18 @@ async def op_search(
     else:
         clock.done(f"{len(res.hits)} 件（最高スコア {_best(res):.2f}）", _hits_output(res))
     used = query
+    if not rewrite and ctx.cfg.max_retrieve_retries and _is_low(ctx, res, mode):
+        record_system(
+            emit,
+            f"system-rewrite-skipped-{sid}",
+            "rewrite_skipped",
+            "クエリの書き換えを省いた",
+            "今の値を問う質問なので、関連の低い検索のクエリを書き換えず、値は社内システムで確かめる",
+            input={"query": query, "best": round(_best(res), 3), "threshold": ctx.cfg.grade_threshold},
+        )
     # 関連度による再検索（R17）。rerank が効いていないとき（縮退）はスコアが比較できないので行わない
     tries = 0
-    while tries < ctx.cfg.max_retrieve_retries and _is_low(ctx, res, mode):
+    while rewrite and tries < ctx.cfg.max_retrieve_retries and _is_low(ctx, res, mode):
         tries += 1
         rw = StepClock(
             emit,

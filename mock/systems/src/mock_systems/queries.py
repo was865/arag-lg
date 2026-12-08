@@ -3,6 +3,7 @@
 どの関数も (読み取り専用の接続, 利用者の身元, 引数) → 結果の dict。権限で列・行を絞るのはここ（R4・R13）。
 """
 
+import re
 import sqlite3
 from typing import Any
 
@@ -55,6 +56,19 @@ def _match_parts(con: sqlite3.Connection, term: str) -> list[sqlite3.Row]:
     )
 
 
+def _parts_for(con: sqlite3.Connection, term: str) -> list[sqlite3.Row]:
+    """空なら全部品。語のままで当たらなければ、カンマ・空白で分けた語のどれかに当たる部品（specs/045 R3）。"""
+    if not term.strip():
+        return list(con.execute("SELECT * FROM parts ORDER BY part_no"))
+    if rows := _match_parts(con, term):
+        return rows
+    found: dict[str, sqlite3.Row] = {}
+    for word in re.split(r"[,、，\s]+", term.strip()):
+        if word:
+            found.update({r["part_no"]: r for r in _match_parts(con, word)})
+    return [found[k] for k in sorted(found)]
+
+
 def find_parts(con: sqlite3.Connection, ident: Identity, term: str) -> dict[str, Any]:
     rows = _match_parts(con, term) if term.strip() else list(con.execute("SELECT * FROM parts ORDER BY part_no"))
     return table(
@@ -70,10 +84,10 @@ def find_parts(con: sqlite3.Connection, ident: Identity, term: str) -> dict[str,
     )
 
 
-def get_stock(con: sqlite3.Connection, ident: Identity, part: str) -> dict[str, Any]:
+def get_stock(con: sqlite3.Connection, ident: Identity, part: str = "") -> dict[str, Any]:
     d = today().isoformat()
     rows = []
-    for p in _match_parts(con, part):
+    for p in _parts_for(con, part):
         qty = con.execute(
             "SELECT COALESCE(SUM(qty), 0) FROM stock_moves WHERE part_no = ? AND date <= ?", (p["part_no"], d)
         ).fetchone()[0]

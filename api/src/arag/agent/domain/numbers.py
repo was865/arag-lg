@@ -27,6 +27,16 @@ DERIVE_MAX_MATERIALS = 12
 DERIVE_SUM_TERMS = (2, 6)
 
 
+# 番号（P-1043・PO-2026-0433・HP-300）と時刻（13:51）の中の数字は数えない（specs/045 R7）
+_CODE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+(?:-[A-Za-z0-9]+)+")
+_TIME = re.compile(r"(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?![\d:])")
+
+
+def strip_codes(text: str) -> str:
+    """番号と時刻を空白に置き換える（数として拾わない）。"""
+    return _TIME.sub(" ", _CODE.sub(" ", text))
+
+
 def _canon(token: str) -> str | None:
     try:
         v = Decimal(token.replace(",", ""))
@@ -114,7 +124,7 @@ def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
     known: set[str] = set()
     for src in sources:
         known |= numbers_in(src, kanji=True)
-    body = _LIST_HEAD.sub("", _MARK.sub("", unicodedata.normalize("NFKC", answer)))
+    body = strip_codes(_LIST_HEAD.sub("", _MARK.sub("", unicodedata.normalize("NFKC", answer))))
     expanded = _expand_units(body)
     # 「1万8,400」は展開した数（18400）が照合先にあれば、部分（1・8,400）も確かめられたとみなす
     covered: set[str] = set()

@@ -53,6 +53,7 @@ from arag.agent.query_image import with_image_description
 from arag.agent.steps import Step, StepClock, record_system, tag_node
 from arag.agent.tools import ASK_USER, TOOLS
 from arag.logging import get_logger
+from arag.prompts import load_prompt
 
 log = get_logger("arag.agent.flow")
 
@@ -661,13 +662,16 @@ def build_investigate(
     fallback: BaseChatModel | None = None,
     model_label: str = "会話モデル",
     fallback_label: str = "代替モデル",
-    summarize_at_tokens: int = 12_000,
+    summarize_at_tokens: int = 24_000,
     extra_tools: list[Any] | None = None,
 ) -> Any:
     """調査のサブグラフ（create_agent。checkpointer は外側のものを使う）。"""
     middleware: list[Any] = [
         RecordedSummarization(
-            utility or model, trigger=("tokens", summarize_at_tokens), keep=("messages", 12)
+            utility or model,
+            trigger=("tokens", summarize_at_tokens),
+            keep=("messages", 12),
+            summary_prompt=load_prompt("agent_summarize"),
         ),
         AgentPolicyMiddleware(),
     ]

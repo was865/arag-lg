@@ -7383,13 +7383,10 @@
      "name": "system",
      "output": {
       "derived": [],
-      "unverified": [
-       "300",
-       "320"
-      ]
+      "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字のうち 300・320 が資料・計算結果に見当たらない"
+     "summary": "回答の数字 4 個を資料・計算結果と照合した（すべて確認）"
     },
     "type": "step"
    },

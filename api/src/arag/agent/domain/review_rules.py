@@ -195,9 +195,21 @@ class Draft:
         """社内システムを（失敗せずに）確かめたか。"""
         return any(r.mcp and r.ok for r in self.results)
 
+    @property
+    def exhausted(self) -> bool:
+        """社内システムの上限に達した（もう呼べないので、呼ぶよう差し戻さない。specs/045 R5）。"""
+        return bool(getattr(self.mcp, "exhausted", False))
+
     @cached_property
     def numbers(self) -> NumberCheck:
-        return check_numbers(self.answer, [*self.materials, *self.number_sources])
+        # 出典の台帳（社内システムの結果と取得の時点を含む）も照合先に入れる。
+        # 履歴の要約でツールの結果のメッセージが消えても照合できる（specs/045 R7）
+        ledger: list[str] = []
+        for c in self.registry.items():
+            ledger.append(c.text)
+            if c.record:
+                ledger.append(f"{c.record.get('basis') or ''} {c.record.get('fetched_at') or ''}")
+        return check_numbers(self.answer, [*self.materials, *ledger, *self.number_sources])
 
 
 def counts_from_documents(registry: CitationRegistry, answer: str) -> bool:
@@ -269,14 +281,14 @@ def _omitted(d: Draft) -> Found:
 
 def _current(d: Draft) -> Found:
     # 今の値を問われたのに、ある時点の文書だけで答えた（specs/032 R15）
-    if d.current and d.mcp is not None and d.mcp.usable and not d.checked:
+    if d.current and d.mcp is not None and d.mcp.usable and not d.checked and not d.exhausted:
         return "今の値を社内システムで確かめていない", current_note(d.mcp.down, review=True)
     return None
 
 
 def _system_missed(d: Draft) -> Found:
     # 複数のシステムにまたがる質問で、呼んでいないシステムにしか無い記録（内線など）を文書の値で答えた
-    if not (d.checked and d.mcp is not None and d.mcp.usable):
+    if not (d.checked and d.mcp is not None and d.mcp.usable) or d.exhausted:
         return None
     if missed := missed_systems(d.question, d.mcp, d.mcp_called):
         why = "・".join(f"{label}の {tool}（{term}）" for label, tool, term in missed) + "を確かめていない"
@@ -286,7 +298,7 @@ def _system_missed(d: Draft) -> Found:
 
 def _system_gap(d: Draft) -> Found:
     # 文書に無いと答えた（最初の検索が弱くても）: 社内システムに記録があるかもしれない（specs/032 R15）
-    if d.mcp is None or not d.mcp.usable or d.checked:
+    if d.mcp is None or not d.mcp.usable or d.checked or d.exhausted:
         return None
     if (m := GAP.search(d.answer)) and touches_systems(d.question, d.mcp):
         return m.group(0), SYSTEM_GAP_NOTE.format(catalog=d.mcp.catalog)

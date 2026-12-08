@@ -89,6 +89,8 @@ class RunnerDeps:
     citation_prune: bool = True
     # 評価の再現のために固定する「今日」（ARAG_TODAY）。None なら実際の日付
     today: date | None = None
+    # 履歴を要約する閾値（概算のトークン。ARAG_SUMMARIZE_AT_TOKENS、specs/045 R9）
+    summarize_at_tokens: int = 24_000
     # 深く調べるの予算（ARAG_DEEP_BUDGET_*、specs/039 R6）
     deep_budget: DeepBudget = field(default_factory=DeepBudget)
 
@@ -103,6 +105,7 @@ class RunnerDeps:
                 model_label=m.label or m.id,
                 fallback_label=m.fallback_label or "代替モデル",
                 checkpointer=self.checkpointer,
+                summarize_at_tokens=self.summarize_at_tokens,
                 extra_tools=[build_tool(t) for t in tools or []],
             )
         return self.agent_cache[key]
@@ -115,7 +118,10 @@ class McpDeps:
     identity_key: str
     box: SecretBox | None
     timeout_sec: float = 10.0
+    # 1 ターンで社内システムを呼べるモデルの応答の回数（並べて呼んだ分は 1 回。specs/045 R1）
     max_calls: int = 6
+    # 1 回の応答で並べて呼べる件数
+    max_parallel: int = 10
     # 深く調べるの 1 ターンの回数（全体の予算で止めるので広くとる。specs/039）
     deep_max_calls: int = 30
     max_rows: int = 50
@@ -273,6 +279,7 @@ async def execute_run(
                         health=deps.mcp.health,
                         timeout_sec=deps.mcp.timeout_sec,
                         max_calls=mcp_call_limit(deps.mcp, ctx.mode),
+                        max_parallel=deps.mcp.max_parallel,
                         max_rows=deps.mcp.max_rows,
                         max_chars=deps.mcp.max_chars,
                         held=await load_held(s),
@@ -1153,6 +1160,7 @@ async def main() -> None:
             image_reader=build_query_image_reader(settings),
             followups_timeout_sec=settings.followups_timeout_sec,
             citation_prune=settings.citation_prune,
+            summarize_at_tokens=settings.summarize_at_tokens,
             today=date.fromisoformat(settings.today) if settings.today else None,
             deep_budget=DeepBudget.clamped(
                 tokens=settings.deep_budget_tokens,
@@ -1164,6 +1172,7 @@ async def main() -> None:
                 box=SecretBox.from_setting(settings.secret_key.get_secret_value()),
                 timeout_sec=settings.mcp_timeout_sec,
                 max_calls=settings.mcp_max_calls,
+                max_parallel=settings.mcp_max_parallel,
                 deep_max_calls=settings.deep_mcp_max_calls,
                 max_rows=settings.mcp_max_rows,
                 max_chars=settings.mcp_max_chars,

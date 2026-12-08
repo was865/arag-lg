@@ -610,3 +610,84 @@ def test_deep_turns_get_their_own_system_call_limit() -> None:
     deps = McpDeps(identity_key="", box=None, max_calls=6, deep_max_calls=30)
     assert mcp_call_limit(deps, "guided") == 6
     assert mcp_call_limit(deps, "deep") == 30
+
+
+def parallel_calls(name: str, *parts: str) -> AIMessage:
+    """1 回の応答で並べて呼ぶ（specs/045 R1）。"""
+    return AIMessage(
+        content="",
+        tool_calls=[{"name": name, "args": {"part": p}, "id": f"call_{uuid.uuid4().hex[:8]}"} for p in parts],
+    )
+
+
+async def test_parallel_calls_count_as_one_round() -> None:
+    """並べて呼んだ分は上限の 1 回。1 回の応答の件数には上限がある（specs/045 R1・R2）。"""
+    with running() as (url, _):
+        t = spec(url)
+        model = FakeToolModel(
+            messages=script(
+                parallel_calls(t.agent_name, "A", "B", "C"),
+                parallel_calls(t.agent_name, "D", "E", "F", "G"),
+                AIMessage(content="x"),
+            )
+        )
+        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
+        m = mcp_run(t, max_calls=2)
+        m.max_parallel = 3
+        c = ctx(FakeSearch("x"), mcp=m)
+        state, custom = await run(agent, c, "在庫は？")
+    # 2 回の応答で 3 + 3 件を呼び、2 回目の 4 件のうち 1 件は 1 回の応答の上限で呼ばない
+    # （並行に動くので、どれが止まるかは決まらない）
+    assert m.calls == 6 and sorted(m.rounds.values()) == [3, 3]
+    limits = systems_all(custom, "mcp_limit")
+    assert len(limits) == 1 and limits[0]["input"]["args"]["part"] in {"D", "E", "F", "G"}
+    assert limits[0]["input"]["max_parallel"] == 3
+    blocked = next(
+        x for x in state["messages"] if isinstance(x, ToolMessage) and "確かめられなかった" in x.text
+    )
+    # 呼べなかった値を文書の値で埋めないよう伝える
+    assert "確かめられなかった" in blocked.text and "文書の値を今の値として書かない" in blocked.text
+    assert m.blocked == [{"tool": "get_stock", "args": limits[0]["input"]["args"]}]
+
+
+async def test_blocked_call_is_not_a_duplicate() -> None:
+    """上限で呼ばなかった呼び出しは「呼んだ」に数えない（specs/045 R4）。"""
+    with running() as (url, _):
+        t = spec(url)
+        model = FakeToolModel(
+            messages=script(
+                tool_call(t.agent_name, part="A"),
+                tool_call(t.agent_name, part="B"),
+                tool_call(t.agent_name, part="B"),
+                AIMessage(content="x"),
+            )
+        )
+        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
+        c = ctx(FakeSearch("x"), mcp=mcp_run(t, max_calls=1))
+        _, custom = await run(agent, c, "在庫は？")
+    # B は 2 回とも上限で止まる（2 回目を「同じ呼び出しの繰り返し」にしない）
+    assert len(systems_all(custom, "mcp_limit")) == 2
+    assert not any(
+        s["output"] and s["output"].get("skipped") == "duplicate" for s in steps_of(custom, t.agent_name)
+    )
+    assert c.mcp is not None and c.mcp.exhausted
+    assert not any(k.startswith(f"{t.agent_name}:") and "B" in k for k in c.tool_seen)
+
+
+async def test_current_question_does_not_rewrite_weak_primer_search() -> None:
+    """今の値を問う質問で社内システムを使えるなら、関連の低い最初の検索を書き換えない（specs/045 R12）。"""
+    from .agent_fakes import fake_hit
+
+    with running() as (url, _):
+        t = spec(url)
+        search = FakeSearch()
+        search.hits = [fake_hit("無関係な資料", score=0.01)]
+        model = FakeToolModel(
+            messages=script(tool_call(t.agent_name, part="SK-300"), AIMessage(content="15 個[2]"))
+        )
+        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
+        c = ctx(search, mcp=mcp_run(t))
+        _, custom = await run(agent, c, "SK-300 の在庫は今いくつ？")
+    assert "rewrite_skipped" in systems(custom)
+    assert not steps_of(custom, "rewrite_query")
+    assert len(search.requests) == 1

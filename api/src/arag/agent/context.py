@@ -196,11 +196,23 @@ class McpRun:
     removed: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     # 定義が変わって渡さなかったツール（サーバ名 → (表示名, ツール名の一覧)。specs/038 R18）
     held: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
+    # 呼んだ件数（並べて呼んだ分も 1 件ずつ）。上限（max_calls）は応答の回数で数える（specs/045 R1）
     calls: int = 0
+    # 社内システムを呼んだモデルの応答（ID → その応答で呼んだ件数）と、1 回の応答で呼べる件数
+    rounds: dict[str, int] = field(default_factory=dict)
+    max_parallel: int = 10
+    # 上限で呼ばなかった呼び出し（{tool, args}。R2）
+    blocked: list[dict[str, Any]] = field(default_factory=list)
+    blocked_ids: set[str] = field(default_factory=set)
     recorded: bool = False
     # 呼び出しで分かった死活を知らせる（サーバ名・理由（None なら応答あり）・ミリ秒）。
     # MCP サーバは生きていてもその先（Odoo）が止まっていることがあるので、ping だけに頼らない（specs/033 R19）
     on_health: Callable[[str, str | None, int], Awaitable[None]] | None = None
+
+    @property
+    def exhausted(self) -> bool:
+        """新しい応答では社内システムをもう呼べない（上限に達した。specs/045 R5）。"""
+        return len(self.rounds) >= self.max_calls
 
     @property
     def systems(self) -> list[str]:

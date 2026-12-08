@@ -147,12 +147,13 @@ def create(system: str, data_dir: Path) -> FastMCP:
             return _call(ctx, system, con, q.find_parts, term=term)
 
         @tool
-        def get_stock(ctx: Context[Any, Any, Any], part: str) -> dict[str, Any]:
+        def get_stock(ctx: Context[Any, Any, Any], part: str = "") -> dict[str, Any]:
             """部品の現在の在庫・発注点・発注点との比較・未入荷の発注数。今の在庫を問われたらこれを使う。
+            複数の部品は 1 回で聞く（カンマ区切り。空なら全部品）。
             単価は出さない（発注の仕入単価は list_purchase_orders）。
 
             Args:
-                part: 部品番号か名称の一部（例 "P-1042"、"SK-300"、"6309ZZ"）
+                part: 部品番号か名称の一部。複数はカンマ区切り、空なら全部品（例 "P-1042"、"SK-300, 6309ZZ"、""）
             """
             return _call(ctx, system, con, q.get_stock, part=part)
 

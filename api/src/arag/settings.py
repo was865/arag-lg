@@ -98,8 +98,10 @@ class Settings(BaseSettings):
     chat_models: list[dict[str, Any]] = []
     # 書き換え・要約用（目録の id。空なら会話モデルと同じ）
     utility_model: str = ""
-    # 続けて聞く候補の作成の打ち切り（秒。specs/028 T25）
-    followups_timeout_sec: float = 5.0
+    # 続けて聞く候補の作成の打ち切り（秒。specs/028 T25・045 R13）
+    followups_timeout_sec: float = 10.0
+    # 会話の履歴を要約する閾値（概算のトークン。導く流れ・深く調べる共通。specs/045 R9）
+    summarize_at_tokens: int = 24_000
     # 回答の文から、値を書いていない資料の引用番号を外す（specs/026 T31）
     citation_prune: bool = True
     # 画面で登録する API キーの暗号化鍵（Fernet。カンマ区切りで入れ替え。specs/013-llm-keys）
@@ -109,9 +111,11 @@ class Settings(BaseSettings):
     # 社内システム（MCP）に渡す利用者の身元（JWT）の署名鍵（specs/032 R13）。
     # 空なら identity 方式のサーバは使えない
     mcp_identity_key: SecretStr = SecretStr("")
-    # 社内システムのツール 1 回の待ち時間（秒）・1 ターンで呼べる回数・結果の切り詰め（R17・R19）
+    # 社内システムのツール 1 回の待ち時間（秒）・1 ターンで呼べる回数・結果の切り詰め（R17・R19）。
+    # 回数はモデルの応答で数え、1 回の応答で並べて呼べるのは mcp_max_parallel 件まで（specs/045 R1）
     mcp_timeout_sec: float = 10.0
     mcp_max_calls: int = 6
+    mcp_max_parallel: int = 10
     mcp_max_rows: int = 50
     mcp_max_chars: int = 8000
     run_concurrency: int = 8

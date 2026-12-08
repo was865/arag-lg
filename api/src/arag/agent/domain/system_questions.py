@@ -102,6 +102,16 @@ def system_missed_note(missed: list[tuple[str, str, str]]) -> str:
     return SYSTEM_MISSED_NOTE.format(items=items)
 
 
+# 質問に貼られた長い引用（「」・『』・```）。中の語は利用者の問いではない（specs/045 R11）
+PASTED_MIN_CHARS = 80
+_QUOTED = re.compile(r"「[^「」]*」|『[^『』]*』|```.*?```", re.DOTALL)
+
+
+def own_words(question: str) -> str:
+    """質問から、貼られた長い引用を除いた利用者の言葉。"""
+    return _QUOTED.sub(lambda m: "" if len(m.group(0)) >= PASTED_MIN_CHARS else m.group(0), question)
+
+
 def missed_systems(question: str, run: "McpRun", called: set[str]) -> list[tuple[str, str, str]]:
     """質問の語のうち、まだ呼んでいないツールでしか確かめられない語（システムの表示名・ツール名・語）。
 
@@ -116,7 +126,7 @@ def missed_systems(question: str, run: "McpRun", called: set[str]) -> list[tuple
         head = servers.get(t.server.name, t.server.description.lower())
         servers[t.server.name] = f"{head} {t.description.lower()}"
     # 部品番号・設備ID など数字を含む語は、ツールの説明の例に出てくるだけなので数えない
-    terms: list[str] = [w for w in _TERMS.findall(question) if not any(c.isdigit() for c in w)]
+    terms: list[str] = [w for w in _TERMS.findall(own_words(question)) if not any(c.isdigit() for c in w)]
 
     def unique(own: str, others: list[str]) -> str | None:
         for term in terms:

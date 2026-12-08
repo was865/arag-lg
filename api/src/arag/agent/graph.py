@@ -22,7 +22,7 @@ def build_agent(
     model_label: str = "会話モデル",
     fallback_label: str = "代替モデル",
     checkpointer: BaseCheckpointSaver[Any] | None = None,
-    summarize_at_tokens: int = 12_000,
+    summarize_at_tokens: int = 24_000,
     extra_tools: list[BaseTool] | None = None,
 ) -> Any:
     """extra_tools は社内システム（MCP）のツール（specs/032）。利用者ごとの絞り込みは middleware が行う。"""
@@ -33,7 +33,8 @@ def build_agent(
         "fallback_label": fallback_label,
         "extra_tools": extra_tools,
     }
+    # 要約の閾値は導く流れも深く調べるも同じ（概算のトークン。日本語は実際より少なく数えるので、
+    # 文脈 128k のモデルでも 2 倍にはしない。specs/045 R9）
     investigate = build_investigate(model, summarize_at_tokens=summarize_at_tokens, **common)
-    # 深く調べるは文脈を長く使う（要約の閾値を導く流れの 2 倍に。specs/039 design）
-    explore = build_explore(model, summarize_at_tokens=summarize_at_tokens * 2, **common)
+    explore = build_explore(model, summarize_at_tokens=summarize_at_tokens, **common)
     return build_graph(investigate, explore, checkpointer=checkpointer)
