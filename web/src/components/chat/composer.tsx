@@ -7,7 +7,8 @@ import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { ScopePicker } from "@/components/chat/scope-picker";
 import { ComposerCaret, composerToolBtn } from "@/components/chat/composer-classes";
-import { SystemsChip } from "@/components/chat/systems-chip";
+import { SystemsChip, SystemsChipView } from "@/components/chat/systems-chip";
+import type { SystemStatus } from "@/lib/chat/api";
 import { DeepToggle } from "@/components/chat/deep";
 import { Popover, PopoverContent, PopoverTrigger, PopoverOption } from "@/components/ui/popover";
 import { AttachmentTray } from "@/components/uploads/uploads";
@@ -89,6 +90,8 @@ interface Props {
   onPickImage?: (f: File) => void;
   onRemoveImage?: () => void;
   /** 「深く調べる」の切り替え（specs/039 R2）。onDeepChange 未指定なら出さない。 */
+  /** 見本（/dev/ui）用: 渡すと社内システムの状態を API から読まず、これを出す。 */
+  systems?: SystemStatus[];
   deep?: boolean;
   onDeepChange?: (v: boolean) => void;
 }
@@ -122,6 +125,7 @@ export function Composer({
   imageBusy = false,
   onPickImage,
   onRemoveImage,
+  systems,
   deep = false,
   onDeepChange,
 }: Props) {
@@ -142,10 +146,9 @@ export function Composer({
       disabled={running}
       className={cn(
         composerToolBtn,
-        "shrink data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw]",
+        "min-w-0 shrink data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw] max-md:text-caption",
       )}
     >
-      <Icon name="brain" size={13} className="shrink-0" />
       <span className="min-w-0 truncate">{model.label}</span>
       <ComposerCaret />
     </button>
@@ -353,7 +356,7 @@ export function Composer({
             </>
           )}
           {/* 社内システム: 検索範囲の隣（どこから答えを探すか）。押すと 1 件ずつの状態 */}
-          <SystemsChip running={running} />
+          {systems ? <SystemsChipView systems={systems} /> : <SystemsChip running={running} />}
           {/* 书式ヒント（空白态・agents）: 識別码アイコン + 対応する入力種別。 */}
           {showLeadingHint && (
             <span className="inline-flex h-7 min-w-0 shrink items-center gap-1.5 rounded-control px-2 text-footnote font-medium text-muted-2 max-md:hidden">

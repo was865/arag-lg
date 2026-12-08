@@ -32,7 +32,7 @@ export function DeepToggle({
       onClick={() => onChange(!on)}
       data-testid="deep-toggle"
       className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border-0 px-2 text-footnote font-medium transition-colors max-md:h-8 disabled:opacity-45",
+        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border-0 px-2 text-footnote font-medium transition-colors max-md:h-8 max-md:px-1.5 disabled:opacity-45",
         on ? "bg-accent-soft text-accent" : "bg-transparent text-muted hover:bg-divider hover:text-fg",
         className,
       )}

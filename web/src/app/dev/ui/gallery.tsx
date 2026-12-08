@@ -28,6 +28,7 @@ import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { SystemsChipView } from "@/components/chat/systems-chip";
+import { Composer } from "@/components/chat/composer";
 import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
 import { changeViews } from "@/lib/chat/system-changes";
 import type { Source } from "@/lib/types";
@@ -503,6 +504,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </Card>
       </Block>
 
+      <Block title="入力欄（道具の行の釣り合い。specs/042 R5a）">
+        <ComposerSample />
+      </Block>
       <Block title="社内システムの札（入力欄の検索範囲の隣。押すと 1 件ずつの状態。specs/033 R19）">
         <SystemsChipSamples />
       </Block>
@@ -624,6 +628,33 @@ const chipSystems = (states: ("ok" | "slow" | "down")[]) =>
     ms: states[i] === "slow" ? 2400 : 40 + i * 5,
     checked_at: CHIP_AT,
   }));
+
+function ComposerSample() {
+  const [value, setValue] = useState("");
+  const [deep, setDeep] = useState(false);
+  const model = { id: "qwen4-35b-a3b", label: "Qwen4 35B A3B", tag: "", desc: "" };
+  const scope = { id: "all", label: "すべて", iconName: "folders" as const, sources: [] };
+  return (
+    <div data-testid="composer-sample" className="max-w-[960px]">
+      <Composer
+        value={value}
+        onChange={setValue}
+        onSubmit={() => {}}
+        onStop={() => {}}
+        model={model}
+        onChangeModel={() => {}}
+        running={false}
+        scope={scope}
+        onChangeScope={() => {}}
+        onPickImage={() => {}}
+        onRemoveImage={() => {}}
+        systems={chipSystems(["ok", "ok", "ok", "ok"])}
+        deep={deep}
+        onDeepChange={setDeep}
+      />
+    </div>
+  );
+}
 
 function SystemsChipSamples() {
   return (

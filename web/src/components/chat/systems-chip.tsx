@@ -7,7 +7,7 @@
  * 作った動きは出さない。使えるシステムが無ければ何も出さない。
  */
 import { useEffect, useState } from "react";
-import { ComposerCaret, composerToolBtn } from "@/components/chat/composer-classes";
+import { composerToolBtn } from "@/components/chat/composer-classes";
 import { Icon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/context";
@@ -90,7 +90,6 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
           ) : slow.length > 0 ? (
             <span className="whitespace-nowrap max-md:hidden">{interpolate(t.chat.systemsSlowCount, { n: String(slow.length) })}</span>
           ) : null}
-          <ComposerCaret />
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" title={t.chat.systemsHeading} className="w-[300px]">
