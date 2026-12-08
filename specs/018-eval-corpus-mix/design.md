@@ -12,7 +12,8 @@
   - PowerPoint: python-pptx（MIT）。棒グラフを 1 枚入れる
   - 文字のある PDF: reportlab（BSD）の CID フォント HeiseiKakuGo-W5。フォントは埋め込まない
   - 走査 PDF: Pillow で A4・150dpi の画像を描き、汚れ・わずかな傾き・ぼかし・赤い印影を加えて、画像だけの PDF にする。
-    日本語フォントの既定は macOS の Hiragino Sans GB とし、`ARAG_ASSET_FONT` で替えられるようにする
+    日本語フォントの既定は macOS のヒラギノ角ゴシック W3 とし、`ARAG_ASSET_FONT` で替えられるようにする。
+    以前の既定 Hiragino Sans GB は簡体字の字形で、OCR が「値」を「值」、「ハ」を「八」と読んだため替えた（2026-12-08）
 - これらのライブラリは `api/pyproject.toml` の依存グループ `assets` に入れ、本体の依存には入れない。
 
 ## 題（R3）

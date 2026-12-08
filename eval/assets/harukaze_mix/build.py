@@ -9,7 +9,7 @@ Word・Excel・PowerPoint・文字のある PDF・走査 PDF（画像だけ）�
 実行（リポジトリの直下で）:
     cd api && uv run --group assets python ../eval/assets/harukaze_mix/build.py
 
-走査 PDF の文字は日本語の TrueType で描く。既定は macOS の Hiragino Sans GB。
+走査 PDF の文字は日本語の TrueType で描く。既定は macOS のヒラギノ角ゴシック W3（日本語の字形）。
 別の環境では ARAG_ASSET_FONT に日本語を含むフォントのパスを渡す。
 """
 
@@ -37,7 +37,7 @@ from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 OUT = Path(__file__).resolve().parent / "docs"
-FONT_PATH = os.environ.get("ARAG_ASSET_FONT", "/System/Library/Fonts/Hiragino Sans GB.ttc")
+FONT_PATH = os.environ.get("ARAG_ASSET_FONT", "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc")
 COMPANY = "株式会社ハルカゼ精工"
 
 
