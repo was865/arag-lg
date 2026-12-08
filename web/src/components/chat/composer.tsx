@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { ScopePicker } from "@/components/chat/scope-picker";
-import { composerToolBtn } from "@/components/chat/composer-classes";
+import { ComposerCaret, composerToolBtn } from "@/components/chat/composer-classes";
 import { SystemsChip } from "@/components/chat/systems-chip";
 import { DeepToggle } from "@/components/chat/deep";
 import { Popover, PopoverContent, PopoverTrigger, PopoverOption } from "@/components/ui/popover";
@@ -140,12 +140,14 @@ export function Composer({
       type="button"
       onClick={hasInlineModelPicker ? undefined : onChangeModel}
       disabled={running}
-      className="inline-flex h-7 shrink items-center gap-1.5 whitespace-nowrap rounded-control border-0 bg-transparent px-2.5 text-footnote font-medium text-fg-2 hover:bg-divider hover:text-fg data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw] max-md:overflow-hidden max-md:text-ellipsis max-md:px-2 max-md:text-caption"
+      className={cn(
+        composerToolBtn,
+        "shrink data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw]",
+      )}
     >
-      {model.label}
-      <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden>
-        <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Icon name="brain" size={13} className="shrink-0" />
+      <span className="min-w-0 truncate">{model.label}</span>
+      <ComposerCaret />
     </button>
   );
 
@@ -345,9 +347,7 @@ export function Composer({
                     <Icon name={scope.iconName} size={13} />
                   </span>
                   <span className="max-md:max-w-[80px] max-md:truncate">{scope.label}</span>
-                  <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden>
-                    <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <ComposerCaret />
                 </button>
               </ScopePicker>
             </>

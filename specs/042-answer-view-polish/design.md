@@ -26,6 +26,7 @@
 
 - `systems-chip.tsx`: 札の要約を `systemsDownCount`「{n} 件停止」・`systemsSlowCount`「{n} 件遅い」にする（辞書 `chat.ts`）。title・aria-label は名前入りのまま。
 - `composer.tsx` のモデル名の前の点を外す（初めは `bg-muted-2` にしたが、状態の灯と紛れるので外した）。
+- R5a: `composer-classes.tsx` に `ComposerCaret`（▾）を置き、検索範囲・社内システム・モデルで使う。モデルの札は `composerToolBtn` に `brain` の図標。`systems-chip.tsx` の `Dot` に `halo`（既定 true）を足し、札では false。
 
 ### 朱をやめるもの（R6）
 

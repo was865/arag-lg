@@ -7,7 +7,7 @@
  * 作った動きは出さない。使えるシステムが無ければ何も出さない。
  */
 import { useEffect, useState } from "react";
-import { composerToolBtn } from "@/components/chat/composer-classes";
+import { ComposerCaret, composerToolBtn } from "@/components/chat/composer-classes";
 import { Icon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/context";
@@ -18,14 +18,16 @@ import { cn } from "@/lib/utils";
 
 const POLL_MS = 30_000;
 
-/** 状態の点。応答あり＝緑（接続中を示す淡い輪つき）、遅い＝琥珀、止まっている＝danger。色だけに頼らず、一覧では文字も添える。 */
-function Dot({ state }: { state: SystemStatus["state"] }) {
+/** 状態の点。応答あり＝緑、遅い＝琥珀、止まっている＝danger。色だけに頼らず、一覧では文字も添える。
+ *  一覧の点には接続中を示す淡い輪を付ける。入力欄の札では輪を付けない（ふだんの状態が欄でいちばん目立たないように）。 */
+function Dot({ state, halo = true }: { state: SystemStatus["state"]; halo?: boolean }) {
   return (
     <span
       aria-hidden
       className={cn(
         "inline-block h-2 w-2 shrink-0 rounded-full",
-        state === "ok" && "bg-ok shadow-[0_0_0_3px_color-mix(in_srgb,var(--ok)_22%,transparent)]",
+        state === "ok" && "bg-ok",
+        state === "ok" && halo && "shadow-[0_0_0_3px_color-mix(in_srgb,var(--ok)_22%,transparent)]",
         state === "slow" && "bg-warn",
         state === "down" && "bg-danger",
       )}
@@ -80,7 +82,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
         >
           <Icon name="database" size={13} />
           <span className="max-md:hidden">{t.chat.systemsLabel}</span>
-          <Dot state={worst} />
+          <Dot state={worst} halo={false} />
           <span className="tabular-nums">{systems.length}</span>
           {/* 札には数だけ（名前を並べると欄の釣り合いが崩れる。specs/042 R4）。名前は title と開いた一覧に */}
           {down.length > 0 ? (
@@ -88,6 +90,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
           ) : slow.length > 0 ? (
             <span className="whitespace-nowrap max-md:hidden">{interpolate(t.chat.systemsSlowCount, { n: String(slow.length) })}</span>
           ) : null}
+          <ComposerCaret />
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" title={t.chat.systemsHeading} className="w-[300px]">

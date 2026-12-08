@@ -5,6 +5,7 @@
 - [x] T1 危険色の値と検査（`globals.css`・`lib/palette.test.ts`）（R1）
 - [x] T2 `Seal` の `tone`（soft・solid）、本文の印と根拠カードの番号を soft に（R2・R3）
 - [x] T3 入力欄: 社内システムの札を「N 件停止」に、モデルの点を外す（R4・R5）
+- [x] T3a 入力欄の道具の見た目を揃える（R5a）
 - [x] T4 朱をやめるもの（R6）
 - [x] T5 見本 `/dev/ui`（R7）
 - [x] T6 3100 で両テーマを見る
