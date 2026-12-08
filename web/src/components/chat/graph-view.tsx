@@ -183,7 +183,8 @@ function Graph({ layout, views, flow, sent, durationMs, selected, onSelect, draw
                 cy={p.y}
                 r={R + 4}
                 strokeWidth={1.5}
-                className={cn("fill-none stroke-accent/45", v.current && "animate-breathe motion-reduce:animate-none")}
+                // SVG の transform は原点が図の左上になるので、拡縮する breathe ではなく明滅だけにする（輪が中心からずれない）
+                className={cn("fill-none stroke-accent/45", v.current && "animate-soft-pulse motion-reduce:animate-none")}
               />
             )}
             {v.passed ? (
