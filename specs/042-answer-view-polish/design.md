@@ -25,7 +25,7 @@
 ### 入力欄（R4・R5）
 
 - `systems-chip.tsx`: 札の要約を `systemsDownCount`「{n} 件停止」・`systemsSlowCount`「{n} 件遅い」にする（辞書 `chat.ts`）。title・aria-label は名前入りのまま。
-- `composer.tsx` のモデルの点を `bg-muted-2` にする。
+- `composer.tsx` のモデル名の前の点を外す（初めは `bg-muted-2` にしたが、状態の灯と紛れるので外した）。
 
 ### 朱をやめるもの（R6）
 

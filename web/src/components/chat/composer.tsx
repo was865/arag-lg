@@ -142,8 +142,6 @@ export function Composer({
       disabled={running}
       className="inline-flex h-7 shrink items-center gap-1.5 whitespace-nowrap rounded-control border-0 bg-transparent px-2.5 text-footnote font-medium text-fg-2 hover:bg-divider hover:text-fg data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw] max-md:overflow-hidden max-md:text-ellipsis max-md:px-2 max-md:text-caption"
     >
-      {/* 飾りの点。意味を持たないので朱にしない（specs/042 R5） */}
-      <span className="h-1.5 w-1.5 rounded-full bg-muted-2" />
       {model.label}
       <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden>
         <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
