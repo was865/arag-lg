@@ -16,3 +16,4 @@ eval/.reports/
 
 # Claude Code の個人設定
 .claude/settings.local.json
+specs/046-grounded-values/.out/
