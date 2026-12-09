@@ -1,3 +1,6 @@
+# 2026-12-09 から使っていない（GPU 機の推論は local-inference の win/。specs/047）。比べ直すときのために残す。
+# 起動すると :5001 が local-inference の解析と重なり、VRAM も足りなくなるので、先に local-inference を止める（win\li.ps1 down）。
+#
 # GPU 機（Windows + RTX 4090、Docker Desktop + WSL2）で推論サービスだけを起動する。
 #   docker compose -f compose.gpu.yaml up -d
 # Mac 側の .env で ARAG_TEI_EMBED_URL=http://<GPU機>:8081 / ARAG_TEI_RERANK_URL=http://<GPU機>:8084 を指定する。

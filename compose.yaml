@@ -51,6 +51,8 @@ services:
       ARAG_REDIS_URL: redis://redis:6379/0
       # 評価の再現用に「今日」を固定する（make up-mock-eval が runner に渡す。specs/043）。空なら実際の日付
       ARAG_TODAY: ${ARAG_TODAY:-}
+      # 社内システムの値を差し込みで書かせる（specs/046）。比べるときだけ false にする
+      ARAG_GROUNDED_VALUES: ${ARAG_GROUNDED_VALUES:-true}
       ARAG_TEI_EMBED_URL: ${ARAG_TEI_EMBED_URL:-}
       ARAG_TEI_RERANK_URL: ${ARAG_TEI_RERANK_URL:-}
       # 推論の部品（specs/016）: 自前（tei）か外部 API（openai / cohere 互換）かを選ぶ。例は .env.example
@@ -96,6 +98,9 @@ services:
       ARAG_RUN_CONCURRENCY: ${ARAG_RUN_CONCURRENCY:-8}
       ARAG_RATE_LIMIT_RUNS_PER_MIN: ${ARAG_RATE_LIMIT_RUNS_PER_MIN:-20}
       ARAG_MONTHLY_TOKEN_LIMIT: ${ARAG_MONTHLY_TOKEN_LIMIT:-0}
+    # 推論（local-inference）の置き場所を名前 inference で指す（specs/047）。既定はこの機械（Mac）、
+    # ARAG_INFERENCE_IP に GPU 機の番地を入れるとそちらへ（make infer-win / make infer-mac）
+    extra_hosts: &inference-host ["inference:${ARAG_INFERENCE_IP:-host-gateway}"]
     ports: ["${API_PORT:-8100}:8000"]
     volumes: [storage:/data/storage]
     depends_on:
@@ -116,6 +121,7 @@ services:
     build: ./api
     command: ["python", "-m", "arag.ingest.worker"]
     environment: *api-env
+    extra_hosts: *inference-host
     volumes: [storage:/data/storage, hf-cache:/data/hf]
     healthcheck: { disable: true }
     restart: on-failure:3
@@ -127,6 +133,7 @@ services:
     build: ./api
     command: ["python", "-m", "arag.agent.runner"]
     environment: *api-env
+    extra_hosts: *inference-host
     volumes: [storage:/data/storage, hf-cache:/data/hf]  # 質問に添えた画像を読む（specs/017）
     healthcheck: { disable: true }
     restart: on-failure:3

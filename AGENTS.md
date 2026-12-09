@@ -14,8 +14,8 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 | `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順。`docs/handoff.md` は着手時（2026-11-08）の計画で、歴史的な資料。`docs/handoff-macbook.md` は MacBook Pro（M5 Pro・48GB）へ移すときの引き継ぎ（2026-12-04） |
 | `eval/` | 評価の題と資料（`suites/`・`assets/`）、比較する構成（`variants.yaml`） |
 | `mock/systems/` | 評価用の模擬の社内システム（ERP・保全・名簿・課題）を MCP サーバとして出す（`specs/032`、uv の別プロジェクト。`make up-mock`） |
-| `compose.yaml` / `compose.gpu.yaml` | 開発機（Mac）の全体 / GPU 機（Windows + RTX 4090）の推論（控え） |
-| `~/dev/local-inference` | 別のリポジトリ。Mac の推論（入口 llama-swap :8090・docling-serve :5001、launchd）。ARag の名前を入れない（`specs/041`） |
+| `compose.yaml` / `compose.gpu.yaml` | 開発機（Mac）の全体 / GPU 機の旧い推論（TEI・Gemma。使っていない） |
+| `~/dev/local-inference` | 別のリポジトリ（`was865/local-inference`、private）。推論（入口 llama-swap :8090・docling-serve :5001）。Mac は launchd、GPU 機は `win/`。ARag の名前を入れない（`specs/041`・`047`） |
 
 旧プロジェクト `/Users/ansen/Documents/Projects/playground/a-rag` は参照専用（変更禁止）。
 
@@ -57,7 +57,7 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 - **ふだんは開発構成**（`compose.override.yaml`。素の `docker compose` が自動で読む）。ソースを容器に載せ、保存すると反映する: `web` は `next dev`、`api` は `--reload`、`runner`（エージェントの実行）・`worker`（入庫）は watchfiles で再起動（実行中の回答・入庫は切れる）。作り直し（`--build`）は依存を変えたときだけ。依存を変えたら `make up`（node_modules を作り直す）。
 - **本番の構成で確かめる**ときは `make up-prod`（`docker compose -f compose.yaml`。上書きを読まない）。build の失敗・表示の差・速さは開発構成では分からない。画面の大きな変更は push 前に一度ここで見る。CI の compose スモークもこの構成。戻すときは `make up`。
 - 実際の質問は **3100**（compose の `web`）で確かめる。プロキシ（`web/src/lib/api/proxy.ts`）が送信元を 3100 に限るので、ホストで別に開いた開発サーバ（3200 など）からは質問を送れない。
-- 推論（埋め込み・rerank・解析・会話のモデル）は Mac の local-inference で動かし（2026-12-05 から。`.env.example` の [D]）、容器からは `host.docker.internal:8090`（解析は `:5001`）で指す。GPU 機に戻す手順は `docs/operations.md` の 2.1。Mac では TEI を動かさない（CPU イメージが amd64 のみ）。
+- 推論（埋め込み・rerank・解析・会話のモデル）は local-inference で動かす（`.env.example` の [D]）。同じものが Mac と GPU 機の両方にあり、容器からは名前 `inference`（`:8090`・解析は `:5001`）で指す。向き先は `make infer`（見る）・`make infer-mac`・`make infer-win`（`.env` の `ARAG_INFERENCE_IP` を替えて容器を作り直す。回答・入庫の途中では切り替えない）。手順は `docs/operations.md` の 2.1（`specs/047`）。Mac では TEI を動かさない（CPU イメージが amd64 のみ）。
 - 回答の正誤は評価用の元の文書と突き合わせる（例 `eval/assets/harukaze_mix/docs/`。xlsx・pptx は openpyxl・python-pptx で読める）。もっともらしい数字に正しく見える出典番号が付いていることがあるので、数字は元の表で確かめる。
 - Next.js 16 は学習データと違う点がある。`web/AGENTS.md` のとおり `web/node_modules/next/dist/docs/` を先に読む。
 
@@ -99,14 +99,13 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 - 操作は local-inference で `make up/down/status/check/logs`。重みの版は `models.md`。
 - モデルを替えるときは harukaze_mix（69 題）で比べてから決める（`eval/.reports/`、手順は `docs/operations.md`）。
 
-## GPU 機（`compose.gpu.yaml`、控え）
+## GPU 機の推論（local-inference の `win/`、`specs/047`）
 
-- 2026-12-05 から使っていない。推論を戻すときの手順は `docs/operations.md` の 2.1（24GB なので会話のモデルは Gemma 4 12B に戻る）。
-- サービスとポート: `tei-embed` :8081・`tei-rerank-ruri` :8084・`docling-serve` :5001・`gemma` :8093（`--profile llm`。Gemma 4 12B が会話・補助・文脈付与・図の説明を 1 つで兼ねる）。
-- 以前の構成（Qwen3-8B :8090・Qwen3-VL :8091）は 2026-11-28 に外した。比べ直すときは git の履歴から戻す。
-- GPU 機で Qwen3.8-27B の INT4 は 24GB では余裕が無く、長い入力で止まったので見送った（2026-11-12）。
-- VRAM 24GB に全部を同居させている。KV の量（`--kv-cache-memory-bytes`）を増やす前に `nvidia-smi` で空きを確かめる（超えても OOM にならず、WDDM が追い出して静かに遅くなる）。
-- 止まったときの戻し方は `docs/operations.md`。
+- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名・同じ重み（sha256）で、埋め込みの差は cosine 平均 0.99999。索引は共有し、作り直さない。
+- 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
+- 会話のモデルは 24GB に埋め込み・rerank・解析と同居させるため、専門家の 29 層を CPU に置き（`--n-cpu-moe 29`）、MTP は使わない。2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。生成は単独 約 49 tok/s・2 本同時で各 約 37、111K トークンの prefill 47 秒（Mac より速い）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
+- 操作は GPU 機の local-inference で `powershell -ExecutionPolicy Bypass -File win\li.ps1 up/down/status/logs/check`（タスク スケジューラ、ログオンで起動）。
+- 旧い構成（`compose.gpu.yaml` の TEI・Gemma 4 12B）は止めて自動の起動も外した。ファイルは比べ直すときのために残す。
 
 ## ブランチと push
 

@@ -27,77 +27,46 @@ make up-prod           # 本番と同じ構成（build した image。compose.ov
 - HTTPS の名前で開くには Mac で `tailscale serve --bg 3100`（初回は tailnet の管理画面で Serve と HTTPS 証明書を有効にする。`tailscale serve` が出す URL を開く）。外すときは `tailscale serve reset`。
 - 確認メール・再設定メールのリンクは `BETTER_AUTH_URL`（localhost）のまま。外ではリンクの頭を入口の URL に読み替える。
 
-## 2. GPU 機（Windows + RTX 4090、Docker Desktop + WSL2）
+## 2. GPU 機（Windows + RTX 4090、Tailscale の `msi-rtx4090`）
 
-起動（GPU 機の作業ツリーで）:
+2026-12-09 から GPU 機でも Mac と同じ local-inference（`was865/local-inference` の `win/`）を動かす（`specs/047`）。口は Mac と同じ:
+入口 :8090（`qwen4-35b-a3b`・`bge-m3`・`bge-m3-hybrid`・`ruri-v3-reranker-310m`）と解析 :5001（使われないと 5 分で止まり、次の要求で起きる）。
 
-```bash
-docker compose -f compose.gpu.yaml --profile llm up -d
-```
+| 操作（GPU 機の local-inference で） | コマンド |
+|---|---|
+| 起動・常駐（ログオンで起動） | `powershell -ExecutionPolicy Bypass -File win\li.ps1 up` |
+| 状態・載っているモデル・VRAM | `... win\li.ps1 status` |
+| 止める | `... win\li.ps1 down` |
+| 設定の検査 / ログ | `... win\li.ps1 check` / `logs`（`D:\local-inference\logs\`） |
 
-役割ごとに必要なものだけでもよい（例 `up -d tei-embed tei-rerank-ruri`）。`compose.gpu.yaml` の先頭のコメント参照。
-
-| サービス | ポート | 確かめ方 |
-|---|---|---|
-| tei-embed | 8081 | `curl http://<GPU機>:8081/health` |
-| tei-rerank-ruri | 8084 | `curl http://<GPU機>:8084/health` |
-| docling-serve | 5001 | `curl http://<GPU機>:5001/health` |
-| gemma（会話・補助・文脈付与・図の説明。Gemma 4 12B） | 8093 | `curl http://<GPU機>:8093/health`、`/v1/models` |
+Mac から確かめる: `make infer`（両方の口の応答）。
 
 ### VRAM
 
-24GB に TEI・docling・gemma を同居させている。`nvidia-smi` で 24GB の近くまで使っていたら、`--kv-cache-memory-bytes`（`GEMMA_KV_BYTES`）を増やさない。超えても OOM にならず、共有メモリに追い出されて静かに遅くなる。
+24GB に会話のモデル・埋め込み・rerank・解析を同居させるため、会話のモデルの専門家の 29 層を CPU に置き（`win/llama-swap.yaml` の `--n-cpu-moe`）、2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。
+解析が起きている状態で 111K トークンを 2 本同時に prefill しても約 2.3GB 空く。値を下げるときは同じ状態で `nvidia-smi` を見て 1.5GB 以上残す。超えても OOM にならず、共有メモリに追い出されて静かに遅くなる（prefill が半分以下になった）。
 
 ### コードの更新
 
-GPU 機では push しない。Mac で変更を push し、GPU 機は `git pull` する。GPU 機の作業は、そこで動く Claude Code（Remote Control）に頼める。
+GPU 機では push しない。Mac で local-inference の変更を push し、GPU 機は `git pull` して `win\li.ps1 restart`。GPU 機の作業は、そこで動く Claude Code（Remote Control）に頼める。
 
-## 2.1 推論を Mac と GPU 機で切り替える（`specs/041`）
+旧い構成（`compose.gpu.yaml` の TEI・docling・Gemma 4 12B）は止め、自動の起動も外した（`docker update --restart=no`）。
 
-2026-12-05 から推論は Mac 1 台（[D]。local-inference の入口 :8090・解析 :5001、会話のモデルは Qwen4-35B-A3B）で動かしている。
-GPU 機（[A]）は控え。GPU 機は 24GB なので Qwen4 は載らず、GPU 機に切り替えると会話のモデルも Gemma 4 12B に戻る。
+## 2.1 推論を Mac と GPU 機で切り替える（`specs/047`）
 
-- 埋め込み・rerank のモデル名と結果は両方で同じ（cosine 0.999997、`specs/041-mac-standalone/trial.md`）。**索引は作り直さない**。
-- 切り替える前の `.env` の写し: `.devdata/env.gpu-2026-12-05`（GPU 機）・`.devdata/env.mac-gemma-2026-12-05`（Mac・Gemma）。値（鍵）は画面・コミットに出さない。
+容器は推論を名前 `inference` で指し、その番地は `.env` の `ARAG_INFERENCE_IP` が決める（空ならこの Mac）。`.env` の URL と管理画面の接続の base_url はすべて `http://inference:8090/v1`（解析は `http://inference:5001`）のままにする。
 
-### GPU 機へ
+| | コマンド |
+|---|---|
+| 今の向き先と、両方の口の応答 | `make infer` |
+| GPU 機へ | `make infer-win`（`.env` の `ARAG_INFERENCE_WIN_IP` に GPU 機の Tailscale の IP を書いておく） |
+| Mac へ | `make infer-mac` |
 
-1. GPU 機で推論を起動する: `docker compose -f compose.gpu.yaml --profile llm up -d`。Mac から `curl http://<GPU機>:8081/health`（8084・5001・8093 も）が通ること。
-2. `.env` を [A] にする（`.env.example` の先頭）:
-
-   | 変数 | 値 |
-   |---|---|
-   | `ARAG_TEI_EMBED_URL` / `ARAG_TEI_RERANK_URL` | `http://<GPU機>:8081` / `http://<GPU機>:8084` |
-   | `ARAG_EMBED_PROVIDER`・`ARAG_EMBED_URL`・`ARAG_EMBED_MODEL`・`ARAG_RERANK_PROVIDER`・`ARAG_RERANK_URL` | 行を消す（既定の tei に戻る） |
-   | `ARAG_DOCLING_URL` | `http://<GPU機>:5001` |
-   | `ARAG_CONTEXT_MODEL` / `ARAG_VLM_MODEL` | `openai:gemma4-12b` |
-   | `ARAG_CONTEXT_BASE_URL` / `ARAG_VLM_BASE_URL` | `http://<GPU機>:8093/v1` |
-   | `ARAG_UTILITY_MODEL` | `gemma4-12b` |
-   | `ARAG_CHAT_MODELS` | `gemma4-12b`（base_url `http://<GPU機>:8093/v1`）を先頭に。`qwen4-35b-a3b` は消すか後ろに（選ぶと GPU 機には無いので失敗する） |
-
-3. 管理画面（モデル）で、**DB の設定は `.env` より優先する**:
-   - 接続「Gemma 4 12B の接続」の base_url を `http://<GPU機>:8093/v1` にする。
-   - モデル「Gemma 4 12B」を有効にする（Mac では無効にして、目録の先頭を Qwen4 にしている）。
-4. 作り直す: `docker compose up -d`。評価・CLI を使うなら `make eval-api`（api-eval は作り直さないと新しい値を読まない）。
-5. 確かめる: `curl localhost:8100/readyz` で embed・rerank・docling・chat が `ok`。3100 で会話のモデルに Gemma 4 12B を選び（選んだモデルはブラウザに残る）、質問を 1 つ送る。「詳細」のモデルの応答に `gemma4-12b` が出ること。
-6. Mac の推論は止めてよい（メモリが空く）: local-inference で `make down`。
-
-### Mac へ戻す
-
-1. local-inference で `make up && make check`（入口 :8090 と解析 :5001。launchd が常駐させる）。
-2. `.env` を [D] に戻す（`.env.example` の [D]）。`ARAG_TEI_*_URL` は空、`ARAG_EMBED_PROVIDER=openai`・`ARAG_RERANK_PROVIDER=cohere`、URL はどれも `http://host.docker.internal:8090/v1`（解析は `:5001`）、
-   会話・補助・文脈付与・図の説明は `qwen4-35b-a3b`、`ARAG_CHAT_MODELS` は `qwen4-35b-a3b` を先頭に。
-3. 管理画面で、モデル「Gemma 4 12B」を無効にする。Mac には Gemma を置いていない（2026-12-06 に local-inference から外した）ので、接続の base_url は GPU 機のままでよい。
-4. `docker compose up -d`（と `make eval-api`）。
-5. `/readyz` を見る。`chat` が `loading` なら Qwen4 がまだ載っていないだけ（最初の質問で読み込み、「詳細」に「モデルを読み込み中」が出る）。3100 で Qwen4 35B A3B を選んで質問する。
-6. GPU 機は止めてよい: GPU 機で `docker compose -f compose.gpu.yaml --profile llm down`。
-
-### 注意
-
-- 一番漏れやすいのは管理画面（3）。`.env` だけ変えると、会話は前の側につながったまま動く（041 T4 で起きた）。
-- 文脈付与・図の説明のモデルも替わるので、切り替えた後に入庫した文書は文脈の書きぶりが少し変わる。評価を比べるときは同じ側で入庫したものを使う。
-- 評価用の `ARAG_EVAL_RURI_EMBED_URL`・`ARAG_EVAL_BGE_RERANK_URL` はどちらの構成でも GPU 機を指す（ほかの埋め込み・rerank と比べるときだけ使う）。
-- Mac の推論の止め方・ログ（`~/Library/Logs/local-inference/`）・状態（`make status`）は local-inference の README。
+- 切り替えは、向き先に 4 つのモデル名と :5001 が揃っていることを確かめてから、api・worker・runner・（動いていれば）api-eval を作り直す。揃っていなければ何も変えない。
+- 回答・入庫・評価の途中で切り替えない（容器を作り直すので切れる）。
+- 埋め込み・rerank・解析は両方で同じ（64 チャンクで dense の cosine 平均 0.99999、rerank の差 3e-5、走査の PDF の解析も同じ。`specs/047`）。**索引は作り直さない**。
+- GPU 機に向けている間、Mac の推論は止めてよい（local-inference で `make down`。メモリが約 30GB 空く）。戻す前に `make up`。
+- 新しい管理画面の接続を足すときも base_url は `inference` で書く（`host.docker.internal` や IP で書くと、切り替えに付いてこない）。
 
 ## 3. 入庫・再索引・評価
 

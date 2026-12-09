@@ -1,5 +1,5 @@
 # 開発用コマンド（specs/001-p0-skeleton R2）。
-.PHONY: up-mock-eval up-mock-real erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down test lint gen gen-check graph graph-check licenses
+.PHONY: up-mock-eval up-mock-real erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down infer infer-mac infer-win test lint gen gen-check graph graph-check licenses
 
 setup: ## 依存をロックどおりに導入
 	cd api && uv sync --locked
@@ -68,6 +68,15 @@ up-erp: ## Odoo と ERP の MCP サーバを起こし、ARag に登録する（s
 
 down:
 	docker compose --profile eval --profile mock --profile erp down
+
+infer: ## 推論（local-inference）の向き先と、Mac・GPU 機の両方の口の応答を見る（specs/047）
+	python3 scripts/infer.py status
+
+infer-mac: ## 推論をこの Mac の local-inference に向け、推論を使う容器を作り直す
+	python3 scripts/infer.py mac
+
+infer-win: ## 推論を GPU 機（.env の ARAG_INFERENCE_WIN_IP）の local-inference に向け、推論を使う容器を作り直す
+	python3 scripts/infer.py win
 
 eval-api: ## 評価・CLI 用の api（開発用ヘッダで認証、127.0.0.1:8101）を起動
 	docker compose -f compose.yaml --profile eval up -d --build --wait api-eval

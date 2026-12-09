@@ -52,3 +52,4 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [044](044-answer-figures/) | 回答に原図を添える（図チャンクと原図の対応・出典の図・回答の下の図の列）— 着手 |
 | [045](045-system-answer-hardening/) | 社内システムの呼び出しの数え方・重複の判定・数字の照合・要約の見直し — 実装済み（時点の扱いは 046 へ） |
 | [046](046-grounded-values/) | 値は出典から差し込み、言葉はモデルが書く（書き写しと事後の推し量りをやめる）— 草案 |
+| [047](047-inference-switch/) | 推論を Mac と GPU 機で切り替える（同じ local-inference を 2 か所に。名前 inference と make infer-mac / infer-win）— 実装済み |
