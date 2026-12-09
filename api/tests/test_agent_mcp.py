@@ -691,3 +691,28 @@ async def test_current_question_does_not_rewrite_weak_primer_search() -> None:
     assert "rewrite_skipped" in systems(custom)
     assert not steps_of(custom, "rewrite_query")
     assert len(search.requests) == 1
+
+
+async def test_slots_are_filled_from_system_table() -> None:
+    """値は差し込みで書かせ、資料の表から入れる。表に無い行は 1 回差し戻す（specs/046）。"""
+    with running() as (url, _):
+        t = spec(url)
+        model = FakeToolModel(
+            messages=script(
+                tool_call(t.agent_name, part="P-1042"),
+                AIMessage(content="今の在庫は {{2|P-9999|現在庫}} 個です。"),
+                AIMessage(content="今の在庫は {{2|P-1042|現在庫}} 個、発注点は {{2|P-1042|発注点}} 個です。"),
+            )
+        )
+        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
+        c = ctx(FakeSearch("部品台帳（9月30日現在）: SK-300 の在庫 6"), mcp=mcp_run(t))
+        state, custom = await run(agent, c, "SK-300 の在庫は今いくつ？")
+    assert state["messages"][-1].text == "今の在庫は 15 個、発注点は 10 個です [2]。"
+    # 差し戻しは入れた後の文で確かめ、履歴は差し込みのまま（書き直しで値を書き写させない）
+    review = next(s for s in steps_of(custom, "review"))
+    assert review["input"]["kind"] == "slots" and "P-9999" in str(review["input"])
+    rewrite_input = model.calls[2]
+    assert any("{{2|P-9999|現在庫}}" in m.text for m in rewrite_input)
+    # 値を入れるのは確定のときの 1 回だけ
+    fills = systems_all(custom, "slots_filled")
+    assert [f["output"]["filled"] for f in fills] == [2]

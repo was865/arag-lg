@@ -172,17 +172,33 @@ def create(system: str, data_dir: Path) -> FastMCP:
 
         @tool
         def list_purchase_orders(
-            ctx: Context[Any, Any, Any], part: str = "", status: str = "", since: str = "", until: str = ""
+            ctx: Context[Any, Any, Any],
+            part: str = "",
+            status: str = "",
+            since: str = "",
+            until: str = "",
+            supplier: str = "",
         ) -> dict[str, Any]:
             """購買の発注（発注番号・部品・仕入先・数量・発注日・納期・入荷日・状態）。仕入単価は権限のある人だけに出る。
 
             Args:
                 part: 部品番号か名称の一部（省略可）
+                supplier: 仕入先の名前の一部か仕入先コード（例 "Aster Seals"、"S-07"。省略可）
                 status: 「発注済み」（未入荷）か「入荷済み」（省略可）
                 since: 発注日がこの日以降（YYYY-MM-DD。省略可）
                 until: 発注日がこの日まで（YYYY-MM-DD。省略可）
             """
-            return _call(ctx, system, con, q.list_purchase_orders, part=part, status=status, since=since, until=until)
+            return _call(
+                ctx,
+                system,
+                con,
+                q.list_purchase_orders,
+                part=part,
+                status=status,
+                since=since,
+                until=until,
+                supplier=supplier,
+            )
 
     elif system == "cmms":
 

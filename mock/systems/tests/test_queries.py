@@ -110,3 +110,11 @@ def test_traced_queries_carry_purpose_rows_and_time(con) -> None:  # type: ignor
     assert all(isinstance(x["ms"], (int, float)) for x in qs)
     # 値を埋め込んだ文のまま（従来どおり）
     assert "'%P-1042%'" in first["text"]
+
+
+def test_purchase_orders_by_supplier(con) -> None:  # type: ignore[no-untyped-def]
+    """仕入先（名前の一部・コード）で発注を絞る（specs/046 の試走。Aster Seals の未入荷）。"""
+    for term in ("Aster Seals", "aster", "S-07"):
+        res = q.list_purchase_orders(con("erp"), who(), supplier=term, status="発注済み")
+        assert _col(res, "発注番号") == ["PO-2026-0433"], term
+    assert q.list_purchase_orders(con("erp"), who(), supplier="無い会社")["rows"] == []

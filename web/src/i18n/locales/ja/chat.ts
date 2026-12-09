@@ -481,6 +481,7 @@ export const chat = {
       failed: "回答を生成できなかった",
     },
     pending_review: {
+      slots: "差し込みの確認",
       omitted: "省略の読み残し",
       structure: "章の見出しの確認",
       reason: "理由の裏付けの確認",
@@ -495,6 +496,7 @@ export const chat = {
       language: "言語の確認",
     },
     review: {
+      slots: "差し込みの確認",
       omitted: "省略の読み残し",
       structure: "章の見出しの確認",
       reason: "理由の裏付けの確認",
@@ -510,6 +512,7 @@ export const chat = {
     },
     // 確認の通過（specs/029）
     done: {
+      slots: "差し込みの確認",
       omitted: "省略の読み残し",
       structure: "章の見出しの確認",
       reason: "理由の裏付けの確認",

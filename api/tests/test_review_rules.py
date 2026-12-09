@@ -18,6 +18,7 @@ def test_rules_have_unique_kinds_and_labels() -> None:
     assert set(kinds) | {"reason"} == set(REVIEW_LABELS)
     # 今の順（specs/037 R8: 順を変えない）
     assert kinds == [
+        "slots",
         "omitted",
         "current",
         "system_missed",
@@ -191,3 +192,11 @@ def test_phantom_citations_are_sent_back() -> None:
     assert pick(ok) is None
     # 社内システムの無いターンの番号の書き損じは差し戻さない（整形で消す）
     assert pick(Draft(answer=answer, question="q", results=[], registry=reg)) is None
+
+
+def test_slots_note_names_the_table_columns() -> None:
+    # 書き直しで同じ列の名前を繰り返さないよう、指した資料の表の列を示す（specs/046、2026-12-09 の hm16）
+    err = {"slot": "{{8|P-1042|仕入先}}", "reason": "unknown", "columns": ["部品番号", "標準単価（円）"]}
+    found = pick(draft("単価は {{8|P-1042|仕入先}} 円", slot_errors=[err]))
+    assert found is not None and found.kind == "slots"
+    assert "資料 8 の列: 部品番号・標準単価（円）" in found.note

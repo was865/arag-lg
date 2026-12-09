@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from arag.agent.context import McpRun, RunContext
 from arag.agent.domain.citations import _attr, _body
+from arag.agent.domain.tool_args import repair as repair_args
 from arag.agent.steps import record_system
 from arag.mcp.client import (
     Caller,
@@ -272,6 +273,19 @@ async def invoke(
     label, server = spec.server.label, spec.server.name
     if m is None or spec.agent_name not in m.usable:
         return f"社内システム「{label}」はこのターンでは使えません。文書で答えられる部分を答えてください。"
+    fixed, repaired = repair_args(args)
+    if repaired:
+        # 空の引数の書き方が崩れ、次の引数のタグごと値に入った（Qwen4 + llama.cpp）。直して呼ぶ
+        record_system(
+            emit,
+            f"system-tool-args-{call_id}",
+            "tool_args_repaired",
+            "引数の書き方の修正",
+            f"「{label}」の {spec.name} の引数に、次の引数のタグが入っていたので分けて直した",
+            input={"server": server, "tool": spec.name, "args": args},
+            output={"args": fixed},
+        )
+        args = fixed
     rid = round_id or call_id
     if rid not in m.rounds and m.exhausted:
         return _blocked(
@@ -462,7 +476,19 @@ async def invoke(
             input={"server": server, "system": label, "tool": spec.name, "args": args},
             output={"restricted": restricted, "note": note},
         )
-    return _wrap(n, label, heading, basis, text)
+    # 書き方の添え書きは資料タグの外に置く（タグの中はデータとして扱い、指示にしない）
+    return _wrap(n, label, heading, basis, text) + slot_hint(ctx, n, cols, rows)
+
+
+def slot_hint(ctx: RunContext, n: int, cols: list[str], rows: list[list[Any]]) -> str:
+    """結果の表に、差し込みの書き方をこの表の番号・行で添える（値を読む所で思い出させる。specs/046）。"""
+    if not ctx.grounded_values or not cols or not rows or rows[0] is None or not rows[0]:
+        return ""
+    col = cols[2] if len(cols) > 2 else cols[-1]
+    return (
+        f"\n（この表の値は回答に書き写さず {{{{{n}|行|列}}}} で書く。"
+        f"例 {{{{{n}|{rows[0][0]}|{col}}}}}。計算は {{{{calc|式}}}}）"
+    )
 
 
 def _server_error(

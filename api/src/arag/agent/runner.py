@@ -89,6 +89,8 @@ class RunnerDeps:
     citation_prune: bool = True
     # 評価の再現のために固定する「今日」（ARAG_TODAY）。None なら実際の日付
     today: date | None = None
+    # 社内システムの値を差し込みで書かせる（ARAG_GROUNDED_VALUES、specs/046）
+    grounded_values: bool = True
     # 履歴を要約する閾値（概算のトークン。ARAG_SUMMARIZE_AT_TOKENS、specs/045 R9）
     summarize_at_tokens: int = 24_000
     # 深く調べるの予算（ARAG_DEEP_BUDGET_*、specs/039 R6）
@@ -211,6 +213,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         as_of=deps.today,
         budget=_budget_for(deps.deep_budget, req),
         citation_prune=deps.citation_prune,
+        grounded_values=deps.grounded_values,
     )
 
 
@@ -1161,6 +1164,7 @@ async def main() -> None:
             followups_timeout_sec=settings.followups_timeout_sec,
             citation_prune=settings.citation_prune,
             summarize_at_tokens=settings.summarize_at_tokens,
+            grounded_values=settings.grounded_values,
             today=date.fromisoformat(settings.today) if settings.today else None,
             deep_budget=DeepBudget.clamped(
                 tokens=settings.deep_budget_tokens,

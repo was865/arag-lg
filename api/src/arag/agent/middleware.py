@@ -42,6 +42,8 @@ from arag.agent.domain.review_rules import (
     ToolResult,
     pick,
 )
+from arag.agent.domain.slots import Table, has_slots
+from arag.agent.domain.slots import fill as fill_values
 from arag.agent.domain.thinking import split_thinking
 from arag.agent.domain.tool_output import ToolOutput
 from arag.agent.mcp_tools import record_removed
@@ -143,6 +145,9 @@ def system_prompt(ctx: RunContext, now: datetime | None = None) -> str:
         prompt += "\n\n" + load_prompt("agent_systems").format(
             systems="・".join(systems) or "なし", catalog=catalog or "（なし）"
         )
+        if systems and ctx.grounded_values:
+            # 値は差し込みで書かせ、システムが入れる（specs/046）。format を通さない（{{ }} をそのまま渡す）
+            prompt += "\n\n" + load_prompt("agent_slots")
     if down:
         prompt += "\n" + load_prompt("agent_systems_down").format(down="・".join(down))
     return prompt
@@ -604,6 +609,58 @@ def record_empty(ctx: RunContext, emit: Any, inp: dict[str, Any], out: dict[str,
     )
 
 
+def slot_tables(ctx: RunContext) -> dict[int, Table]:
+    """差し込みで引ける資料の表（社内システムの結果。specs/046 R7）。"""
+    out: dict[int, Table] = {}
+    for c in ctx.registry.items():
+        rec = c.record or {}
+        if c.kind == "system" and rec.get("columns"):
+            out[c.n] = Table(
+                c.n,
+                [str(x) for x in rec["columns"]],
+                [list(r) for r in rec.get("rows") or []],
+                [str(x) for x in rec.get("restricted") or []],
+            )
+    return out
+
+
+def fill_slots(ctx: RunContext, emit: Any, msg: AnyMessage | None) -> AIMessage | None:
+    """回答の差し込みを、資料の表の値と出典番号に置き換える（specs/046 R1〜R4）。
+
+    置き換えたら記録に残し、同じ ID の AIMessage を返す（履歴も置き換わる）。差し込みが無ければ None。
+    """
+    if not isinstance(msg, AIMessage) or msg.tool_calls or not has_slots(msg.text):
+        return None
+    blocked = ctx.mcp.blocked if ctx.mcp is not None else []
+    got = fill_values(msg.text, slot_tables(ctx), blocked)
+    parts = [f"{got.filled} 個の値を資料の表から入れた"]
+    if got.redirected:
+        parts.append(f"番号の違う {len(got.redirected)} 個は同じ行の別の資料から入れた")
+    if got.missing:
+        parts.append(f"{len(got.missing)} 個は値が無く、理由を書いた")
+    record_system(
+        emit,
+        f"system-slots-{msg.id}",
+        "slots_filled",
+        "値の差し込み",
+        "・".join(parts),
+        input={"before": msg.text[:4000], "tables": sorted(slot_tables(ctx))},
+        output={
+            "after": got.text[:4000],
+            "filled": got.filled,
+            "redirected": got.redirected,
+            "missing": got.missing,
+        },
+    )
+    return AIMessage(
+        content=got.text,
+        id=msg.id,
+        usage_metadata=msg.usage_metadata,
+        additional_kwargs=msg.additional_kwargs,
+        response_metadata=msg.response_metadata,
+    )
+
+
 def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collection[str] = ()) -> Draft:
     """このターンのメッセージと実行文脈を、確認の規則に渡す値に写す（specs/037 R9）。"""
     results = [
@@ -619,6 +676,11 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
     ]
     # 履歴の要約で結果のメッセージが消えても数えられるよう、呼び出しの記録（tool_seen）からも拾う
     called = {k.split(":", 1)[0] for k in ctx.tool_seen} | {r.name for r in results}
+    # 差し込みは、入れた後の文で確かめる（履歴は差し込みのまま。specs/046）
+    slot_errors: list[dict[str, Any]] = []
+    if has_slots(answer):
+        got = fill_values(answer, slot_tables(ctx), ctx.mcp.blocked if ctx.mcp is not None else [])
+        answer, slot_errors = got.text, got.errors
     return Draft(
         answer=answer,
         question=ctx.user_question or _asked(turn) or ctx.question,
@@ -631,6 +693,7 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
         check_numbers=checks_numbers(ctx),
         number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日"), *extra],
         require_citations=ctx.cfg.require_citations,
+        slot_errors=slot_errors,
     )
 
 

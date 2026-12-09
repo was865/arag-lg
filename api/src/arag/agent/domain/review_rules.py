@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from arag.agent.domain.numbers import NumberCheck, check_numbers, numbers_in
 from arag.agent.domain.system_questions import (
@@ -90,6 +90,11 @@ UNCITED_NOTE = (
     "内容は変えずに、事実・数字を書いた文の末尾に、その値が書かれた資料の番号を付けて"
     '（<資料 n="3"> を根拠にしたら [3]）、回答をもう一度書いてください。'
 )
+SLOTS_NOTE = (
+    "この下書きの差し込み {slots} は、資料の表に無い行・列を指していたので、値を入れられませんでした。"
+    "差し込みは {{{{n|行|列}}}} で、n は資料の番号、行はその表の 1 列目の値、列は列の名前をそのまま書きます。"
+    "表を見直して書き直してください。表に無い値なら「確かめられなかった」と書いてください。"
+)
 LANGUAGE_NOTE = (
     "この日本語の回答には、他の言語の語（{words}）が混ざっています。"
     "内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。" + KEEP_CITATIONS
@@ -155,6 +160,8 @@ class Draft:
     number_sources: list[str] = field(default_factory=list)
     # 引用を必須にする設定か（引用の付け忘れを差し戻す）
     require_citations: bool = False
+    # 表に無い行・列を指した差し込み（specs/046）
+    slot_errors: list[dict[str, Any]] = field(default_factory=list)
 
     @cached_property
     def materials(self) -> list[str]:
@@ -270,6 +277,23 @@ def foreign_words(answer: str, question: str, materials: list[str]) -> list[str]
 # ── 規則（当てはまれば (きっかけ, 依頼の文)） ──
 
 Found = tuple[str, str] | None
+
+
+def _slots(d: Draft) -> Found:
+    # 差し込みが表に無い行・列を指した（specs/046 R5）
+    if d.slot_errors:
+        shown = "・".join(str(e["slot"]) for e in d.slot_errors[:6])
+        note = SLOTS_NOTE.format(slots=shown)
+        # 指した資料の表の列を示す（名前を少し変えて書くと、書き直しでも同じ誤りを繰り返す）
+        cols: dict[str, list[Any]] = {}
+        for e in d.slot_errors[:6]:
+            n = re.match(r"\{\{\s*(\d+)\s*\|", str(e["slot"]))
+            if n and e.get("columns"):
+                cols.setdefault(n.group(1), e["columns"])
+        if cols:
+            note += "".join(f"資料 {n} の列: {'・'.join(map(str, c))}。" for n, c in cols.items())
+        return f"値を入れられない差し込み {shown}", note
+    return None
 
 
 def _omitted(d: Draft) -> Found:
@@ -390,6 +414,7 @@ class ReviewRule:
 
 
 RULES: tuple[ReviewRule, ...] = (
+    ReviewRule("slots", "差し込みの確認", _slots),
     ReviewRule("omitted", "省略の読み残し", _omitted),
     ReviewRule("current", "今の値の確認", _current),
     ReviewRule("system_missed", "残りのシステムの確認", _system_missed),

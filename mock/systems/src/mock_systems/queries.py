@@ -154,6 +154,7 @@ def list_purchase_orders(
     status: str | None = None,
     since: str | None = None,
     until: str | None = None,
+    supplier: str | None = None,
 ) -> dict[str, Any]:
     sql = (
         "SELECT o.*, p.name, s.name AS supplier FROM purchase_orders o JOIN parts p USING (part_no)"
@@ -164,6 +165,10 @@ def list_purchase_orders(
         parts = [p["part_no"] for p in _match_parts(con, part)] or ["-"]
         sql += f" AND o.part_no IN ({','.join('?' for _ in parts)})"
         args += parts
+    if supplier and supplier.strip():
+        # 仕入先の名前の一部かコード（「Aster Seals」「S-07」）。大文字・小文字は区別しない
+        sql += " AND (s.name LIKE ? COLLATE NOCASE OR s.code = ? COLLATE NOCASE)"
+        args += [like(supplier), supplier.strip()]
     if status and status.strip():
         # 「未入荷」「未完了」も発注済みとして扱う
         st = "発注済み" if status.strip() in {"未入荷", "未完了", "発注中"} else status.strip()

@@ -6,6 +6,7 @@
 import type { components } from "@/lib/api/schema";
 import type { TurnFeedback } from "@/lib/feedback-types";
 import type { CitationMap, Source, SystemRecord, ToolCall, ToolName, Turn, TurnImage } from "@/lib/types";
+import { hideSlots } from "./slots";
 
 type S = components["schemas"];
 export type RunEvent = S["RunEvent"];
@@ -152,7 +153,7 @@ export function liveCitations(raw: string, map: CitationMap): { answer: string; 
 }
 
 function relive(turn: Turn, raw: string, map: CitationMap): Turn {
-  return { ...turn, rawAnswer: raw, rawCitationMap: map, ...liveCitations(raw, map) };
+  return { ...turn, rawAnswer: raw, rawCitationMap: map, ...liveCitations(hideSlots(raw), map) };
 }
 
 /** ライブの 1 ターン（質問を送った直後）。 */

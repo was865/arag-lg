@@ -276,6 +276,8 @@ class RunContext:
     hooks: RunHooks = field(default_factory=RunHooks)
     # このターンで呼んだツールと引数（同じ呼び出しの繰り返しを省く。specs/031 R4）
     tool_seen: set[str] = field(default_factory=set)
+    # 社内システムの値を差し込みで書かせるか（specs/046。プロンプトに書き方を足す）
+    grounded_values: bool = True
     # 値を書いていない資料の番号を文から外す（ARAG_CITATION_PRUNE、specs/026 T31）
     citation_prune: bool = True
     # 社内システム（MCP）の状態（使えるツール・外したサーバ・呼んだ回数。specs/032）。無ければ文書だけ

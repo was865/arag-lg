@@ -32,6 +32,7 @@ from arag.agent.middleware import (
     clean_answer,
     discard_reason,
     empty_detail,
+    fill_slots,
     final_answer,
     finish_send_back,
     is_announce_only,
@@ -462,6 +463,11 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
         return await _finish_clarify(ctx, pre["question"], pre["options"], pre["reason"], capture, recorded)
     update: dict[str, Any] = {}
     text = ""
+    if (filled := fill_slots(ctx, emit, last)) is not None:
+        # 差し込みは確定のときにだけ入れる。それまでの履歴は差し込みのまま残し、差し戻しの書き直しでも
+        # モデルが差し込みで書けるようにする（入れた値を見せると書き写す。specs/046）
+        last = filled
+        update["messages"] = [filled]
     if isinstance(last, AIMessage) and not last.tool_calls:
         answer = final_answer(last) or ""
         if checks_numbers(ctx):
