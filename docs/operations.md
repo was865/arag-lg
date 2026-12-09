@@ -50,7 +50,7 @@ Mac から確かめる: `make infer`（両方の口の応答）。
 
 GPU 機では push しない。Mac で local-inference の変更を push し、GPU 機は `git pull` して `win\li.ps1 restart`。GPU 機の作業は、そこで動く Claude Code（Remote Control）に頼める。
 
-旧い構成（`compose.gpu.yaml` の TEI・docling・Gemma 4 12B）は止め、自動の起動も外した（`docker update --restart=no`）。
+旧い構成（`compose.gpu.yaml` の TEI・docling・Gemma 4 12B）は 2026-12-09 に GPU 機から消し、ファイルも消した（git の履歴にある）。
 
 ## 2.1 推論を Mac と GPU 機で切り替える（`specs/047`）
 
@@ -116,7 +116,7 @@ curl -s -X POST localhost:8201/_faults -H 'content-type: application/json' -d '{
 ```bash
 cd api
 uv run python -m arag.cli eval-users --suite harukaze_systems   # 評価用の利用者（部門・所属・KB の閲覧）
-uv run python -m arag.eval answer --suite harukaze_systems --out ../eval/.reports/hs-gemma4-12b-032
+uv run python -m arag.eval answer --suite harukaze_systems --out ../eval/.reports/hs-qwen4-35b-a3b
 ```
 
 題ごとの利用者（`as_user`）と障害（`faults`）は題集に書く。結果には期待したシステムを呼んだ率・権限の無い値の漏れ・
@@ -157,7 +157,7 @@ uv run python -m harukaze_sim answers ../eval/assets/harukaze_plant/world.db   #
 cd api
 uv run python -m arag.eval ingest --suite harukaze_plant
 uv run python -m arag.cli eval-users --suite harukaze_plant
-uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/hp-gemma4-12b-034-odoo
+uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/hp-qwen4-35b-a3b-odoo
 ```
 
 - 止まったとき: erp-mcp は Odoo が 3 回続けて失敗すると 30 秒だけ呼ばない（`unavailable`）。`docker compose --profile erp logs odoo erp-mcp`。

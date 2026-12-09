@@ -7,7 +7,7 @@ TEI（text-embeddings-inference）の出力が参照実装と数値的に一致�
 cd tools/tei-verify
 uv sync
 uv run pytest -q
-# bge（GPU 機で compose.gpu.yaml を起動済みとする）
+# bge（TEI を起動済みとする。GPU 機の旧い compose.gpu.yaml は 2026-12-09 に消した。git の履歴にある）
 uv run python -m tei_verify --preset bge --embed-url http://localhost:8081 --rerank-url http://localhost:8082
 # ruri（--profile compare で起動）
 uv run python -m tei_verify --preset ruri --embed-url http://localhost:8083 --rerank-url http://localhost:8084

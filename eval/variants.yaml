@@ -1,8 +1,8 @@
 # 検索の比較条件（specs/004-retrieval design §6.1）。`base` で継承する。
 # 別コレクションが要るもの（embed が bge-m3 以外・context: false・sparse_en_stem: true）は先に
 #   uv run python -m arag.eval index --suite S --variant <名前>
-# モデルの URL は .env（環境変数）から読む。比較用（ruri 埋め込み :8083・bge reranker :8082）は
-#   GPU 機の compose.gpu.yaml --profile compare
+# モデルの URL は .env（環境変数）から読む。比較用（ruri 埋め込み・bge reranker）を出していた GPU 機の
+#   compose.gpu.yaml --profile compare は 2026-12-09 に消した（比べ直すときは git の履歴から戻す）
 # 2026-11-09 から rerank の既定は ruri-v3-reranker-310m（specs/004-retrieval report §4）。旧既定は bge_rerank
 models:
   bge-m3: {url_env: ARAG_TEI_EMBED_URL, model: BAAI/bge-m3}

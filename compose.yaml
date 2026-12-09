@@ -3,7 +3,7 @@
 #   docker compose --profile cpu up -d   … 上記 + TEI（CPU・小モデル。amd64 のみ）+ docling-serve（CPU）
 # 入庫ワーカー（worker）は埋め込み（ARAG_EMBED_URL か ARAG_TEI_EMBED_URL）が必要。未設定なら説明を出して終了する。
 # 推論の各部品は自前か外部 API かを .env で選ぶ（specs/016。構成例は .env.example）。
-# Mac では TEI を動かさず、GPU 機（compose.gpu.yaml）を ARAG_TEI_*_URL で参照する。
+# 推論はふつう local-inference（Mac か GPU 機）を名前 inference で指す（specs/047。make infer-mac / infer-win）。Mac では TEI を動かさない。
 # ホスト側ポートは旧版 a-rag（5432/6333/6379/8000/3000）と同時に動かせるようずらしている。
 name: arag
 

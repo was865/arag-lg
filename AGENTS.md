@@ -11,10 +11,10 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 | `api/` | Python（FastAPI + LangChain/LangGraph、uv）。`src/arag/` の主な区分: `agent/`（エージェント・middleware・runner）、`search/`（Qdrant の混合検索 + rerank）、`ingest/`（Docling → チャンク化 → 文脈付与 → 索引、worker）、`eval/`（評価 CLI）、`prompts/`、`auth/`、`kb/` |
 | `web/` | Next.js 16（画面 + Better Auth、pnpm）。`src/components/chat/` が会話、`src/i18n/locales/ja/` が文言 |
 | `specs/` | 仕様（SDD）。一覧は `specs/README.md`、全体像（機能・画面・API・データモデル・採否・ライセンス台帳）は `000-overview/` |
-| `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順。`docs/handoff.md` は着手時（2026-11-08）の計画で、歴史的な資料。`docs/handoff-macbook.md` は MacBook Pro（M5 Pro・48GB）へ移すときの引き継ぎ（2026-12-04） |
+| `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順（推論の切り替えを含む）。着手時の計画（`docs/handoff.md`）と MacBook への引き継ぎ（`docs/handoff-macbook.md`）は 2026-12-09 に消した（git の履歴にある） |
 | `eval/` | 評価の題と資料（`suites/`・`assets/`）、比較する構成（`variants.yaml`） |
 | `mock/systems/` | 評価用の模擬の社内システム（ERP・保全・名簿・課題）を MCP サーバとして出す（`specs/032`、uv の別プロジェクト。`make up-mock`） |
-| `compose.yaml` / `compose.gpu.yaml` | 開発機（Mac）の全体 / GPU 機の旧い推論（TEI・Gemma。使っていない） |
+| `compose.yaml` | 開発機（Mac）の全体。推論は名前 `inference` で指す（Mac か GPU 機の local-inference） |
 | `~/dev/local-inference` | 別のリポジトリ（`was865/local-inference`、private）。推論（入口 llama-swap :8090・docling-serve :5001）。Mac は launchd、GPU 機は `win/`。ARag の名前を入れない（`specs/041`・`047`） |
 
 旧プロジェクト `/Users/ansen/Documents/Projects/playground/a-rag` は参照専用（変更禁止）。
@@ -90,7 +90,7 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 
 ## ライセンス
 
-商用利用に制限のある依存（ELv2・BSL・SSPL・AGPL・GPL など）と、ライセンスの確認に外部への接続が要るものは採用しない。制限の緩い許可（MIT・Apache-2.0・BSD・PostgreSQL）を優先する。モデルの重みも同じ基準。経緯は `docs/handoff.md` の「授权原则」と `specs/000-overview/decisions.md`。
+商用利用に制限のある依存（ELv2・BSL・SSPL・AGPL・GPL など）と、ライセンスの確認に外部への接続が要るものは採用しない。制限の緩い許可（MIT・Apache-2.0・BSD・PostgreSQL）を優先する。モデルの重みも同じ基準。基準と経緯は `specs/000-overview/decisions.md`。
 
 ## Mac の推論（local-inference、`specs/041`）
 
@@ -105,7 +105,7 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 - 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
 - 会話のモデルは 24GB に埋め込み・rerank・解析と同居させるため、専門家の 29 層を CPU に置き（`--n-cpu-moe 29`）、MTP は使わない。2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。生成は単独 約 49 tok/s・2 本同時で各 約 37、111K トークンの prefill 47 秒（Mac より速い）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
 - 操作は GPU 機の local-inference で `powershell -ExecutionPolicy Bypass -File win\li.ps1 up/down/status/logs/check`（タスク スケジューラ、ログオンで起動）。
-- 旧い構成（`compose.gpu.yaml` の TEI・Gemma 4 12B）は止めて自動の起動も外した。ファイルは比べ直すときのために残す。
+- 旧い構成（`compose.gpu.yaml` の TEI・Gemma 4 12B）は 2026-12-09 に GPU 機から消し、ファイルも消した（git の履歴にある）。
 
 ## ブランチと push
 
