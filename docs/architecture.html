@@ -359,9 +359,9 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-2); pad
         <thead><tr><th></th><th>Mac（M5 Pro · 48GB）</th><th>GPU 机（RTX 4090 24GB · 内存 64GB）</th></tr></thead>
         <tbody>
           <tr><td>放在哪里</td><td><code>~/dev/local-inference</code>，launchd 常驻</td><td>同一仓库的 <code>win/</code>，任务计划程序常驻</td></tr>
-          <tr><td>会话模型</td><td>Qwen4 35B A3B（Q4_K_M · MTP），同时 2 个请求，各 128K（KV q8_0）</td><td>同一权重，29 层专家放内存，不用 MTP；同时 2 个请求，各 128K（KV q8_0）</td></tr>
-          <tr><td>速度（实测）</td><td>生成约 50 tok/s（并发合计约 72）· 读入约 890 tok/s</td><td>生成约 49 tok/s（并发各约 37）· 读入约 2,400 tok/s</td></tr>
-          <tr><td>harukaze_mix 每题耗时 p50 / p95</td><td>8.1 / 24.6 秒</td><td>8.5 / 27.1 秒</td></tr>
+          <tr><td>会话模型</td><td>Qwen4 35B A3B（Q4_K_M · MTP），同时 2 个请求，各 128K（KV q8_0）</td><td>seppia + DFlash2（UD-IQ4_XS），一次处理 1 个请求、其余排队；262K（KV int8）</td></tr>
+          <tr><td>速度（实测）</td><td>生成约 50 tok/s（并发合计约 72）· 读入约 890 tok/s</td><td>生成约 200 tok/s（代码约 270，并发合计约 180）· 100K 读入 23 秒</td></tr>
+          <tr><td>harukaze_mix 每题耗时 p50 / p95</td><td>8.1 / 24.6 秒</td><td>5.8 / 10.1 秒</td></tr>
           <tr><td>回答质量</td><td colspan="2">相同（69 题的引用、事实覆盖在波动范围内；向量 cos 平均 0.99999，重排序差 3e-5）</td></tr>
         </tbody>
       </table>

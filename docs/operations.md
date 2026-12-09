@@ -43,8 +43,8 @@ Mac から確かめる: `make infer`（両方の口の応答）。
 
 ### VRAM
 
-24GB に会話のモデル・埋め込み・rerank・解析を同居させるため、会話のモデルの専門家の 29 層を CPU に置き（`win/llama-swap.yaml` の `--n-cpu-moe`）、2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。
-解析が起きている状態で 111K トークンを 2 本同時に prefill しても約 2.3GB 空く。値を下げるときは同じ状態で `nvidia-smi` を見て 1.5GB 以上残す。超えても OOM にならず、共有メモリに追い出されて静かに遅くなる（prefill が半分以下になった）。
+24GB に会話のモデル・埋め込み・rerank・解析を同居させるため、会話のモデル（seppia）の専門家は VRAM に 12GB ぶんだけ置き（`win/llama-swap.yaml` の `--vram-budget`）、残りは pinned の主記憶に置く。
+解析が起きている状態で 100K トークンの入力の最中でも約 1.9GB 空く（14GB では 1.5GB を割る）。値を替えるときは同じ状態で `nvidia-smi` を見て 1.5GB 以上残す。超えても OOM にならず、共有メモリに追い出されて静かに遅くなる（prefill が半分以下になった）。
 
 ### コードの更新
 
@@ -79,9 +79,10 @@ GPU 機では push しない。Mac で local-inference の変更を push し、G
 
 ### GPU 機（local-inference の `win/`、`specs/047`）
 
-- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名・同じ重み（sha256）で、埋め込みの差は cosine 平均 0.99999。索引は共有し、作り直さない。
+- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名は同じ。埋め込み・rerank は同じ重み（sha256）で、埋め込みの差は cosine 平均 0.99999。索引は共有し、作り直さない。会話のモデルだけは引擎と重みが Mac と違う（下）。
 - 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
-- 会話のモデルは 24GB に埋め込み・rerank・解析と同居させるため、専門家の 29 層を CPU に置き（`--n-cpu-moe 29`）、MTP は使わない。2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。生成は単独 約 49 tok/s・2 本同時で各 約 37、111K トークンの prefill 47 秒（Mac より速い）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
+- 会話のモデルは seppia v0.6.4（DFlash2 の推測）+ Qwen4-35B-A3B の UD-IQ4_XS（2026-12-09 に llama.cpp から替えた。seppia は ggml-org の Q4_K_M を読めない）。1 本ずつ処理し、残りは待ち行列（`--max-queue 64`）に並ぶ。262K、KV は int8。生成は chat 約 200 tok/s・code 約 270、100K の入力のあと 約 360〜425、100K の prefill 23 秒、2 本同時の合計 約 180 tok/s（前の llama.cpp は約 53・45・68）。harukaze_mix の p50 / p95 は 5.8 / 10.1 秒（前は 8.6 / 16.8 秒）で、引用・事実網羅は同じ（`eval/.reports/harukaze_mix/050-win-seppia-dflash2`）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
+- seppia は BSL-1.1。開発機の推論にだけ使う例外（正式の基盤は未定。local-inference の `licenses.md`）。要求に標本化の値が無いときの既定を llama.cpp と同じ値（temperature 1.0・top_p 0.95・top_k 20・min_p 0.05）に揃えてある（seppia は GGUF の既定を読まず、無しだと答えが崩れた）。
 - 操作は GPU 機の local-inference で `powershell -ExecutionPolicy Bypass -File win\li.ps1 up/down/status/logs/check`（タスク スケジューラ、ログオンで起動）。
 
 ## 3. 入庫・再索引・評価
