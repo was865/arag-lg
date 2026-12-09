@@ -181,6 +181,45 @@ def record_plan_continue(emit: Any, left: list[dict[str, Any]], draft_chars: int
     )
 
 
+def drop_turn(msgs: list[AnyMessage], start: int, message_id: str) -> tuple[list[AnyMessage], int]:
+    """前のターンのうち、質問のメッセージ ID が message_id のターン（質問から次の質問の前まで）を外す。"""
+    i = next(
+        (k for k, m in enumerate(msgs[:start]) if isinstance(m, HumanMessage) and m.id == message_id), None
+    )
+    if i is None:
+        return msgs, 0
+    j = next((k for k in range(i + 1, start) if isinstance(msgs[k], HumanMessage)), start)
+    return msgs[:i] + msgs[j:], j - i
+
+
+def record_redo(emit: Any, dropped: int) -> None:
+    record_system(
+        emit,
+        "system-redo-history",
+        "redo_history",
+        "調べ直す元のターンを外した",
+        "深く調べるの勧めから調べ直すため、元の質問と前の回答をモデルに渡さなかった",
+        input={"redo_dropped": dropped},
+        output={},
+    )
+
+
+def record_unread(emit: Any, draft_chars: int, calls: int, *, again: bool, dropped: int) -> None:
+    record_system(
+        emit,
+        f"system-deep-unread-{calls}",
+        "deep_unread",
+        "資料を調べずに書いた回答を差し戻した",
+        "深く調べるで 1 度もツールを呼ばずに回答を書いたため、回答を採らず、"
+        "前のターンを外して資料を調べてから書くよう求めた",
+        input={"draft_chars": draft_chars, "history_dropped": dropped},
+        output={
+            "result": "answered_without_reading" if again else "read",
+            "note": plan_rules.UNREAD_NOTE.strip(),
+        },
+    )
+
+
 def record_plan_unfinished(
     emit: Any, plan: list[dict[str, Any]], left: list[dict[str, Any]], calls: int
 ) -> None:
@@ -225,6 +264,11 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
         first = calls == 1
         if first:
             record_compact(emit, msgs, compact, start)
+        if ctx.redo_of:
+            # 勧めから調べ直す元のターン（質問と前の回答）は渡さない。写す元・引きずられる元を外す（R32）
+            compact, dropped = drop_turn(compact, start, ctx.redo_of)
+            if first and dropped:
+                record_redo(emit, dropped)
         overrides: dict[str, Any] = {"messages": compact}
         if (tools := usable_tools(ctx, emit, request.tools, first)) is not None:
             overrides["tools"] = tools
@@ -259,6 +303,24 @@ class ExplorePolicyMiddleware(AgentMiddleware[ExploreState, RunContext]):
                 ctx.stats.empty_failed = True
             record_empty(ctx, emit, {**detail, "retried": True}, {"result": "retried_ok" if ok else "failed"})
         answered = isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last)
+        unread = (
+            first and not plan and not state.get("notes")
+        )  # 聞き返しの後の続き（計画・退避した結果がある）は除く
+        if answered and unread and not (ctx.stats.budget_final or ctx.stats.repeat_final or ctx.child):
+            # 1 度も資料を調べずに回答を書いた（勧めから深く調べるに入り、前の回答を写したなど）:
+            # 採らず、調べてから書くよう求める（specs/039 R31。ターンの最初の呼び出しだけ）
+            draft = len(last.text) if last is not None else 0
+            t0 = time.perf_counter()
+            text = req.system_message.text if req.system_message is not None else ""
+            # 前のターン（写せる元の回答）は渡さず、このターンの質問だけで調べ直させる
+            turn = msgs[start:]
+            response = await handler(
+                req.override(system_message=SystemMessage(text + plan_rules.UNREAD_NOTE), messages=turn)
+            )
+            last = cast(AnyMessage | None, response.result[-1] if response.result else None)
+            record_model_call(ctx, emit, t0, last)
+            answered = isinstance(last, AIMessage) and not last.tool_calls and not is_empty(last)
+            record_unread(emit, draft, calls, again=answered, dropped=len(compact) - len(turn))
         if answered and plan_rules.unfinished(plan):
             # 回答を書いた: 済んでいない項目が残れば、補助モデルに呼んだツールと突き合わせて締める（R26）
             closed = await close_unfinished(ctx, emit, msgs[start:], plan, calls)

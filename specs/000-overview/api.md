@@ -54,7 +54,7 @@ Better Auth の標準エンドポイントを `/api/auth/*` にそのまま公�
 | `GET /v1/threads/{id}` | スレッドと全ターン（メッセージ・ツールステップ・引用・フィードバック） | 所有者 | `api/threads/[id]` GET |
 | `PATCH /v1/threads/{id}` | 名前変更・ピン | 所有者 | 同 PATCH |
 | `DELETE /v1/threads/{id}` | 削除（checkpoint も削除） | 所有者 | 同 DELETE |
-| `POST /v1/threads/{id}/runs` | 質問を送って run 開始 → `{run_id, message_id}` を即返す。本文: `query`, `model_id?`, `kb_ids?`, `include_archived?`, `attachment_document_ids?`, `agent_cfg?`, `from_message_id?`（そのターン以降を捨てて分岐 = 再生成・質問編集） | verified + レート制限・月次上限 | `api/chat` POST |
+| `POST /v1/threads/{id}/runs` | 質問を送って run 開始 → `{run_id, message_id}` を即返す。本文: `query`, `model_id?`, `kb_ids?`, `include_archived?`, `attachment_document_ids?`, `agent_cfg?`, `from_message_id?`（そのターン以降を捨てて分岐 = 再生成・質問編集）、`mode?`（`guided` / `deep`）、`redo_of?`（深く調べるの勧めから調べ直す元のメッセージ。そのターンはモデルに渡さない。specs/039 R32） | verified + レート制限・月次上限 | `api/chat` POST |
 | `GET /v1/runs/{run_id}/stream` | SSE。`Last-Event-ID`（= Redis Stream の entry id）から再開。終了後 1 時間は再読可 | run の所有者 | `chat/runs/[runId]/stream` |
 | `POST /v1/runs/{run_id}/cancel` | 取消要求 | run の所有者 | `chat/runs/[runId]/cancel` |
 | `GET /v1/threads/{id}/active-run` | 実行中の run があれば返す（リロード後の再接続用） | 所有者 | 無し（新規） |

@@ -37,6 +37,8 @@ class RunRequest(BaseModel):
     document_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
     agent_cfg: dict[str, Any] | None = None
     from_message_id: uuid.UUID | None = None
+    # 深く調べるの勧めから調べ直す元の質問のメッセージ（そのターンはモデルに渡さない。specs/039 R32）
+    redo_of: uuid.UUID | None = None
     # 質問に添える画像（specs/017）。base64（data URL も可）。検証・縮小は API で行う
     image: QueryImageIn | None = None
 
@@ -105,6 +107,10 @@ async def create_run(
     else:
         last = await session.scalar(select(func.max(Message.ordinal)).where(Message.thread_id == thread.id))
         ordinal, branch = (last or 0) + 1, False
+    if req.redo_of is not None:
+        redo = await session.get(Message, req.redo_of)
+        if req.mode != "deep" or redo is None or redo.thread_id != thread.id:
+            raise not_found("調べ直す元のメッセージが見つかりません")
     cfg = AgentCfg.clamped(req.agent_cfg)
     run = Run(
         id=uuid.uuid4(),
@@ -119,6 +125,7 @@ async def create_run(
             "document_ids": [str(d) for d in req.document_ids] if req.document_ids is not None else None,
             "include_archived": req.include_archived,
             "mode": req.mode,
+            **({"redo_of": str(req.redo_of)} if req.redo_of is not None else {}),
             "agent_cfg": cfg.as_dict(),
             "ordinal": ordinal,
             "branch": branch,

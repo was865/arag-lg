@@ -95,11 +95,15 @@ async def test_deep_ask_user_ends_as_clarify() -> None:
 
 
 async def test_deep_retries_empty_generation_once() -> None:
-    model = FakeToolModel(messages=script(AIMessage(content=""), AIMessage(content="まとめです[1]")))
+    model = FakeToolModel(
+        messages=script(
+            AIMessage(content=""), tool_call("search", query="x"), AIMessage(content="まとめです[1]")
+        )
+    )
     agent = build_agent(model, checkpointer=InMemorySaver())
     c = ctx(FakeSearch("x"), mode="deep")
     state, custom = await run(agent, c, "まとめて")
-    assert state["messages"][-1].text == "まとめです" and len(model.calls) == 2
+    assert state["messages"][-1].text == "まとめです[1]" and len(model.calls) == 3
     kinds = [
         e["step"]["input"].get("kind")
         for e in custom
@@ -149,14 +153,14 @@ def system_kinds(custom: list[Any]) -> list[str]:
 
 
 async def test_budget_remaining_is_told_to_the_model() -> None:
-    model = FakeToolModel(messages=script(AIMessage(content="まとめです")))
+    model = FakeToolModel(messages=script(tool_call("search", query="x"), AIMessage(content="まとめです")))
     agent = build_agent(model, checkpointer=InMemorySaver())
     c = ctx(FakeSearch("x"), mode="deep", budget=DeepBudget(tokens=100_000, seconds=600, calls=40))
     state, _ = await run(agent, c, "まとめて")
     sys = model.calls[0][0]
     assert isinstance(sys, SystemMessage) and "残りの予算" in sys.text and "40 回" in sys.text
     used = state["budget_used"]
-    assert used["tokens"] > 0 and used["calls"] == 0 and used["started_at"] > 0
+    assert used["tokens"] > 0 and used["calls"] == 1 and used["started_at"] > 0
 
 
 async def test_budget_nearly_used_asks_for_the_answer_without_tools() -> None:
@@ -296,6 +300,7 @@ async def test_new_turn_after_deep_answer_starts_a_fresh_plan() -> None:
         messages=script(
             plan_call(("A", "done")),
             AIMessage(content="答え 1"),
+            tool_call("search", query="x"),
             AIMessage(content="答え 2"),
         )
     )
@@ -444,7 +449,11 @@ def test_renumber_and_adopt() -> None:
 
 
 async def test_explore_tools_and_guided_tools() -> None:
-    model = FakeToolModel(messages=script(AIMessage(content="まとめ"), AIMessage(content="答え")))
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="x"), AIMessage(content="まとめ"), AIMessage(content="答え")
+        )
+    )
     agent = build_agent(model, checkpointer=InMemorySaver())
     await run(agent, ctx(FakeSearch("x"), mode="deep"), "まとめて")
     deep = set(model.tool_names[0])
@@ -457,7 +466,7 @@ async def test_explore_tools_and_guided_tools() -> None:
         "list_documents",
     } <= deep
     await run(agent, ctx(FakeSearch("x")), "質問", thread="t2")
-    guided = set(model.tool_names[1])
+    guided = set(model.tool_names[2])
     assert not guided & {"update_plan", "read_note", "delegate", "compare_documents", "grep_sections"}
 
 
@@ -708,3 +717,103 @@ async def test_rewrite_without_citations_keeps_the_draft() -> None:
     state, custom = await run(agent, c, "第3版の変更点は？")
     assert state["messages"][-1].text.startswith("変更の总结はこうです")
     assert system_steps(custom, "rewrite_discarded")
+
+
+async def test_deep_answer_without_reading_is_sent_back_once() -> None:
+    # 深く調べるで 1 度もツールを呼ばずに回答を書いた（前の回答の写しなど）
+    # → 採らず、資料を調べてから書くよう求める（039 R31）
+    model = FakeToolModel(
+        messages=script(
+            AIMessage(content="前の回答の写し"),
+            tool_call("search", query="第3版"),
+            AIMessage(content="違いは 3 点です"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    sent = system_steps(custom, "deep_unread")
+    assert len(sent) == 1
+    assert sent[0]["input"]["draft_chars"] == len("前の回答の写し")
+    assert sent[0]["output"]["result"] == "read"
+    assert "## まだ資料を調べていない" in model.calls[1][0].text
+    # 採らなかった回答は履歴に残さない
+    assert all(m.text != "前の回答の写し" for m in state["messages"])
+    assert state["messages"][-1].text.startswith("違いは 3 点です")
+
+
+async def test_deep_answer_without_reading_is_kept_when_written_again() -> None:
+    model = FakeToolModel(messages=script(AIMessage(content="一度目"), AIMessage(content="二度目")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("x"), mode="deep")
+    state, custom = await run(agent, c, "第2版と第3版の違いをすべて")
+    sent = system_steps(custom, "deep_unread")
+    assert len(sent) == 1 and sent[0]["output"]["result"] == "answered_without_reading"
+    assert state["messages"][-1].text.startswith("二度目")
+
+
+async def test_deep_resend_after_unread_answer_leaves_out_the_earlier_answers() -> None:
+    # 差し戻した後の呼び出しには、前のターンの回答を渡さない（写せる元を外し、調べ直させる。039 R31）
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="第3版"),
+            AIMessage(content="一つ目の回答: トルクは 52 N·m"),
+            AIMessage(content="一つ目の回答: トルクは 52 N·m"),
+            tool_call("search", query="第2版"),
+            AIMessage(content="二つ目の回答"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    await run(agent, ctx(FakeSearch("x"), mode="deep"), "第3版のトルクは")
+    state, custom = await run(agent, ctx(FakeSearch("x"), mode="deep"), "第3版のトルクは")
+    sent = system_steps(custom, "deep_unread")
+    assert len(sent) == 1 and sent[0]["output"]["result"] == "read"
+    resend = model.calls[3]
+    assert all("一つ目の回答" not in m.text for m in resend)
+    assert any(isinstance(m, HumanMessage) and "第3版のトルクは" in m.text for m in resend)
+    assert state["messages"][-1].text.startswith("二つ目の回答")
+
+
+async def run_with_id(agent: Any, c: RunContext, q: str, mid: str) -> tuple[dict[str, Any], list[Any]]:
+    """runner と同じく、質問のメッセージにそのターンのメッセージ ID を付けて流す。"""
+    custom: list[Any] = []
+    cfg = {"configurable": {"thread_id": "t"}}
+    async for _ns, mode, chunk in agent.astream(
+        {"messages": [HumanMessage(q, id=mid)]},
+        cfg,
+        context=c,
+        stream_mode=["messages", "custom"],
+        subgraphs=True,
+    ):
+        if mode == "custom":
+            custom.append(chunk)
+    return (await agent.aget_state(cfg)).values, custom
+
+
+async def test_deep_redo_leaves_out_the_turn_it_redoes() -> None:
+    # 勧めから深く調べ直すとき、調べ直す元のターン（質問と前の回答）はモデルに渡さない（039 R32）。
+    # その前のターンは残す（指示語や条件の手がかり）
+    model = FakeToolModel(
+        messages=script(
+            AIMessage(content="浜松の話です"),
+            AIMessage(content="前の回答: トルクは 52 N·m"),
+            tool_call("search", query="第2版 第3版"),
+            AIMessage(content="深く調べた回答"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    await run_with_id(agent, ctx(FakeSearch("x")), "浜松工場について聞きます", "m1")
+    await run_with_id(agent, ctx(FakeSearch("x")), "第2版と第3版の違いは", "m2")
+    state, custom = await run_with_id(
+        agent, ctx(FakeSearch("x"), mode="deep", redo_of="m2"), "第2版と第3版の違いは", "m3"
+    )
+    first_deep = model.calls[2]
+    texts = [m.text for m in first_deep]
+    assert all("トルクは 52 N·m" not in t for t in texts)
+    assert any("浜松工場について聞きます" in t for t in texts)
+    assert sum(isinstance(m, HumanMessage) and "第2版と第3版の違いは" in m.text for m in first_deep) == 1
+    redo = system_steps(custom, "redo_history")
+    assert len(redo) == 1 and redo[0]["input"]["redo_dropped"] == 2
+    assert state["messages"][-1].text.startswith("深く調べた回答")
+    # checkpoint の履歴そのものは変えない
+    assert any(m.text == "前の回答: トルクは 52 N·m" for m in state["messages"])

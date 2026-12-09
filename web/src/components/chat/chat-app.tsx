@@ -325,7 +325,9 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     const turn = turns[idx];
     if (!turn || running || imageBusy) return;
     stick();
-    void send(activeId, turn.query, { body: { ...runBody(), mode: "deep", image: null } });
+    // 勧めから調べ直す: 元のターン（質問と前の回答）はモデルに渡さない（specs/039 R32）
+    const redo = turn.messageId ? { redo_of: turn.messageId } : {};
+    void send(activeId, turn.query, { body: { ...runBody(), mode: "deep", image: null, ...redo } });
   };
 
   /** idx のターンを作り直す（同じ質問 = 再生成、別の質問 = 編集）。 */

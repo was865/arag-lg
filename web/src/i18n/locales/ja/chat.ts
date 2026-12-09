@@ -302,6 +302,9 @@ export const chat = {
     call: "何回目の呼び出し",
     chose: "選んだツール",
     answer_chars: "書いた文字数",
+    draft_chars: "採らなかった回答の文字数",
+    history_dropped: "外した前のターンのメッセージ数",
+    redo_dropped: "外した元のターンのメッセージ数",
     max_steps: "上限",
     note: "モデルへの指示",
     asked: "質問",
@@ -479,6 +482,9 @@ export const chat = {
       retried_ok: "やり直して回答できた",
       used_draft: "確認前の下書きを回答にした",
       failed: "回答を生成できなかった",
+      // 深く調べるで資料を調べずに書いた回答の差し戻し（specs/039 R31）
+      read: "資料を調べてから回答した",
+      answered_without_reading: "調べずにまた回答を書いた（それを採った）",
     },
     // 確認の種類。omitted・structure・reason・gap・system_gap・numbers は specs/048 で消したが、
     // 保存済みの回答の記録を読めるように名前は残す

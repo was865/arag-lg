@@ -56,3 +56,13 @@
   - きっかけ（2026-12-04）: 「作業指示や課題を確認する」の 1 項目で、作業指示は権限で拒まれ課題だけ取れたのに「済み」と出た。
     手順書の変更履歴は調べていないのに、回答は「特定に至りませんでした」と書いた。出典の見出しの「現在の値（14:52 取得）」が取り直した時刻と食い違った
   - テスト: `deep.test.ts`・`deep.test.tsx`・`turn.test.ts`・`test_forbidden_is_not_filled_in`・`test_continue_note_forbids_saying_not_found_for_what_was_not_searched`・`test_agent_mcp`（見出し）
+- [x] T26 深く調べるで資料を調べずに書いた回答を差し戻す（R31）
+  - きっかけ（2026-12-10）: 3100 で通常の回答のあと「深く調べる」の勧めを押すと、Qwen4 35B A3B が 4 回とも 1 度もツールを呼ばず、
+    前の回答を写して 4 秒で終えた（引用は外れ、数字はすべて「確かめられなかった」）。最初から深く調べるにしたときは調べた
+  - 差し戻しの文だけでは、3 回中 1 回はまた前の回答を写した。差し戻した後の呼び出しには前のターンを渡さない
+  - テスト: `test_deep_answer_without_reading_is_sent_back_once`・`test_deep_answer_without_reading_is_kept_when_written_again`・
+    `test_deep_resend_after_unread_answer_leaves_out_the_earlier_answers`
+- [x] T27 勧めから深く調べ直すとき、元のターンをモデルに渡さない（R32）
+  - T26 の差し戻しは後から気付く手当てで、写す元を最初から渡さないのが筋。勧めの要求に `redo_of`（元のメッセージ）を足し、
+    runner は質問のメッセージ ID をターンのメッセージ ID にして、explore が元のターンを外す（checkpoint の履歴は変えない）
+  - テスト: `test_deep_redo_leaves_out_the_turn_it_redoes`・`test_deep_redo_of_is_kept_in_the_request_and_checked`
