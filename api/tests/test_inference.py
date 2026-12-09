@@ -11,6 +11,7 @@ from arag.inference import (
     build_query_image_reader,
     build_reranker,
     describe_inference,
+    docling_check,
     inference_checks,
 )
 from arag.ingest.embedder import EmbedError, OpenAIEmbedder, TeiEmbedder
@@ -233,3 +234,40 @@ def test_inference_checks_skip_external_apis() -> None:
         )
     }
     assert ext["embed"].external and ext["rerank"].external
+
+
+def _docling(status: dict[str, str] | None, health: int = 200) -> tuple[list[str], httpx.MockTransport]:
+    """偽の解析の口。status=None は代理の無い docling-serve（/__proxy/status が 404）。"""
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        if req.url.path == "/__proxy/status":
+            return httpx.Response(404) if status is None else httpx.Response(200, json=status)
+        return httpx.Response(health)
+
+    return seen, httpx.MockTransport(handler)
+
+
+@pytest.mark.parametrize(
+    ("status", "want", "health_called"),
+    [
+        ({"proxy": "running", "backend": "stopped"}, "ok", False),  # 使われず止めている。要求が来れば起きる
+        ({"proxy": "running", "backend": "starting"}, "loading", False),  # 起きている途中（specs/047 R8）
+        ({"proxy": "running", "backend": "running"}, "ok", True),
+        (None, "ok", True),  # 代理の無い docling-serve はこれまでどおり /health
+    ],
+)
+async def test_docling_check_reads_proxy_status_without_waking_backend(
+    status: dict[str, str] | None, want: str, health_called: bool
+) -> None:
+    seen, transport = _docling(status)
+    got = await docling_check("http://inference:5001", transport=transport)()
+    assert got == want
+    # 止めている backend を readiness の確認で起こさない（/health を叩くと代理が backend を起こす）
+    assert ("/health" in seen) == health_called
+
+
+async def test_docling_check_fails_when_backend_health_fails() -> None:
+    _, transport = _docling({"proxy": "running", "backend": "running"}, health=503)
+    assert await docling_check("http://inference:5001", transport=transport)() == "fail"

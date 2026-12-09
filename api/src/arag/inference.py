@@ -5,11 +5,14 @@
 """
 
 import ipaddress
+from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import urlparse
 
+import httpx
+
 from arag.agent.query_image import QueryImageReader
-from arag.health import Check, http_check
+from arag.health import Check, CheckResult, http_check
 from arag.ingest.embedder import OpenAIEmbedder, TeiEmbedder
 from arag.ingest.figures import LlmFigureDescriber
 from arag.llm import chat_model
@@ -138,6 +141,33 @@ def _health_url(url: str) -> str:
     return root + "/health"
 
 
+def docling_check(
+    url: str, transport: httpx.AsyncBaseTransport | None = None
+) -> Callable[[], Awaitable[CheckResult]]:
+    """解析の口の readiness（specs/047 R8）。
+
+    local-inference の解析は代理（:5001）の後ろで、使われないと backend を止め、要求が来たら起こす。
+    /health を叩くと代理が backend を起こしてしまうので、先に /__proxy/status を読む:
+    止めている → ok（要求が来れば起きる）、起きている途中 → loading（失敗に数えない）、動いている → /health。
+    代理の無い docling-serve（/__proxy/status が無い）は、これまでどおり /health だけを見る。
+    """
+    root = url.rstrip("/")
+
+    async def run() -> CheckResult:
+        async with httpx.AsyncClient(transport=transport) as client:
+            res = await client.get(root + "/__proxy/status")
+            if res.status_code == 200:
+                backend = str(res.json().get("backend", ""))
+                if backend == "stopped":
+                    return "ok"
+                if backend == "starting":
+                    return "loading"
+            health = await client.get(root + "/health")
+            return "ok" if health.status_code == 200 else "fail"
+
+    return run
+
+
 def inference_checks(settings: Settings) -> list[Check]:
     """readiness: 自前のサービスだけ /health を確かめる。外部 API は external（課金・鍵の露出を避ける）。
 
@@ -154,5 +184,6 @@ def inference_checks(settings: Settings) -> list[Check]:
     return [
         role("embed", embed_endpoint(settings), settings.embed_provider != "tei"),
         role("rerank", rerank_endpoint(settings), settings.rerank_provider != "tei"),
-        role("docling", settings.docling_url, False),  # R40
+        # R40。代理の後ろの backend は readiness で起こさない（specs/047 R8）
+        Check("docling", docling_check(settings.docling_url) if settings.docling_url else None),
     ]

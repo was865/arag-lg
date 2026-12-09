@@ -7,3 +7,4 @@
 - [x] T5 管理画面の接続の base_url を `inference` にする — R7
 - [x] T6 埋め込み・rerank・解析の一致を Mac と GPU 機で比べる（`trial.md`）— R5
 - [x] T7 harukaze_mix を GPU 機で回し、Mac と比べる（trial.md）
+- [x] T8 readiness が解析の backend を起こさず、起きている途中を fail にしない（`inference.docling_check`）— R8
