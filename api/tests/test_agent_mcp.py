@@ -716,3 +716,16 @@ async def test_slots_are_filled_from_system_table() -> None:
     # 値を入れるのは確定のときの 1 回だけ
     fills = systems_all(custom, "slots_filled")
     assert [f["output"]["filled"] for f in fills] == [2]
+
+
+def test_draft_is_checked_in_the_shown_form() -> None:
+    """確認の規則は、利用者に見せる形（差し込みを入れ、引用の書き方をそろえた後）の回答を見る。
+
+    Chrome の試走（2026-12-09）: 「台帳（資料1）では…」と番号を文で書いた回答が、
+    引用が無いと差し戻され、表示では番号が振り直されて本文の「資料5」と食い違った。
+    """
+    from arag.agent.middleware import draft_of
+
+    c = ctx(FakeSearch("x"))
+    got = draft_of(c, [], "台帳（資料1）では 12 個、資料3の在庫は 0").answer
+    assert got == "台帳[1]では 12 個、資料[3]の在庫は 0"

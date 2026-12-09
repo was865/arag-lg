@@ -257,6 +257,12 @@ _ATTR = re.compile(r"\[\s*(?:資料\s*)?[nN]\s*[=＝]?\s*[\"']?([0-9０-９]+)[\
 # 角括弧なしで属性をそのまま書く形（「（資料 n="1"）」「資料 n="2" に記載」「<資料 n=3>」）。= は必須
 _TAG = r"(?:<\s*)?資料\s*[nN]\s*[=＝]\s*[\"'“”]?([0-9０-９]+)[\"'“”]?(?:\s*>)?"
 _BARE = re.compile(rf"[（(]\s*{_TAG}\s*[）)]|{_TAG}")
+# 資料の番号を文で書く形。括弧の中（「台帳（資料1）」）は印に、文の中（「資料8の」）は「資料[8]の」にする。
+# 文書の名前の一部（添付資料1）・数える言い方（資料10件）は印にしない
+_SAID_PAREN = re.compile(r"[（(]\s*資料\s*([0-9０-９]+)\s*[）)]")
+_SAID = re.compile(
+    r"(?<![\w])資料\s*([0-9０-９]+)(?=\s*(?:[のにでがはとや、。,，）)]|では|によると|$))", re.M
+)
 
 
 def _num(s: str) -> int:
@@ -280,9 +286,14 @@ def _expand(m: re.Match[str]) -> str:
 
 
 def normalize_markers(text: str) -> str:
-    """【1】［1］[１] [n=1] → [1]、[1,2] [1、2] → [1][2]、[1-3] → [1][2][3]。Markdown のリンクは触らない。"""
+    """【1】［1］[１] [n=1]（資料1） → [1]、[1,2] [1、2] → [1][2]、[1-3] → [1][2][3]。
+
+    Markdown のリンクは触らない。
+    """
     text = _ATTR.sub(lambda m: f"[{_num(m.group(1))}]", text)
     text = _BARE.sub(lambda m: f"[{_num(m.group(1) or m.group(2))}]", text)
+    text = _SAID_PAREN.sub(lambda m: f"[{_num(m.group(1))}]", text)
+    text = _SAID.sub(lambda m: f"資料[{_num(m.group(1))}]", text)
     text = _FULLWIDTH.sub(lambda m: f"[{_num(m.group(1))}]", text)
     text = _SINGLE_FW.sub(lambda m: f"[{_num(m.group(1))}]", text)
     return _GROUP.sub(_expand, text)

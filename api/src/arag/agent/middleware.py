@@ -676,11 +676,13 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
     ]
     # 履歴の要約で結果のメッセージが消えても数えられるよう、呼び出しの記録（tool_seen）からも拾う
     called = {k.split(":", 1)[0] for k in ctx.tool_seen} | {r.name for r in results}
-    # 差し込みは、入れた後の文で確かめる（履歴は差し込みのまま。specs/046）
+    # 規則は利用者に見せる形で確かめる: 差し込みを入れ（履歴は差し込みのまま。specs/046）、
+    # 引用の書き方をそろえる
     slot_errors: list[dict[str, Any]] = []
     if has_slots(answer):
         got = fill_values(answer, slot_tables(ctx), ctx.mcp.blocked if ctx.mcp is not None else [])
         answer, slot_errors = got.text, got.errors
+    answer = normalize_markers(answer)
     return Draft(
         answer=answer,
         question=ctx.user_question or _asked(turn) or ctx.question,

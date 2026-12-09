@@ -103,6 +103,15 @@ def test_normalize_markers() -> None:
     assert normalize_markers('A(資料 n=3)B<資料 n="4">C 資料n＝“5”') == "A[3]B[4]C [5]"
     # 「資料」「n」だけの普通の文は触らない
     assert normalize_markers("資料の n 番目、資料 n 件") == "資料の n 番目、資料 n 件"
+    # 資料の番号を文で書いた形（「台帳（資料1）」「資料８の在庫」）も印にする。
+    # 本文と出典の番号を一つの形にそろえ、振り直した番号と本文の「資料N」が食い違わないようにする
+    said = "台帳（資料1）では 12 個、議事録（資料 5）"
+    assert normalize_markers(said) == "台帳[1]では 12 個、議事録[5]"
+    said = "資料８の在庫は 0。資料3、資料4 では"
+    assert normalize_markers(said) == "資料[8]の在庫は 0。資料[3]、資料[4] では"
+    # 文書の名前の一部・数を数える言い方は触らない
+    plain = "添付資料1 を見る。資料10件、資料2点、配布資料3"
+    assert normalize_markers(plain) == plain
     assert normalize_markers("[リンク](http://x) [1]") == "[リンク](http://x) [1]"
     assert normalize_markers("[1-50]") == "[1-50]"  # 長すぎる範囲は触らない
 
