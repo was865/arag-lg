@@ -28,3 +28,16 @@ export function stackStyle(index: number, expanded: boolean, height = 48) {
   if (index >= TOAST_VISIBLE) return { y: -14 * TOAST_VISIBLE, scale: 1 - 0.05 * TOAST_VISIBLE, opacity: 0, hidden: true };
   return { y: index === 0 ? 0 : -14 * index, scale: 1 - 0.05 * index, opacity: 1 - 0.18 * index, hidden: false };
 }
+
+/** 数の移り変わりにかける時間（ms）。配色の円と同じ「遅い節目」の長さ */
+export const COUNT_MS = 420;
+
+/**
+ * 数を旧い値から新しい値へ動かす途中の値（progress は 0〜1）。
+ * 入りの形（ease-out の 3 次）で、整数のまま進める。
+ */
+export function countAt(from: number, to: number, progress: number): number {
+  const p = Math.min(1, Math.max(0, progress));
+  const eased = 1 - (1 - p) ** 3;
+  return Math.round(from + (to - from) * eased);
+}

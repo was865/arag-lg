@@ -7,8 +7,8 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
-import { useTilt } from "@/hooks/use-tilt";
 import { USAGE_TIPS } from "@/lib/data";
+import { LiveNumber } from "@/components/ui/live-number";
 import { getFileMeta } from "@/lib/file-types";
 import { suggestionsFrom, type Suggestion } from "@/lib/home";
 import { libraryApi } from "@/lib/library/api";
@@ -60,8 +60,12 @@ function useSuggestions(): Suggestion[] | null {
   return items;
 }
 
+/**
+ * 質問の候補のカード。入力欄と同じ不透明な面（card）にする。半透明だと背景の光が透けて濁るため。
+ * ポインタを載せると枠だけが濃くなる（傾き・反射・影は付けない）。
+ */
 const CARD =
-  "tilt group relative flex min-w-0 animate-fade-in flex-col justify-between gap-2.5 card/70 p-3 text-left shadow-e1  hover:bg-surface hover:shadow-e2 motion-reduce:animate-none";
+  "group relative flex min-w-0 animate-fade-in flex-col justify-between gap-2.5 card p-3 text-left outline-none transition-colors hover:border-muted-2 focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:animate-none";
 
 /** 入力欄の下: 文書から作った質問の候補（無ければ使い方のヒント）と件数。押すと入力欄に入る（送信はしない）。 */
 export function HomeSuggestions({
@@ -74,25 +78,24 @@ export function HomeSuggestions({
 }) {
   const { t } = useT();
   const suggestions = useSuggestions();
-  const tilt = useTilt();
   const meta = stats
     ? [
-        [stats.indexedDocumentCount.toLocaleString("ja-JP"), t.chat.metaIndexed],
-        [stats.kbCount.toLocaleString("ja-JP"), t.chat.metaConnected],
-      ]
+        [stats.indexedDocumentCount, t.chat.metaIndexed],
+        [stats.kbCount, t.chat.metaConnected],
+      ] as const
     : [];
   return (
     <div className="mx-auto w-full max-w-[760px] min-w-0 px-8 pb-8 pt-2 max-md:px-3 max-md:pt-3">
       <div className="grid min-h-[92px] grid-cols-3 gap-2.5 max-md:grid-cols-1">
         {suggestions?.length
           ? suggestions.map((s, i) => {
-              const meta = getFileMeta(s.filename);
+              const file = getFileMeta(s.filename);
               return (
-                <button key={s.id} type="button" onClick={() => onFillComposer(s.text)} className={CARD} {...tilt} style={{ animationDelay: `${i * 60}ms` }}>
+                <button key={s.id} type="button" onClick={() => onFillComposer(s.text)} className={CARD} style={{ animationDelay: `${i * 60}ms` }}>
                   <span className="text-footnote font-medium leading-[1.55] text-fg">{s.text}</span>
                   <span className="flex min-w-0 items-center gap-1.5 text-mini text-muted">
-                    <span className="shrink-0" style={{ color: meta.color }}>
-                      <Icon name={meta.iconName} size={12} />
+                    <span className="shrink-0" style={{ color: file.color }}>
+                      <Icon name={file.iconName} size={12} />
                     </span>
                     <span className="truncate">{s.filename}</span>
                   </span>
@@ -101,7 +104,7 @@ export function HomeSuggestions({
             })
           : suggestions &&
             USAGE_TIPS.slice(0, 3).map((tip, i) => (
-              <button key={tip.title} type="button" onClick={() => onFillComposer(tip.fill)} className={CARD} {...tilt} style={{ animationDelay: `${i * 60}ms` }}>
+              <button key={tip.title} type="button" onClick={() => onFillComposer(tip.fill)} className={CARD} style={{ animationDelay: `${i * 60}ms` }}>
                 <span className="text-footnote font-medium leading-[1.55] text-fg">{tip.fill}</span>
                 <span className="flex min-w-0 items-center gap-1.5 text-mini text-muted">
                   <Icon name={tip.icon} size={12} />
@@ -111,9 +114,11 @@ export function HomeSuggestions({
             ))}
       </div>
       <div className="mt-5 flex min-h-[18px] justify-center gap-5 max-md:flex-wrap max-md:gap-x-[18px] max-md:gap-y-1.5">
-        {meta.map(([a, b]) => (
+        {meta.map(([n, b]) => (
           <div key={b} className="text-caption text-muted max-md:text-mini">
-            <strong className="nums text-fg">{a}</strong>
+            <strong className="nums text-fg">
+              <LiveNumber value={n} />
+            </strong>
             {b}
           </div>
         ))}

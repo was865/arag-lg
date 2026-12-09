@@ -79,3 +79,5 @@
 第 2・3 段階（会話の動き・画面の切り替え）は、それぞれの画面を作り直す歩の中で行う。各歩を始めるときにタスクを書き足す。
 - [x] T79 アクセント色ごとの読める色合い（R48）: `--accent-ink`（明るい文字・塗り）・`--accent-bright`（暗い文字）・`--color-accent-fill`（白い文字を載せる塗り）を足し、白い文字の塗りをすべて `bg-accent-fill` にする。面・小見出しの utility はテーマの変数を直接読む（/dev/ui の入れ子のダークで明るい面のままだった）
 - [x] T80 アクセント色を朱・藍・常磐の 3 つに絞る（R48）。橙は朱と近すぎ、紫・緑・青は彩度が高く紙の地と合わなかった。保存済みの旧色は近い色へ移す（`RETIRED_ACCENTS`、初回描画前のスクリプトも同じ）
+- [x] T81 配色の切り替えを円で広げ、記号を回す（R49）。`web/src/lib/scheme-reveal.ts`（eap の `schemeReveal` と同じ作り）・`ThemeIcon`（`sidebar/theme-toggle.tsx`）・`globals.css` の `::view-transition-*(root)` と `.theme-icon-swap`
+- [x] T82 eap の動きの決まりから、数の変化（`LiveNumber`・`useLiveChange`、R50）・`<details>` の高さとスレッドの行の出入り（R51）・隠れたタブで止める（R52）を入れ、首ページの候補のカードを不透明にする（R53）

@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { LiveNumber } from "@/components/ui/live-number";
 import { FileTile } from "@/components/ui/file-tile";
 import { linkHandlers, linkMarks } from "@/components/ui/link-marks";
 import { Spinner } from "@/components/ui/spinner";
@@ -168,6 +169,7 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
   const toast = useToast();
   const { t } = useT();
   const [n, setN] = useState(0);
+  const [count, setCount] = useState(1200);
   return (
     <section className={cn(theme, "flex flex-col gap-8 bg-bg-2 px-6 py-6 text-fg")}>
       <p className="eyebrow m-0">
@@ -369,6 +371,15 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
             </Button>
             <span className="text-caption text-muted">何回か押すと束になる。束に乗せると広がる。</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setCount(count + 37)}>数を増やす</Button>
+            <LiveNumber value={count} className="text-callout text-fg" />
+            <span className="text-caption text-muted">LiveNumber: 開いた後に変わったときだけ数え進めて跳ねる。</span>
+          </div>
+          <details className="text-caption text-muted">
+            <summary className="cursor-pointer">畳んだ中身（details の開け閉め）</summary>
+            <p className="m-0 pt-1.5">開くときは mid で高さを伸ばし、閉じるときは fast で縮める。</p>
+          </details>
         </div>
       </Block>
 

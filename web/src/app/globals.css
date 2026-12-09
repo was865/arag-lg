@@ -720,3 +720,77 @@
   .ar-g-draw { stroke-dasharray: none; }
   .ar-g-cell { opacity: 0.5; }
 }
+
+/* ── 配色の切り替え（lib/scheme-reveal） ──────────────────────────────
+   新しい配色は押したボタンを中心に円で広がる。円は lib/scheme-reveal が新しいスナップショットの
+   clip-path で動かすので、既定の重ね合わせ（クロスフェード）は止める。view-transition-name は付けない（画面全体の 1 枚だけ）。
+   記号（太陽 ⇄ 月）は新しい記号が −90° から回って現れる。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@keyframes ar-icon-swap-in {
+  from {
+    opacity: 0;
+    rotate: -90deg;
+  }
+}
+.theme-icon-swap {
+  animation: ar-icon-swap-in var(--duration-mid) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon-swap {
+    animation: none;
+  }
+}
+
+/* ── 数の変化（components/ui/live-number） ─────────────────────────────
+   画面を開いた後に数が変わったときだけ、1 度だけ軽く跳ねる（1 → 1.25 → 1）。 */
+@keyframes ar-bump {
+  40% {
+    scale: 1.25;
+  }
+}
+.live-bump {
+  animation: ar-bump var(--duration-slow) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-bump {
+    animation: none;
+  }
+}
+
+/* ── 畳んだ中身（<details>）の開け閉め ─────────────────────────────────
+   高さを動かす。開くときは丁寧に（mid・ease-out）、閉じるときは速く（fast・ease-in）。
+   ::details-content と interpolate-size が無いブラウザでは今までどおり一瞬で切り替わる。 */
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    overflow-clip-margin: 4px;
+    transition:
+      block-size var(--duration-fast) var(--ease-in),
+      content-visibility var(--duration-fast) allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    transition-duration: var(--duration-mid);
+    transition-timing-function: var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
+}
+
+/* ── タブが隠れている間は動きを止める（components/motion-provider が data-page-hidden を付ける） ── */
+html[data-page-hidden] *,
+html[data-page-hidden] *::before,
+html[data-page-hidden] *::after {
+  animation-play-state: paused !important;
+}

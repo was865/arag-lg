@@ -74,7 +74,7 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(r(<DeepProgressPanel running={false} progress={progress} />)).not.toContain('role="status"');
   });
 
-  it("ローカルのモデルは予算の割合でなく、経過と最大の時間を出す（specs/039 R28）", () => {
+  it("ローカルのモデルは予算の割合でなく、経過と最大の時間を出す（specs/039 R28）。時刻は描画で読まない", () => {
     const now = Date.now();
     const html = r(
       <DeepProgressPanel
@@ -87,8 +87,8 @@ describe("深く調べるの部品（specs/039）", () => {
         }}
       />,
     );
-    expect(html).toContain("2:10");
-    expect(html).toContain("最大 10 分");
+    // 経過の時計はブラウザで動き始める（prerender で時刻を固めない）。描画の時点では 0:00
+    expect(html).toContain("0:00（最大 10 分）");
     expect(html).not.toContain("予算");
   });
 

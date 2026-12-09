@@ -219,12 +219,18 @@ function BudgetBar({ b }: { b: DeepBudgetView }) {
 /** ローカルのモデル: 費用は掛からないので、待ち時間の上限に対する経過を出す（specs/039 R28）。1 秒ごとに進める。 */
 function TimeBar({ b, startedAt }: { b: DeepBudgetView; startedAt?: number }) {
   const { t } = useT();
-  const [now, setNow] = useState(() => Date.now());
+  // 時刻は描画の中で読まない（Next の prerender で値が固まる）。ブラウザで最初の一拍から数え始める
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, []);
-  const elapsed = startedAt ? Math.max(0, (now - startedAt) / 1000) : 0;
+  const elapsed = startedAt && now != null ? Math.max(0, (now - startedAt) / 1000) : 0;
   // 時間と呼び出し数のうち進んだ方（記録の割合）と、時計の割合の大きい方
   const fraction = Math.max(b.fraction, b.seconds ? elapsed / b.seconds : 0);
   return (

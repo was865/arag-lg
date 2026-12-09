@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DURATION, EASE, stackStyle } from "@/lib/motion";
+import { DURATION, EASE, countAt, stackStyle } from "@/lib/motion";
 
 const css = readFileSync(join(__dirname, "../app/globals.css"), "utf8");
 
@@ -45,5 +45,21 @@ describe("stackStyle（トーストの束）", () => {
   });
   it("広げると全部を原寸で縦に並べる", () => {
     expect(stackStyle(3, true, 48)).toEqual({ y: -(48 + 8) * 3, scale: 1, opacity: 1, hidden: false });
+  });
+});
+
+describe("countAt（数の移り変わり）", () => {
+  it("始まりは旧い値、終わりは新しい値で、途中も整数", () => {
+    expect(countAt(100, 140, 0)).toBe(100);
+    expect(countAt(100, 140, 1)).toBe(140);
+    expect(Number.isInteger(countAt(100, 140, 0.37))).toBe(true);
+  });
+  it("入りの形なので前半で多く進む。減るときも同じ形", () => {
+    expect(countAt(0, 100, 0.5)).toBeGreaterThan(50);
+    expect(countAt(100, 0, 0.5)).toBeLessThan(50);
+  });
+  it("範囲の外の progress は端にそろえる", () => {
+    expect(countAt(3, 9, -1)).toBe(3);
+    expect(countAt(3, 9, 2)).toBe(9);
   });
 });

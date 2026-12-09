@@ -3,6 +3,9 @@
 import { Spinner } from "@/components/ui/spinner";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import { useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { LiveNumber } from "@/components/ui/live-number";
+import { DURATION, EASE } from "@/lib/motion";
 import { Icon, type IconName } from "@/components/icons";
 import { kbGlyph } from "@/lib/home";
 import { IconButton } from "@/components/ui/button";
@@ -215,7 +218,7 @@ export function Sidebar(props: SidebarProps) {
                 icon="database"
                 glyph="全"
                 label={t.sidebar.kbAllDocuments}
-                count={String(dataSourceCount)}
+                count={dataSourceCount}
                 active={activeKbId === null}
                 onClick={() => onOpenLibrary(null)}
               />
@@ -225,7 +228,7 @@ export function Sidebar(props: SidebarProps) {
                   icon={kb.kind === "personal" ? "user" : kb.kind === "org" ? "building" : "group"}
                   glyph={kb.kind === "personal" ? undefined : kbGlyph(kb.name)}
                   label={kb.kind === "personal" ? t.sidebar.kbPersonal : kb.name}
-                  count={String(kb.documentCount)}
+                  count={kb.documentCount}
                   readOnly={!kb.canWrite}
                   restricted={kb.kind === "org" && !kb.sharedWithEveryone}
                   archived={kb.status === "archived"}
@@ -239,7 +242,7 @@ export function Sidebar(props: SidebarProps) {
             <KbRow
               icon="database"
               label={t.sidebar.kbPersonal}
-              count={String(dataSourceCount)}
+              count={dataSourceCount}
               active={activeKbId !== undefined}
               onClick={() => onOpenLibrary(null)}
             />
@@ -281,9 +284,11 @@ export function Sidebar(props: SidebarProps) {
             </div>
             {/* map の要素名はここだけ th とする（外側 useT() の t.sidebar.* を同スコープで
                 参照するため、ThreadSummary の慣例名 t と衝突させない）。 */}
+            {/* 増えた行・消えた行は高さごと出入りさせ、下の行は飛ばずに詰まる（最初の表示では動かさない） */}
+            <AnimatePresence initial={false}>
             {g.items.map((th) => (
+              <m.div key={th.id} initial={ROW_IN} animate={ROW_SHOWN} exit={ROW_OUT}>
               <ThreadRow
-                key={th.id}
                 thread={th}
                 active={th.id === activeThreadId}
                 renaming={renameId === th.id}
@@ -313,7 +318,9 @@ export function Sidebar(props: SidebarProps) {
                   ) : undefined
                 }
               />
+              </m.div>
             ))}
+            </AnimatePresence>
           </div>
         ))}
       </div>
@@ -345,11 +352,16 @@ export function Sidebar(props: SidebarProps) {
   );
 }
 
+// スレッドの行の出入り。入りは丁寧に、出は速く。動く間だけはみ出しを切る
+const ROW_IN = { opacity: 0, height: 0, overflow: "hidden" } as const;
+const ROW_SHOWN = { opacity: 1, height: "auto", transition: { duration: DURATION.mid, ease: EASE.out }, transitionEnd: { overflow: "visible" } } as const;
+const ROW_OUT = { opacity: 0, height: 0, overflow: "hidden", transition: { duration: DURATION.exit, ease: EASE.in } } as const;
+
 function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, active, onClick }: {
   icon: IconName;
   /** 字標（共有 KB を名前の 1 字で見分ける。specs/025 R44）。無ければ icon を出す */
   glyph?: string;
-  label: string; count?: string; readOnly?: boolean; restricted?: boolean; archived?: boolean; active?: boolean; onClick: () => void;
+  label: string; count?: number; readOnly?: boolean; restricted?: boolean; archived?: boolean; active?: boolean; onClick: () => void;
 }) {
   const { t } = useT();
   return (
@@ -390,7 +402,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
       {archived && (
         <Badge tone="outline">{t.sidebar.kbArchivedBadge}</Badge>
       )}
-      {count != null && <span className="shrink-0 font-mono text-mini text-muted">{count}</span>}
+      {count != null && <LiveNumber value={count} format={String} className="shrink-0 font-mono text-mini text-muted" />}
     </button>
   );
 }

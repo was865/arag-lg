@@ -1,21 +1,35 @@
 "use client";
 
-// ThemeToggle：浅色/深色主题切换按钮（chat 顶栏与 agent 顶栏共用）。
-// 图标用 Icon sun/moon（描边风格），文案走 i18n（workspace.toLight/toDark/themeToggleAriaLabel）。
+// ThemeToggle: ライト / ダークの切り替えボタン（会話とエージェントの上部バーで共用）。
+// 新しい配色は押したボタンを中心に円で広がり（lib/scheme-reveal）、記号（太陽 ⇄ 月）は回りながら入れ替わる。
 
+import { useState } from "react";
+import { Icon } from "@/components/icons";
 import { IconButton } from "@/components/ui/button";
 import { useT } from "@/i18n/context";
+import { revealScheme } from "@/lib/scheme-reveal";
 
 export interface ThemeToggleProps {
-  /** 当前是否深色模式。 */
+  /** 今がダークか */
   dark: boolean;
-  /** 点击切换回调。 */
+  /** 切り替える */
   onToggle: () => void;
-  /** 追加样式（覆盖尺寸/定位时用）。 */
+  /** 大きさ・位置を変えるとき */
   className?: string;
 }
 
-/** 顶栏主题切换按钮（纯展示 + i18n）。 */
+/**
+ * 配色の記号。表示した後に配色が替わったときだけ、新しい記号が −90° から回って現れる
+ * （最初の表示では動かさない。動きを減らす設定では globals.css が止める）。
+ */
+export function ThemeIcon({ dark, size = 14 }: { dark: boolean; size?: number }) {
+  const [initial] = useState(dark);
+  const [changed, setChanged] = useState(false);
+  if (!changed && dark !== initial) setChanged(true);
+  return <Icon key={dark ? "sun" : "moon"} name={dark ? "sun" : "moon"} size={size} className={changed ? "theme-icon-swap" : undefined} />;
+}
+
+/** 上部バーの配色の切り替え */
 export function ThemeToggle({ dark, onToggle, className }: ThemeToggleProps) {
   const { t } = useT();
   return (
@@ -23,9 +37,10 @@ export function ThemeToggle({ dark, onToggle, className }: ThemeToggleProps) {
       label={t.workspace.themeToggleAriaLabel}
       tooltip={false}
       title={dark ? t.workspace.toLight : t.workspace.toDark}
-      icon={dark ? "sun" : "moon"}
-      onClick={onToggle}
+      onClick={(e) => revealScheme(e.currentTarget, onToggle)}
       className={className}
-    />
+    >
+      <ThemeIcon dark={dark} />
+    </IconButton>
   );
 }

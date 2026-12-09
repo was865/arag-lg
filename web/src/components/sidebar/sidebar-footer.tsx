@@ -7,6 +7,8 @@
 import { Icon } from "@/components/icons";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useT } from "@/i18n/context";
+import { ThemeIcon } from "./theme-toggle";
+import { revealScheme } from "@/lib/scheme-reveal";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import type { AppUser } from "@/lib/types";
 
@@ -104,10 +106,10 @@ export function SidebarUserFooter({
           )}
           {/* テーマ切り替えはメニューを開いたまま結果を見せる */}
           <MenuItem
-            icon={dark ? "sun" : "moon"}
+            icon={<ThemeIcon dark={dark} />}
             onSelect={(e) => {
               e.preventDefault();
-              onToggleTheme();
+              revealScheme(e.currentTarget as Element, onToggleTheme);
             }}
           >
             {dark ? t.sidebar.lightMode : t.sidebar.darkMode}
