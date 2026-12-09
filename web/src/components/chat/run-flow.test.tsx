@@ -38,13 +38,13 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     expect(text(view("answer"))).toContain("グラフの実行経路");
     expect(text(view("answer"))).toMatch(/経路.*グラフ/);
     expect(text(view("answer"))).not.toContain("確認をそのまま通過");
-    expect(text(view("gap"))).toContain("確認で 1 回差し戻し、書き直して通過");
-    expect(text(view("gap", { running: true }))).not.toContain("書き直して通過");
+    expect(text(view("send_back"))).toContain("確認で 1 回差し戻し、書き直して通過");
+    expect(text(view("send_back", { running: true }))).not.toContain("書き直して通過");
   });
 
   describe("経路（既定）: 実際にたどった順", () => {
     it("差し戻しの後は 2 周目として続けて並べ、差し戻しの分岐に札を書く", () => {
-      const html = view("gap");
+      const html = view("send_back");
       expect(html).not.toContain("data-orient");
       const order = [...html.matchAll(/data-stop="([^"]+)"/g)].map((m) => m[1]);
       expect(order).toEqual([
@@ -73,7 +73,7 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     });
 
     it("段階を押すと、その周回で絞る", () => {
-      const html = view("gap", { selected: "review-1", onSelect: () => {} });
+      const html = view("send_back", { selected: "review-1", onSelect: () => {} });
       expect(html).toMatch(/data-stop="review-1"[\s\S]*?aria-pressed="true"/);
       expect(text(html)).toContain("確認のステップだけを表示中");
     });
@@ -100,7 +100,7 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     });
 
     it("通った辺と通らなかった辺を分け、札はいつもと違う分岐だけ。周回は ×n とホバーの内訳", () => {
-      const html = graph("gap");
+      const html = graph("send_back");
       expect(html).toMatch(/data-edge="send_back" data-taken="1"/);
       expect(html).toMatch(/data-edge="chat" data-taken="0"/);
       expect(text(html)).toContain("差し戻し ×1");
@@ -109,7 +109,7 @@ describe("RunFlow（グラフの実行経路。specs/029 R7・T35）", () => {
     });
 
     it("経路で選んだ周回は、グラフでもそのノードを選んだものとして見せる", () => {
-      const html = graph("gap", { selected: "review-2", onSelect: () => {} });
+      const html = graph("send_back", { selected: "review-2", onSelect: () => {} });
       expect(html).toMatch(/data-node="review" role="button" tabindex="0" aria-pressed="true"/);
       expect(html).not.toMatch(/data-node="read_image" role="button"/);
     });
@@ -144,7 +144,7 @@ describe("経路とステップを 1 つに（specs/029 T37）", () => {
   const slice = (html: string, a: string, b: string) => html.slice(html.indexOf(a), html.indexOf(b));
 
   it("経路: 停留所の下にその段階のステップを置く（同じ順を 2 度並べない。末尾の「システムの処理」も無い）", () => {
-    const html = render("gap");
+    const html = render("send_back");
     expect(html).not.toContain("システムの処理");
     expect(html).not.toContain("data-stage"); // 段階ごとの別の一覧は出さない
     const inv1 = slice(html, 'data-stop="investigate-1"', 'data-stop="review-1"');
@@ -166,7 +166,7 @@ describe("経路とステップを 1 つに（specs/029 T37）", () => {
   });
 
   it("グラフ: 図の下に段階ごとの一覧。ノードで絞ると、その段階だけ", () => {
-    const html = render("gap", { defaultView: "graph", selected: "review" });
+    const html = render("send_back", { defaultView: "graph", selected: "review" });
     const order = [...html.matchAll(/data-stage="([^"]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(["review-1", "review-2"]);
   });
@@ -179,7 +179,7 @@ describe("カードの見方（利用者の設定。specs/029 T38）", () => {
   };
 
   it("経路（停留所の列）の下に、経路の順でカードを並べ、システムの処理はその段階のすぐ後に", () => {
-    const html = render("gap", { durationMs: 3000 });
+    const html = render("send_back", { durationMs: 3000 });
     const order = [...html.matchAll(/data-stage="([^"]+)"/g)].map((m) => m[1]);
     expect(order.indexOf("investigate-1")).toBeLessThan(order.indexOf("review-1"));
     expect(order.indexOf("review-1")).toBeLessThan(order.indexOf("investigate-2"));
@@ -188,7 +188,7 @@ describe("カードの見方（利用者の設定。specs/029 T38）", () => {
   });
 
   it("停留所を押すと、その段階のカードだけ", () => {
-    const html = render("gap", { selected: "review-1" });
+    const html = render("send_back", { selected: "review-1" });
     expect([...html.matchAll(/data-stage="([^"]+)"/g)].map((m) => m[1])).toEqual(["review-1"]);
   });
 
@@ -197,7 +197,7 @@ describe("カードの見方（利用者の設定。specs/029 T38）", () => {
       id: "system-followups", name: "system", status: "done", durationMs: 0,
       input: { kind: "followups" }, output: { skipped: "user_setting" }, node: "followups",
     };
-    const steps = [...stepsOf("gap"), off];
+    const steps = [...stepsOf("send_back"), off];
     const html = wrap(
       <RunFlow route={routeOf(steps)} flow={flowOf(steps)} steps={steps as unknown as ToolCall[]} variant="card" durationMs={3000} onSelect={() => {}} />,
     );

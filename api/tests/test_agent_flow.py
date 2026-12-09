@@ -79,7 +79,7 @@ def nodes_of(events: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
 async def test_every_step_names_its_node() -> None:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content="変更点はトルク値です[1]。在庫数は資料に記載されていません。"),
+            AIMessage(content="変更点はトルク値です[1]。总结すると以上です。"),
             tool_call("search", query="SK-300 在庫"),
             AIMessage(content="<think>考え</think>在庫は 6 個です[2]。"),
         )
@@ -116,7 +116,7 @@ async def test_extra_queries_are_searched_in_primer_search() -> None:
 async def test_flow_state_is_reset_each_turn() -> None:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content="資料に記載されていません。"),
+            AIMessage(content="答え[1]。总结。"),
             AIMessage(content="一回目[1]"),
             AIMessage(content="二回目[1]"),
         )
@@ -125,7 +125,8 @@ async def test_flow_state_is_reset_each_turn() -> None:
     cfg = {"configurable": {"thread_id": "r"}}
     await stream(agent, ctx(FakeSearch("本文")), "一つ目", thread="r")
     first = (await agent.aget_state(cfg)).values
-    assert first["reviews_done"] == ["gap"] and first["draft"] is not None and first["outcome"] == "answered"
+    assert first["reviews_done"] == ["language"] and first["draft"] is not None
+    assert first["outcome"] == "answered"
     await stream(agent, ctx(FakeSearch("本文")), "二つ目", thread="r")
     second = (await agent.aget_state(cfg)).values
     assert second["reviews_done"] == [] and second["draft"] is None and second["chain"] == 0

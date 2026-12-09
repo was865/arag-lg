@@ -5,6 +5,7 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 
+from arag.agent.domain.review_rules import REVIEW_LABELS
 from arag.llm import chat_model, has_credentials
 
 
@@ -28,6 +29,14 @@ def _bool(v: Any, default: bool) -> bool:
     return v if isinstance(v, bool) else default
 
 
+def _kinds(v: Any) -> tuple[str, ...]:
+    """確認の種類の並び。知らない種類は捨て、確認の並びの順にそろえる（"all" は全部）。"""
+    if not isinstance(v, list | tuple):
+        return ()
+    want = set(REVIEW_LABELS) if "all" in v else {k for k in v if isinstance(k, str)}
+    return tuple(k for k in REVIEW_LABELS if k in want)
+
+
 @dataclass(frozen=True, slots=True)
 class AgentCfg:
     max_steps: int = 12
@@ -45,6 +54,8 @@ class AgentCfg:
     followups: bool = True
     # 社内システム（MCP）も調べる（利用者の設定。specs/032 R14）
     use_systems: bool = True
+    # 止める確認（差し戻し）の種類（評価で規則ごとの効き目を比べる。specs/048）。画面には出さない
+    review_off: tuple[str, ...] = ()
 
     @classmethod
     def clamped(cls, raw: Any) -> "AgentCfg":
@@ -66,6 +77,7 @@ class AgentCfg:
             verify=_bool(o.get("verify"), d.verify),
             followups=_bool(o.get("followups"), d.followups),
             use_systems=_bool(o.get("use_systems"), d.use_systems),
+            review_off=_kinds(o.get("review_off")),
         )
 
     def as_dict(self) -> dict[str, Any]:

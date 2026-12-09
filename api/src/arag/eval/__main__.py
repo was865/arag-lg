@@ -320,6 +320,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             f"answer__{args.model or 'default'}"
             + ("" if args.mode == "guided" else f"__{args.mode}")
             + ("" if args.split == "all" else f"__{args.split}")
+            + (f"__{args.review_tag}" if args.review_tag else "")
         )
         for k in range(1, args.repeat + 1):
             results = []
@@ -334,6 +335,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
                     faults=faults,
                     mode=args.mode,
                     rubric_judge=rubric_judge,
+                    review_off=args.review_off,
                 )
                 results.append(r)
                 faith = "—" if r.faithfulness is None else f"{r.faithfulness:.2f}"
@@ -348,6 +350,8 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             result = result_json(args.suite, args.model, args.judge, results)
             result["split"] = args.split
             result["mode"] = args.mode
+            if args.review_off:
+                result["review_off"] = args.review_off
             runs.append(result)
             run_name = name if args.repeat == 1 else f"{name}__r{k}"
             (out_dir / f"{run_name}.json").write_text(
@@ -559,6 +563,12 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument(
         "--mode", choices=["guided", "deep"], default="guided", help="導く流れか、深く調べるか（039 R23）"
     )
+    a.add_argument(
+        "--review-off",
+        nargs="+",
+        help="止める確認（差し戻し）の種類（all で全部。specs/048）。例 --review-off table gap structure",
+    )
+    a.add_argument("--review-tag", help="報告の名前に足す札（確認を止めた構成の見分け。specs/048）")
     a.add_argument("--max-token-increase", type=float, default=0.10)
     a.add_argument("--max-p95-increase", type=float, default=0.15)
     h = sub.add_parser("holdout", help="保留の題を選んで holdout.yaml に書く")

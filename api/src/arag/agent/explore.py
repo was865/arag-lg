@@ -303,7 +303,9 @@ async def fix_language(
     書き直しで引用が消えた・依頼への返事になったときは、元の回答を採る。
     """
     last = cast(AnyMessage | None, response.result[-1] if response.result else None)
-    if ctx.child or ctx.stats.reviewed(LANGUAGE_KIND) or not isinstance(last, AIMessage):
+    if ctx.child or ctx.stats.reviewed(LANGUAGE_KIND) or LANGUAGE_KIND in ctx.cfg.review_off:
+        return response
+    if not isinstance(last, AIMessage):
         return response
     if last.tool_calls or is_empty(last):
         return response

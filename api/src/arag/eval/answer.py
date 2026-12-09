@@ -428,8 +428,15 @@ async def run_case(
     faults: Faults | None = None,
     mode: str = "guided",
     rubric_judge: RubricJudge | None = None,
+    review_off: list[str] | None = None,
 ) -> CaseResult:
-    kw: dict[str, Any] = {"kb_id": kb_id, "model_id": model_id, "judge": judge, "mode": mode}
+    kw: dict[str, Any] = {
+        "kb_id": kb_id,
+        "model_id": model_id,
+        "judge": judge,
+        "mode": mode,
+        "review_off": review_off,
+    }
     if faults is not None and case.faults:
         await faults(case.faults)
         try:
@@ -467,15 +474,20 @@ async def _run_case(
     model_id: str | None,
     judge: Judge | None = None,
     mode: str = "guided",
+    review_off: list[str] | None = None,
 ) -> CaseResult:
     def body(query: str) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "query": query,
             "kb_ids": [kb_id],
             "model_id": model_id,
             "include_archived": False,
             "mode": mode,
         }
+        if review_off:
+            # 止める確認の種類（規則ごとの効き目を比べる。specs/048）
+            out["agent_cfg"] = {"review_off": review_off}
+        return out
 
     async def ask(query: str, thread_id: str | None) -> tuple[str, dict[str, Any], dict[str, Any], str]:
         run_id, tid = await api.start(body(query), thread_id)

@@ -324,66 +324,56 @@ def test_failed_round_trips_in_artifact() -> None:
     assert ToolOutput.from_artifact(out.text, out.artifact()).failed
 
 
-# ── 調べ残しの見直し（複数の資料を照合する質問で、1 回の検索だけで「資料に無い」と答えない） ──
+# ── 差し戻しの仕組み（下書き・きっかけ・依頼を記録し、依頼は会話の状態に残さない） ──
 
 
-async def test_gap_answer_is_sent_back_once() -> None:
+async def test_send_back_is_recorded_and_not_kept_in_state() -> None:
+    draft = "変更点はトルク値です[1]。总结すると以上です。"
     model = FakeToolModel(
-        messages=script(
-            AIMessage(content="変更点はトルク値です[1]。在庫数は資料に記載されていません。"),
-            tool_call("search", query="SK-300 部品台帳 在庫"),
-            AIMessage(content="変更点はトルク値です[1]。在庫は SK-300 のとおりです[2]。"),
-        )
+        messages=script(AIMessage(content=draft), AIMessage(content="変更点はトルク値です[1]。"))
     )
     agent = build_agent(model, checkpointer=InMemorySaver())
-    c = ctx(FakeSearch("HP-300 第3版", "SK-300 在庫"))
-    state, custom = await run(agent, c, "第3版の変更点と、関連部品の在庫は？")
-    assert state["messages"][-1].text == "変更点はトルク値です[1]。在庫は SK-300 のとおりです[2]。"
+    c = ctx(FakeSearch("HP-300 第3版"))
+    state, custom = await run(agent, c, "第3版の変更点は？")
+    assert state["messages"][-1].text == "変更点はトルク値です[1]。"
     # 差し戻しは記録に残す（下書き・きっかけの語・差し戻した依頼）。技術者があとから追えるように
     review = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "review"]
     assert [s["status"] for s in review] == ["running", "done"]
     done = review[-1]
-    assert done["input"]["kind"] == "gap" and done["label"] == "調べ残しの見直し"
-    assert done["input"]["draft"] == "変更点はトルク値です[1]。在庫数は資料に記載されていません。"
-    assert done["input"]["trigger"] == "記載されていません" and done["input"]["searches"] == 1
-    assert "まだ調べていない" in done["output"]["note"] and done["output"]["next_tools"] == ["search"]
+    assert done["input"]["kind"] == "language" and done["label"] == "言語の確認"
+    assert done["input"]["draft"] == draft and "总" in done["input"]["trigger"]
     # 見直しの依頼はその呼び出しの中だけにあり、会話の状態（checkpoint）には残さない
     retry = model.calls[1]
-    assert isinstance(retry[-1], HumanMessage) and "まだ調べていない" in retry[-1].text
-    assert not any("在庫数は資料に記載されていません" in m.text for m in state["messages"])
-    assert sum(isinstance(m, ToolMessage) for m in state["messages"]) == 1
+    assert isinstance(retry[-1], HumanMessage) and "他の言語の語" in retry[-1].text
+    assert not any("总结" in m.text for m in state["messages"])
 
 
-async def test_gap_review_happens_only_once_per_turn() -> None:
+async def test_each_review_kind_happens_only_once_per_turn() -> None:
     model = FakeToolModel(
-        messages=script(
-            AIMessage(content="資料に記載されていません。"),
-            AIMessage(content="やはり資料に記載されていません。"),
-        )
+        messages=script(AIMessage(content="答え[1]。总结。"), AIMessage(content="答え[1]。总结。"))
     )
     agent = build_agent(model, checkpointer=InMemorySaver())
-    state, _ = await run(agent, ctx(FakeSearch("本文")), "q")
-    assert state["messages"][-1].text == "やはり資料に記載されていません。"
+    state, _ = await run(agent, ctx(FakeSearch("本文")), "答えは？")
+    assert state["messages"][-1].text == "答え[1]。总结。"
     assert len(model.calls) == 2
 
 
-async def test_no_gap_review_when_answer_is_complete_or_searched_enough() -> None:
-    complete = FakeToolModel(messages=script(AIMessage(content="答え[1]")))
-    await run(build_agent(complete, checkpointer=InMemorySaver()), ctx(FakeSearch("本文")), "q")
-    assert len(complete.calls) == 1
+async def test_review_off_skips_that_kind_and_records_it() -> None:
+    # 設定で止めた確認は差し戻さず、止めたことを通過の記録に残す（specs/048）
+    model = FakeToolModel(messages=script(AIMessage(content="答え[1]。总结。")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("本文"), cfg=AgentCfg(review_off=("language",)))
+    state, custom = await run(agent, c, "答えは？")
+    assert state["messages"][-1].text == "答え[1]。总结。"
+    assert len(model.calls) == 1
+    steps = [e["step"] for e in custom if e["type"] == "step"]
+    assert not any(s["name"] == "review" for s in steps)
+    passed = [s for s in steps if s["name"] == "system" and s["input"].get("kind") == "review_passed"]
+    assert passed[-1]["status"] == "done" and passed[-1]["input"]["off"] == ["language"]
+    assert "設定で止めた確認: 言語の確認" in passed[-1]["summary"]
 
-    searched = FakeToolModel(
-        messages=script(
-            tool_call("search", query="a"),
-            tool_call("search", query="b"),
-            AIMessage(content="資料に記載されていません。"),
-        )
-    )
-    await run(build_agent(searched, checkpointer=InMemorySaver()), ctx(FakeSearch("本文")), "q")
-    assert len(searched.calls) == 3
 
-
-# ── 表の集計と数字の確認（specs/026 ④） ──
+# ── 表の集計の確認と数字の照合（specs/026 ④） ──
 
 TABLE = "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |"
 
@@ -406,23 +396,15 @@ async def test_table_question_answered_by_eye_is_sent_back() -> None:
     assert c.stats.reviewed("table") == 1 and len(model.calls) == 2
 
 
-async def test_numbers_missing_from_sources_are_sent_back_and_recorded() -> None:
-    model = FakeToolModel(
-        messages=script(
-            AIMessage(content="単価は 17,800 円です[1]"),
-            AIMessage(content="単価は 17,800 円です[1]"),
-        )
-    )
+async def test_numbers_missing_from_sources_are_recorded_without_send_back() -> None:
+    # 資料に無い数字は差し戻さず、照合の結果として記録に残す（画面で注意として示す。specs/048）
+    model = FakeToolModel(messages=script(AIMessage(content="単価は 17,800 円です[1]")))
     agent = build_agent(model, checkpointer=InMemorySaver())
     c = ctx(FakeSearch("シールキット SK-300 の単価は 18,400 円。"))
     _, custom = await run(agent, c, "SK-300 の単価は？")
-    review = [e["step"] for e in custom if e["type"] == "step" and e["step"]["name"] == "review"][-1]
-    assert review["input"]["kind"] == "numbers" and "17,800" in review["input"]["trigger"]
-    assert "17,800" in review["output"]["note"]
-    # 差し戻しても残った数字は、照合の結果として記録に残す（画面で注意として示す）
     check = system_steps(custom)["number_check"]
     assert check["output"]["unverified"] == ["17,800"] and "17,800" in check["summary"]
-    assert c.stats.reviewed("numbers") == 1 and len(model.calls) == 2
+    assert len(model.calls) == 1
 
 
 async def test_numbers_found_in_sources_pass_the_check() -> None:
@@ -517,9 +499,9 @@ async def test_summarization_is_recorded() -> None:
 
 
 def test_send_back_notes_ask_to_keep_citation_numbers() -> None:
-    from arag.agent.domain.review_rules import GAP_NOTE, NUMBER_NOTE, OMITTED_NOTE, STRUCTURE_NOTE, TABLE_NOTE
+    from arag.agent.domain.review_rules import LANGUAGE_NOTE, PHANTOM_NOTE, TABLE_NOTE
 
-    for note in (GAP_NOTE, TABLE_NOTE, NUMBER_NOTE, OMITTED_NOTE, STRUCTURE_NOTE):
+    for note in (TABLE_NOTE, PHANTOM_NOTE, LANGUAGE_NOTE):
         assert "書き直すときも" in note and "出典番号" in note
 
 
@@ -529,18 +511,6 @@ class LowSearch(FakeSearch):
     def __init__(self, *texts: str) -> None:
         super().__init__(*texts)
         self.hits = [h.model_copy(update={"score": 0.05}) for h in self.hits]
-
-
-async def test_no_gap_review_when_first_search_found_nothing_relevant() -> None:
-    # 資料に無い質問: 最初の検索が 0 件・関連度が低いなら「見つからない」は正しい答えなので差し戻さない
-    for search in (FakeSearch(), LowSearch("無関係な本文")):
-        model = FakeToolModel(messages=script(AIMessage(content="資料には記載されていません。")))
-        c = ctx(search)
-        agent = build_agent(model, checkpointer=InMemorySaver())
-        state, _ = await run(agent, c, "社員食堂の営業時間は？")
-        assert state["messages"][-1].text == "資料には記載されていません。"
-        assert len(model.calls) == 1 and c.stats.reviewed("gap") == 0
-        assert c.primer is not None and c.primer.weak
 
 
 def test_system_prompt_asks_for_direct_citations_and_one_language() -> None:
@@ -634,16 +604,16 @@ async def test_empty_generation_is_retried_once() -> None:
 
 
 async def test_empty_after_send_back_uses_the_draft() -> None:
-    draft = "変更点はトルク値です[1]。在庫数は資料に記載されていません。"
+    draft = "変更点はトルク値です[1]。总结すると以上です。"
     model = FakeToolModel(
         messages=script(AIMessage(content=draft), AIMessage(content=""), AIMessage(content=""))
     )
     agent = build_agent(model, checkpointer=InMemorySaver())
-    c = ctx(FakeSearch("HP-300 第3版", "SK-300 在庫"))
-    state, custom = await run(agent, c, "第3版の変更点と、関連部品の在庫は？")
+    c = ctx(FakeSearch("HP-300 第3版"))
+    state, custom = await run(agent, c, "第3版の変更点は？")
     assert state["messages"][-1].text == draft and len(model.calls) == 3
     [step] = empty_steps(custom)
-    assert step["output"]["result"] == "used_draft" and step["output"]["pending_review"] == "gap"
+    assert step["output"]["result"] == "used_draft" and step["output"]["pending_review"] == "language"
     assert not c.stats.empty_failed
 
 
@@ -800,7 +770,7 @@ async def test_review_report_instead_of_an_answer_falls_back_to_the_draft() -> N
 async def test_draft_without_citations_does_not_use_the_citation_rule() -> None:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content="資料に記載されていません。"),
+            AIMessage(content="SK-300 の在庫は 6 個です。总结。"),
             AIMessage(content="SK-300 の在庫は 6 個です。"),
         )
     )
@@ -1042,36 +1012,7 @@ async def test_guard_records_when_it_lets_the_answer_through() -> None:
     assert passed[0]["input"]["checks"] == ["empty", "announce_only"]
 
 
-# ── 省略の読み残し・同じ呼び出しの繰り返し・聞き返し（specs/031） ──
-
-
-def test_omitted_outline_with_unknown_answer_is_sent_back() -> None:
-    from arag.agent.middleware import pick_review
-    from arag.agent.ops import OUTLINE_OMITTED
-
-    c = ctx(FakeSearch("本文"))
-    outline = ToolMessage(
-        content=f"「a.pdf」の章立て（643 節）\n- 1. 序\n{_omitted_line(OUTLINE_OMITTED)}\n- 643. 用語集",
-        tool_call_id="x",
-        name="get_outline",
-        # 省略は文ではなく構造で判断する（specs/037 R6）
-        artifact=ToolOutput("", omitted=True).artifact(),
-    )
-    turn = [HumanMessage("最後の章は？"), tool_call("get_outline", document="a.pdf"), outline]
-    draft = "末尾は「…ほか 443 節」と省略されており、お答えすることができません。"
-    found = pick_review(c, turn, draft, 2, True)
-    assert found is not None and found.kind == "omitted" and "start" in found.note
-    # 省略が無ければ、この種類の差し戻しはしない（調べ残しの見直しに回る）
-    plain = ToolMessage(content="「a.pdf」の章立て（2 節）", tool_call_id="x", name="get_outline")
-    other = pick_review(c, [turn[0], turn[1], plain], "特定できません。", 2, True)
-    assert other is None or other.kind != "omitted"
-    # ターンに 1 度まで
-    again = pick_review(c, turn, "お答えすることができません。", 2, True, done=["omitted", "gap"])
-    assert again is None
-
-
-def _omitted_line(mark: str) -> str:
-    return f"{mark}第 2〜642 節は未表示。読むには get_outline に start=2 を渡す）"
+# ── 同じ呼び出しの繰り返し・聞き返し（specs/031） ──
 
 
 async def test_repeated_identical_tool_call_is_skipped_and_recorded() -> None:
@@ -1150,89 +1091,6 @@ async def test_ask_user_ends_the_turn_with_the_question_and_options() -> None:
         if e["type"] == "step"
     )
     assert got[0].answer == "第3版は 52 N·m です[1]"
-
-
-async def test_reason_not_written_in_the_cited_material_is_sent_back() -> None:
-    model = FakeToolModel(
-        messages=script(
-            AIMessage(content="KG-2 は漏れ対策のため廃止予定です[1]。"),
-            AIMessage(content="廃止予定の理由は資料に書かれていません。台帳では KG-2 は廃止予定です[1]。"),
-        )
-    )
-    u = utility(
-        '{"kind": "docs", "queries": ["KG-2 廃止予定 理由"], "table": false}',
-        '{"supported": false, "why": "資料はグリスの変更の理由を述べ、KG-2 の廃止の理由は書いていない"}',
-    )
-    agent = build_agent(model, checkpointer=InMemorySaver())
-    c = ctx(FakeSearch("第3版: 漏れ対策としてグリスを KG-5 に変更した。"), utility_model=u)
-    state, custom = await run(agent, c, "KG-2 はなぜ廃止予定なのですか？")
-    assert state["messages"][-1].text.startswith("廃止予定の理由は資料に書かれていません")
-    steps = [e["step"] for e in custom if e["type"] == "step"]
-    check = [s for s in steps if s["name"] == "system" and s["input"].get("kind") == "reason_check"]
-    first = next(s for s in check if s["id"] == "system-reason-check")
-    assert first["output"]["supported"] is False and first["input"]["cited"] == [1]
-    # 書き直しも確かめ直す（台本が尽きて判定できなければ、注記は付けない）
-    assert any(s["id"] == "system-reason-recheck" for s in check)
-    review = [s for s in steps if s["name"] == "review" and s["status"] == "done"]
-    assert review[-1]["input"]["kind"] == "reason" and "推測と明記" in review[-1]["output"]["note"]
-    assert c.stats.reviewed("reason") == 1 and len(model.calls) == 2
-
-
-async def test_reason_check_runs_only_for_why_questions_and_is_recorded_when_supported() -> None:
-    model = FakeToolModel(messages=script(AIMessage(content="漏れ対策のためです[1]。")))
-    u = utility(
-        '{"kind": "docs", "queries": ["トルク 変更 理由"], "table": false}',
-        '{"supported": true, "why": "資料に漏れ対策として変更したとある"}',
-    )
-    agent = build_agent(model, checkpointer=InMemorySaver())
-    c = ctx(FakeSearch("漏れ対策として締付トルクを 52 N·m に上げた。"), utility_model=u)
-    _, custom = await run(agent, c, "トルクを変えた理由は？")
-    kinds = [
-        e["step"]["input"].get("kind")
-        for e in custom
-        if e["type"] == "step" and e["step"]["name"] == "system"
-    ]
-    assert "reason_check" in kinds and c.stats.reviewed("reason") == 0 and len(model.calls) == 1
-    # 理由を尋ねない質問では呼ばない（台本の 2 つ目が残る）
-    from arag.agent.reason_check import asks_reason
-
-    assert asks_reason("Why was KG-2 discontinued?") and not asks_reason("KG-2 の単価は？")
-
-
-def test_reason_check_needs_both_the_subject_and_the_link() -> None:
-    from arag.agent.reason_check import parse
-
-    linked = parse(
-        '{"subject": "KG-2 の廃止", "subject_in_material": true, "reason_linked": true, "why": "a"}'
-    )
-    assert linked.supported is True and linked.why == "KG-2 の廃止: a"
-    stitched = parse('{"subject": "KG-2 の廃止", "subject_in_material": false, "reason_linked": true}')
-    assert stitched.supported is False
-    assert parse("判定できません").supported is None
-    assert parse('{"subject": "x"}').supported is None
-
-
-async def test_rewrite_still_without_support_gets_a_caveat() -> None:
-    from arag.agent.middleware import REASON_CAVEAT
-
-    model = FakeToolModel(
-        messages=script(
-            AIMessage(content="KG-2 は漏れ対策のため廃止予定です[1]。"),
-            AIMessage(content="KG-2 は漏れ対策のため廃止予定です[1]。"),
-        )
-    )
-    no = '{"subject": "KG-2 の廃止", "subject_in_material": false, "reason_linked": false}'
-    u = utility('{"kind": "docs", "queries": ["KG-2 廃止 理由"], "table": false}', no, no)
-    agent = build_agent(model, checkpointer=InMemorySaver())
-    c = ctx(FakeSearch("第3版: 漏れ対策としてグリスを KG-5 に変更した。"), utility_model=u)
-    state, custom = await run(agent, c, "KG-2 はなぜ廃止予定なのですか？")
-    assert state["messages"][-1].text == f"KG-2 は漏れ対策のため廃止予定です[1]。\n\n{REASON_CAVEAT}"
-    kinds = [
-        e["step"]["input"].get("kind")
-        for e in custom
-        if e["type"] == "step" and e["step"]["name"] == "system"
-    ]
-    assert kinds.count("reason_check") == 2 and "reason_caveat" in kinds
 
 
 async def test_this_document_without_a_document_is_asked_back_with_found_documents() -> None:
@@ -1434,10 +1292,6 @@ async def test_structure_question_attaches_toc_of_the_prior_document(monkeypatch
     _, custom = await run(agent, ctx(search), "目次を教えて", thread="st")
     seen = "\n".join(str(m.text) for m in model.calls[1])
     assert "第5章 | チームの生産性" in seen
-    # 章の見出しを資料のとおりに書く注意は、検索結果の外に添える。「最後の章」の注意は、それを問うときだけ
-    assert "資料に無い見出しを作らない" in seen.split("</検索結果>")[-1]
-    assert "番号の付いた最後" not in seen.split("</検索結果>")[-1]  # システムプロンプトの例にはある
-    assert any(e["type"] == "step" and e["step"]["input"].get("kind") == "structure_note" for e in custom)
     step = [
         e["step"] for e in custom if e["type"] == "step" and e["step"]["input"].get("role") == "structure"
     ][-1]
@@ -1448,38 +1302,6 @@ async def test_structure_question_attaches_toc_of_the_prior_document(monkeypatch
     await run(agent2, ctx(search), "PM-04 の停止時間は？", thread="st2")
     _, custom2 = await run(agent2, ctx(search), "担当者は誰？", thread="st2")
     assert not any(e["type"] == "step" and e["step"]["input"].get("role") == "structure" for e in custom2)
-
-
-def test_ungrounded_chapter_titles() -> None:
-    from arag.agent.domain.review_rules import ungrounded_chapters
-
-    materials = [TOC_BODY]
-    answer = (
-        "**目次**\n* **第 1 章 > 設計の 基本** [1]\n* **第2章**：Claude のモデルと機能\n"
-        "* 第5章: チームの生産性 [1]\n* 第3章（詳細は資料にありません）"
-    )
-    assert ungrounded_chapters(answer, materials) == ["第2章 Claude のモデルと機能"]
-    assert ungrounded_chapters("第1章と第2章の違いは…", materials) == []
-
-
-def test_review_sends_back_made_up_chapter_titles() -> None:
-    from arag.agent.context import Primer
-    from arag.agent.middleware import pick_review
-
-    c = ctx(FakeSearch())
-    c.primer = Primer(kind="docs", table=False, queries=("目次",), text=TOC_BODY, weak=False)
-    turn: list[Any] = [HumanMessage(content="目次を教えて")]
-    found = pick_review(c, turn, "第1章：設計の基本\n第2章：Claudeのモデルと機能 [1]", 1, True)
-    assert found is not None and found.kind == "structure" and "Claudeのモデルと機能" in found.note
-    assert pick_review(c, turn, "第1章：設計の基本\n第2章：本番運用 [1]", 1, True) is None
-
-
-def test_structure_note_only_for_structure_questions() -> None:
-    from arag.agent.primer import structure_note
-
-    assert "番号の付いた最後" in structure_note("この資料の最後の章の内容を教えて")
-    assert "番号の付いた最後" not in structure_note("目次を教えて") and structure_note("目次を教えて")
-    assert structure_note("HP-300 の締付トルクは？") == ""
 
 
 # ── 呼び出しの数は要約で減らない（specs/041 R18f） ──

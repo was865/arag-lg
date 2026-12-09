@@ -251,13 +251,13 @@ async def test_uncited_answer_is_no_relevant_sources(
     model = FakeToolModel(
         messages=script(
             tool_call("search", query="x"),
-            AIMessage(content="資料からは見つかりませんでした。"),
-            # 調べ残しの差し戻しのあとも見つからない
+            AIMessage(content="资料からは見つかりませんでした。"),
+            # 言語の差し戻しのあと、日本語で書き直す
             AIMessage(content="資料からは見つかりませんでした。"),
         )
     )
     deps = make_deps(sessionmaker, redis, model)
-    _, run = await start(sessionmaker, "q")
+    _, run = await start(sessionmaker, "在庫は？")
     await execute_run(deps, run.id)
     evs = await events(redis, run.id)
     done = evs[-1]

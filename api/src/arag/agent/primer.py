@@ -222,28 +222,6 @@ async def _outline_for(
     return _joined(out, toc) if toc else out
 
 
-# 構成を問う質問への注意（specs/031 T16）。検索結果（資料）の中でなく、その外に指示として添える
-STRUCTURE_NOTE = (
-    "章の見出しは、資料の目次の節・章立てに書かれたとおりに書き、資料に無い見出しを作らない。"
-    "足りなければ get_outline や read_section で確かめる。"
-)
-# 「最後の章」「最初の章」は 2 通りに取れ、両方を短く答えられる（R6）
-EDGE_CHAPTER_NOTE = (
-    "「最後の章」「最初の章」は 2 通りに取れる。番号の付いた最後（最初）の章（第N章）と、文書の末尾（先頭）に"
-    "ある付録・補遺・入門などを分けて、両方を答える。"
-)
-_EDGE_CHAPTER = re.compile(
-    r"(最後|最初|最終|末尾|はじめ|初め)の?章|最終章|\b(last|first|final)\s+chapter", re.I
-)
-
-
-def structure_note(question: str) -> str:
-    """構成を問う質問に添える注意。構成を問わなければ空（T16）。"""
-    if not structure_question(question):
-        return ""
-    return STRUCTURE_NOTE + (EDGE_CHAPTER_NOTE if _EDGE_CHAPTER.search(question) else "")
-
-
 # 文書の構成を問う質問（目次・最後の章・付録・第N章など。specs/031 T15）
 _STRUCTURE = re.compile(
     r"目\s*次|最後の章|最初の章|最終章|章立て|構成|付録|補遺|第\s*\d+\s*章|何章|章の(?:一覧|内容|数)|"
@@ -597,19 +575,7 @@ async def primer_search_node(state: dict[str, Any], runtime: Runtime[RunContext]
         text=merge_results([t.text for t in texts]),
         weak=bool(texts) and all(_weak(t) for t in texts),
         omitted=any(t.omitted for t in texts),
-        note=(note := structure_note(question)) if u["kind"] == "docs" else "",
     )
-    if ctx.primer.note:
-        record_system(
-            emit,
-            "system-structure-note",
-            "structure_note",
-            "構成の質問への注意",
-            "文書の構成を問う質問なので、章の見出しを資料のとおりに書くよう添えた"
-            + ("（「最後の章」は番号の付いた章と付録の両方を答える）" if EDGE_CHAPTER_NOTE in note else ""),
-            input={"asked": question[:300]},
-            output={"note": note},
-        )
     if u["kind"] == "docs" and ctx.mcp is not None and ctx.mcp.usable and asks_current(question):
         # 今の値を問う質問: 台帳はある時点の値なので、社内システムで確かめるよう添える（specs/032 R15）
         note = current_note(ctx.mcp.down)

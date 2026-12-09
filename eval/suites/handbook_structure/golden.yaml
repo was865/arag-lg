@@ -8,15 +8,14 @@ documents:
 thresholds: {}
 cases:
 - id: hs01-last-chapter
-  # 「最後の章」は 2 通りに取れる。番号の付いた最後の章（第5章）と、末尾の付録の両方を答える
+  # 「最後の章」は番号の付いた最後の章（第5章）とも、末尾の付録とも取れる。どちらで答えてもよい（specs/048）
   query: |-
     社内研修ハンドブック_品質保証コース.docx
     この資料の最後の章の内容を教えて
   tags: [ja, named]
   relevant_documents: [社内研修ハンドブック_品質保証コース.docx]
   key_facts:
-  - any: [監査の準備と運用]
-  - any: [速習シートと用語集, 速習シート]
+  - any: [監査の準備と運用, 速習シートと用語集]
 - id: hs02-toc-followup
   turns:
   - |-

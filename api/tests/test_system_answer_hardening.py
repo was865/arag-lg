@@ -93,7 +93,7 @@ def test_number_check_ignores_ids_and_times() -> None:
 def test_number_check_reads_registry() -> None:
     """要約で結果のメッセージが消えても、出典の台帳の値で照合する（R7）。"""
     answer = "P-1043 の現在庫は 3、標準単価は 24800 円です [2][3]。"
-    d = Draft(answer=answer, question=QUESTION, results=[], registry=registry(), check_numbers=True)
+    d = Draft(answer=answer, question=QUESTION, results=[], registry=registry())
     assert d.numbers.missing == []
 
 

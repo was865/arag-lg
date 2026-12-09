@@ -480,6 +480,8 @@ export const chat = {
       used_draft: "確認前の下書きを回答にした",
       failed: "回答を生成できなかった",
     },
+    // 確認の種類。omitted・structure・reason・gap・system_gap・numbers は specs/048 で消したが、
+    // 保存済みの回答の記録を読めるように名前は残す
     pending_review: {
       slots: "差し込みの確認",
       omitted: "省略の読み残し",

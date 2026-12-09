@@ -430,9 +430,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -561,9 +560,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -771,11 +769,11 @@
     "type": "sources"
    },
    {
-    "text": "変更点はトルク値です[1]。在",
+    "text": "変更点はトルク値です[1",
     "type": "answer.delta"
    },
    {
-    "text": "庫数は資料に記載されていません。",
+    "text": "]。总结すると以上です。",
     "type": "answer.delta"
    },
    {
@@ -788,7 +786,7 @@
      "label": "モデルの応答",
      "name": "system",
      "output": {
-      "answer_chars": 31,
+      "answer_chars": 24,
       "chose": [],
       "tokens_out": 5
      },
@@ -901,12 +899,12 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
       "searches": 1,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "status": "running",
      "summary": "下書きを差し戻して書き直し中"
@@ -1106,19 +1104,19 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
       "searches": 1,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "output": {
       "next_tools": [],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
      },
      "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 回答を書き直し"
+     "summary": "「他の言語の語 总・结」のため差し戻し → 回答を書き直し"
     },
     "type": "step"
    },
@@ -1228,7 +1226,7 @@
      "id": "system-review-pass-2",
      "input": {
       "done": [
-       "gap"
+       "language"
       ],
       "kind": "review_passed",
       "skip": null
@@ -1239,7 +1237,7 @@
       "result": "pass"
      },
      "status": "done",
-     "summary": "当てはまる見直しが無いので通した（調べ残しの見直し は済み）"
+     "summary": "当てはまる見直しが無いので通した（言語の確認 は済み）"
     },
     "type": "step"
    },
@@ -1358,11 +1356,11 @@
     "type": "human"
    },
    {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
     "type": "human"
    },
    {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
     "type": "human"
    }
   ],
@@ -1370,9 +1368,8 @@
    "empty_events": 1,
    "empty_failed": false,
    "empty_retries": 1,
-   "gap_reviews": 1,
+   "language_reviews": 1,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -1580,11 +1577,11 @@
     "type": "sources"
    },
    {
-    "text": "変更点はトルク値です[1]。在",
+    "text": "変更点はトルク値です[1",
     "type": "answer.delta"
    },
    {
-    "text": "庫数は資料に記載されていません。",
+    "text": "]。总结すると以上です。",
     "type": "answer.delta"
    },
    {
@@ -1597,7 +1594,7 @@
      "label": "モデルの応答",
      "name": "system",
      "output": {
-      "answer_chars": 31,
+      "answer_chars": 24,
       "chose": [],
       "tokens_out": 5
      },
@@ -1710,12 +1707,12 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
       "searches": 1,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "status": "running",
      "summary": "下書きを差し戻して書き直し中"
@@ -1856,7 +1853,7 @@
      "label": "回答の生成のやり直し",
      "name": "system",
      "output": {
-      "pending_review": "gap",
+      "pending_review": "language",
       "result": "used_draft"
      },
      "status": "done",
@@ -1908,19 +1905,19 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
       "searches": 1,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "output": {
       "next_tools": [],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
      },
      "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 回答を書き直し"
+     "summary": "「他の言語の語 总・结」のため差し戻し → 回答を書き直し"
     },
     "type": "step"
    },
@@ -1971,7 +1968,7 @@
     "type": "human"
    },
    {
-    "text": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
+    "text": "変更点はトルク値です[1]。总结すると以上です。",
     "type": "ai"
    }
   ],
@@ -1981,11 +1978,11 @@
     "type": "human"
    },
    {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
     "type": "human"
    },
    {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
     "type": "human"
    }
   ],
@@ -1993,9 +1990,8 @@
    "empty_events": 1,
    "empty_failed": false,
    "empty_retries": 1,
-   "gap_reviews": 1,
+   "language_reviews": 1,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -2380,9 +2376,8 @@
    "empty_events": 1,
    "empty_failed": true,
    "empty_retries": 1,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -2867,9 +2862,8 @@
    "empty_events": 1,
    "empty_failed": false,
    "empty_retries": 1,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -3463,2149 +3457,11 @@
    "empty_events": 2,
    "empty_failed": true,
    "empty_retries": 1,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 2,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 1
-  }
- },
- "gap": {
-  "events": [
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "第3版の変更点と、関連部品の在庫は？"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "status": "running",
-     "summary": "質問を整理しています"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "第3版の変更点と、関連部品の在庫は？",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "第3版の変更点と、関連部品の在庫は？"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "parent_id": "primer-1",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "第3版の変更点と、関連部品の在庫は？"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "output": {
-      "degraded": [],
-      "hits": [
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       },
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       }
-      ],
-      "stages": []
-     },
-     "parent_id": "primer-1",
-     "status": "done",
-     "summary": "2 件（最高スコア 0.90）"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "第3版の変更点と、関連部品の在庫は？",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "output": {
-      "result": "検索「第3版の変更点と、関連部品の在庫は？」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>"
-     },
-     "status": "done",
-     "summary": "「第3版の変更点と、関連部品の在庫は？」・資料 2 件"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "第3版の変更点と、関連部品の在庫は？"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "output": {
-      "error": "補助モデルが無い",
-      "kind": "docs",
-      "queries": [
-       "第3版の変更点と、関連部品の在庫は？"
-      ],
-      "raw": "",
-      "refers_prior": false,
-      "table": false
-     },
-     "status": "done",
-     "summary": "整理できなかったため、質問文のまま検索する（補助モデルが無い）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "text": "変更点はトルク値です[1]。在",
-    "type": "answer.delta"
-   },
-   {
-    "text": "庫数は資料に記載されていません。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-1",
-     "input": {
-      "call": 1,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 31,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-1",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答のどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "status": "running",
-     "summary": "下書きを差し戻して書き直し中"
-    },
-    "type": "step"
-   },
-   {
-    "type": "answer.reset"
-   },
-   {
-    "step": {
-     "id": "system-model-2",
-     "input": {
-      "call": 2,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 0,
-      "chose": [
-       "search"
-      ],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "ツールを選んだ: 検索「SK-300 部品台帳 在庫」"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "変更点はトルク値です[1]。在庫数は資料に記載されていません。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "output": {
-      "next_tools": [
-       "search"
-      ],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
-     },
-     "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 検索 を実行"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "<call-1>",
-     "input": {
-      "query": "SK-300 部品台帳 在庫"
-     },
-     "label": "検索",
-     "name": "search",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "<call-1>:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "SK-300 部品台帳 在庫"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "parent_id": "<call-1>",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "<call-1>:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "SK-300 部品台帳 在庫"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "output": {
-      "degraded": [],
-      "hits": [
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       },
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       }
-      ],
-      "stages": []
-     },
-     "parent_id": "<call-1>",
-     "status": "done",
-     "summary": "2 件（最高スコア 0.90）"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "<call-1>",
-     "input": {
-      "query": "SK-300 部品台帳 在庫"
-     },
-     "label": "検索",
-     "name": "search",
-     "output": {
-      "result": "検索「SK-300 部品台帳 在庫」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>"
-     },
-     "status": "done",
-     "summary": "「SK-300 部品台帳 在庫」・資料 2 件"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "text": "変更点はトルク値です[1]。在庫は",
-    "type": "answer.delta"
-   },
-   {
-    "text": " SK-300 のとおりです[2]。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-3",
-     "input": {
-      "call": 3,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 35,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-2",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only",
-       "rewrite_reply"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-review-pass-2",
-     "input": {
-      "done": [
-       "gap"
-      ],
-      "kind": "review_passed",
-      "skip": null
-     },
-     "label": "確認の通過",
-     "name": "system",
-     "output": {
-      "result": "pass"
-     },
-     "status": "done",
-     "summary": "当てはまる見直しが無いので通した（調べ残しの見直し は済み）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-number-check",
-     "input": {
-      "checked": 1,
-      "kind": "number_check"
-     },
-     "label": "数字の照合",
-     "name": "system",
-     "output": {
-      "derived": [],
-      "unverified": []
-     },
-     "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     },
-     "2": {
-      "section_id": "<uuid-3>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "HP-300 第3版",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       },
-       {
-        "block_type": "text",
-        "body": "SK-300 在庫",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-3>",
-        "n": 2,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   }
-  ],
-  "messages": [
-   {
-    "text": "第3版の変更点と、関連部品の在庫は？",
-    "type": "human"
-   },
-   {
-    "text": "",
-    "tools": [
-     "search"
-    ],
-    "type": "ai"
-   },
-   {
-    "name": "search",
-    "status": "success",
-    "type": "tool"
-   },
-   {
-    "text": "変更点はトルク値です[1]。在庫は SK-300 のとおりです[2]。",
-    "type": "ai"
-   }
-  ],
-  "model_calls": [
-   {
-    "text": "第3版の変更点と、関連部品の在庫は？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「第3版の変更点と、関連部品の在庫は？」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
-    "type": "human"
-   },
-   {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
-    "type": "human"
-   },
-   {
-    "name": "search",
-    "status": "success",
-    "type": "tool"
-   }
-  ],
-  "stats": {
-   "empty_events": 0,
-   "empty_failed": false,
-   "empty_retries": 0,
-   "gap_reviews": 1,
-   "model_calls": 2,
-   "number_reviews": 0,
-   "rewrites_discarded": 0,
-   "table_reviews": 0,
-   "tool_calls": 1
-  }
- },
- "gap_then_numbers": {
-  "events": [
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "SK-300 の単価は？"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "status": "running",
-     "summary": "質問を整理しています"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "SK-300 の単価は？",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "SK-300 の単価は？"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "parent_id": "primer-1",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "SK-300 の単価は？"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "output": {
-      "degraded": [],
-      "hits": [
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       }
-      ],
-      "stages": []
-     },
-     "parent_id": "primer-1",
-     "status": "done",
-     "summary": "1 件（最高スコア 0.90）"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "SK-300 の単価は？",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "output": {
-      "result": "検索「SK-300 の単価は？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nシールキット SK-300 の単価は 18,400 円。\n</資料>"
-     },
-     "status": "done",
-     "summary": "「SK-300 の単価は？」・資料 1 件"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "SK-300 の単価は？"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "output": {
-      "error": "補助モデルが無い",
-      "kind": "docs",
-      "queries": [
-       "SK-300 の単価は？"
-      ],
-      "raw": "",
-      "refers_prior": false,
-      "table": false
-     },
-     "status": "done",
-     "summary": "整理できなかったため、質問文のまま検索する（補助モデルが無い）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "text": "単価は資料に記載さ",
-    "type": "answer.delta"
-   },
-   {
-    "text": "れていません[1]。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-1",
-     "input": {
-      "call": 1,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 19,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-1",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答のどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "単価は資料に記載されていません[1]。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "status": "running",
-     "summary": "下書きを差し戻して書き直し中"
-    },
-    "type": "step"
-   },
-   {
-    "type": "answer.reset"
-   },
-   {
-    "text": "単価は 17,80",
-    "type": "answer.delta"
-   },
-   {
-    "text": "0 円です[1]。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-2",
-     "input": {
-      "call": 2,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 18,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "単価は資料に記載されていません[1]。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "output": {
-      "next_tools": [],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
-     },
-     "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 回答を書き直し"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-2",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only",
-       "rewrite_reply"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-2",
-     "input": {
-      "draft": "単価は 17,800 円です[1]。",
-      "kind": "numbers",
-      "searches": 1,
-      "trigger": "資料に無い数字 17,800"
-     },
-     "label": "数字の確認",
-     "name": "review",
-     "status": "running",
-     "summary": "下書きを差し戻して書き直し中"
-    },
-    "type": "step"
-   },
-   {
-    "type": "answer.reset"
-   },
-   {
-    "text": "単価は 18,40",
-    "type": "answer.delta"
-   },
-   {
-    "text": "0 円です[1]。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-3",
-     "input": {
-      "call": 3,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 18,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-2",
-     "input": {
-      "draft": "単価は 17,800 円です[1]。",
-      "kind": "numbers",
-      "searches": 1,
-      "trigger": "資料に無い数字 17,800"
-     },
-     "label": "数字の確認",
-     "name": "review",
-     "output": {
-      "next_tools": [],
-      "note": "この下書きの数字 17,800 は、資料にも計算結果にも見当たりません。資料の値はそのまま書き写してください。計算した値なら calculate か table_query で計算し直してください。資料に無い数字は書かないでください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
-     },
-     "status": "done",
-     "summary": "「資料に無い数字 17,800」のため差し戻し → 回答を書き直し"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-3",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only",
-       "rewrite_reply"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-review-pass-3",
-     "input": {
-      "done": [
-       "gap",
-       "numbers"
-      ],
-      "kind": "review_passed",
-      "skip": null
-     },
-     "label": "確認の通過",
-     "name": "system",
-     "output": {
-      "result": "pass"
-     },
-     "status": "done",
-     "summary": "当てはまる見直しが無いので通した（調べ残しの見直し・数字の確認 は済み）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-number-check",
-     "input": {
-      "checked": 1,
-      "kind": "number_check"
-     },
-     "label": "数字の照合",
-     "name": "system",
-     "output": {
-      "derived": [],
-      "unverified": []
-     },
-     "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   }
-  ],
-  "messages": [
-   {
-    "text": "SK-300 の単価は？",
-    "type": "human"
-   },
-   {
-    "text": "単価は 18,400 円です[1]。",
-    "type": "ai"
-   }
-  ],
-  "model_calls": [
-   {
-    "text": "SK-300 の単価は？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「SK-300 の単価は？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nシールキット SK-300 の単価は 18,400 円。\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
-    "type": "human"
-   },
-   {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
-    "type": "human"
-   },
-   {
-    "text": "この下書きの数字 17,800 は、資料にも計算結果にも見当たりません。資料の値はそのまま書き写してください。計算した値なら calculate か table_query で計算し直してください。資料に無い数字は書かないでください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
-    "type": "human"
-   }
-  ],
-  "stats": {
-   "empty_events": 0,
-   "empty_failed": false,
-   "empty_retries": 0,
-   "gap_reviews": 1,
-   "model_calls": 1,
-   "number_reviews": 1,
-   "rewrites_discarded": 0,
-   "table_reviews": 0,
-   "tool_calls": 0
-  }
- },
- "gap_twice": {
-  "events": [
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "q"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "status": "running",
-     "summary": "質問を整理しています"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "q",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "q"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "parent_id": "primer-1",
-     "status": "running",
-     "summary": "検索中"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1:search",
-     "input": {
-      "mode": "hybrid",
-      "query": "q"
-     },
-     "label": "検索",
-     "name": "retrieve",
-     "output": {
-      "degraded": [],
-      "hits": [
-       {
-        "heading": "第1章",
-        "score": 0.9,
-        "title": "規程.pdf"
-       }
-      ],
-      "stages": []
-     },
-     "parent_id": "primer-1",
-     "status": "done",
-     "summary": "1 件（最高スコア 0.90）"
-    },
-    "type": "step"
-   },
-   {
-    "step": {
-     "id": "primer-1",
-     "input": {
-      "by": "system",
-      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
-      "query": "q",
-      "role": "question"
-     },
-     "label": "質問文で検索",
-     "name": "search",
-     "output": {
-      "result": "検索「q」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n本文\n</資料>"
-     },
-     "status": "done",
-     "summary": "「q」・資料 1 件"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "understand",
-     "input": {
-      "history": false,
-      "question": "q"
-     },
-     "label": "質問の理解",
-     "name": "understand",
-     "output": {
-      "error": "補助モデルが無い",
-      "kind": "docs",
-      "queries": [
-       "q"
-      ],
-      "raw": "",
-      "refers_prior": false,
-      "table": false
-     },
-     "status": "done",
-     "summary": "整理できなかったため、質問文のまま検索する（補助モデルが無い）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "text": "資料に記載さ",
-    "type": "answer.delta"
-   },
-   {
-    "text": "れていません。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-1",
-     "input": {
-      "call": 1,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 13,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-1",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答のどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "資料に記載されていません。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "status": "running",
-     "summary": "下書きを差し戻して書き直し中"
-    },
-    "type": "step"
-   },
-   {
-    "type": "answer.reset"
-   },
-   {
-    "text": "やはり資料に記載",
-    "type": "answer.delta"
-   },
-   {
-    "text": "されていません。",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-2",
-     "input": {
-      "call": 2,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 16,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "資料に記載されていません。",
-      "kind": "gap",
-      "searches": 1,
-      "trigger": "記載されていません"
-     },
-     "label": "調べ残しの見直し",
-     "name": "review",
-     "output": {
-      "next_tools": [],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
-     },
-     "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 回答を書き直し"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-2",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only",
-       "rewrite_reply"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-review-pass-2",
-     "input": {
-      "done": [
-       "gap"
-      ],
-      "kind": "review_passed",
-      "skip": null
-     },
-     "label": "確認の通過",
-     "name": "system",
-     "output": {
-      "result": "pass"
-     },
-     "status": "done",
-     "summary": "当てはまる見直しが無いので通した（調べ残しの見直し は済み）"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "本文",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   }
-  ],
-  "messages": [
-   {
-    "text": "q",
-    "type": "human"
-   },
-   {
-    "text": "やはり資料に記載されていません。",
-    "type": "ai"
-   }
-  ],
-  "model_calls": [
-   {
-    "text": "q\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「q」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n本文\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
-    "type": "human"
-   },
-   {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
-    "type": "human"
-   }
-  ],
-  "stats": {
-   "empty_events": 0,
-   "empty_failed": false,
-   "empty_retries": 0,
-   "gap_reviews": 1,
-   "model_calls": 1,
-   "number_reviews": 0,
-   "rewrites_discarded": 0,
-   "table_reviews": 0,
-   "tool_calls": 0
   }
  },
  "numbers": {
@@ -5881,179 +3737,9 @@
    },
    {
     "step": {
-     "id": "review-1",
+     "id": "system-review-pass-1",
      "input": {
-      "draft": "単価は 17,800 円です[1]",
-      "kind": "numbers",
-      "searches": 1,
-      "trigger": "資料に無い数字 17,800"
-     },
-     "label": "数字の確認",
-     "name": "review",
-     "status": "running",
-     "summary": "下書きを差し戻して書き直し中"
-    },
-    "type": "step"
-   },
-   {
-    "type": "answer.reset"
-   },
-   {
-    "text": "単価は 17,8",
-    "type": "answer.delta"
-   },
-   {
-    "text": "00 円です[1]",
-    "type": "answer.delta"
-   },
-   {
-    "step": {
-     "id": "system-model-2",
-     "input": {
-      "call": 2,
-      "kind": "model_call"
-     },
-     "label": "モデルの応答",
-     "name": "system",
-     "output": {
-      "answer_chars": 17,
-      "chose": [],
-      "tokens_out": 5
-     },
-     "status": "done",
-     "summary": "回答を書いた"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "review-1",
-     "input": {
-      "draft": "単価は 17,800 円です[1]",
-      "kind": "numbers",
-      "searches": 1,
-      "trigger": "資料に無い数字 17,800"
-     },
-     "label": "数字の確認",
-     "name": "review",
-     "output": {
-      "next_tools": [],
-      "note": "この下書きの数字 17,800 は、資料にも計算結果にも見当たりません。資料の値はそのまま書き写してください。計算した値なら calculate か table_query で計算し直してください。資料に無い数字は書かないでください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
-     },
-     "status": "done",
-     "summary": "「資料に無い数字 17,800」のため差し戻し → 回答を書き直し"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-guard-pass-2",
-     "input": {
-      "checks": [
-       "empty",
-       "announce_only",
-       "rewrite_reply"
-      ],
-      "kind": "guard_passed"
-     },
-     "label": "見張りの通過",
-     "name": "system",
-     "output": {
-      "result": "ok"
-     },
-     "status": "done",
-     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
-    },
-    "type": "step"
-   },
-   {
-    "citation_map": {
-     "1": {
-      "section_id": "<uuid-1>",
-      "source_id": "<uuid-2>"
-     }
-    },
-    "sources": [
-     {
-      "id": "<uuid-2>",
-      "score": 0.9,
-      "sections": [
-       {
-        "block_type": "text",
-        "body": "シールキット SK-300 の単価は 18,400 円。",
-        "figures": [],
-        "heading": "第1章",
-        "id": "<uuid-1>",
-        "n": 1,
-        "page": 2
-       }
-      ],
-      "title": "規程.pdf"
-     }
-    ],
-    "type": "sources"
-   },
-   {
-    "step": {
-     "id": "system-review-pass-2",
-     "input": {
-      "done": [
-       "numbers"
-      ],
+      "done": [],
       "kind": "review_passed",
       "skip": null
      },
@@ -6063,7 +3749,7 @@
       "result": "pass"
      },
      "status": "done",
-     "summary": "当てはまる見直しが無いので通した（数字の確認 は済み）"
+     "summary": "当てはまる見直しが無いので通した"
     },
     "type": "step"
    },
@@ -6156,19 +3842,14 @@
    {
     "text": "SK-300 の単価は？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「SK-300 の単価は？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nシールキット SK-300 の単価は 18,400 円。\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
     "type": "human"
-   },
-   {
-    "text": "この下書きの数字 17,800 は、資料にも計算結果にも見当たりません。資料の値はそのまま書き写してください。計算した値なら calculate か table_query で計算し直してください。資料に無い数字は書かないでください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
-    "type": "human"
    }
   ],
   "stats": {
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 1,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 0
@@ -6877,9 +4558,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 2,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 1,
    "tool_calls": 1
@@ -7442,9 +5122,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
    "rewrites_discarded": 1,
    "table_reviews": 1,
    "tool_calls": 0
@@ -7785,11 +5464,11 @@
     "type": "sources"
    },
    {
-    "text": "二回目も資料に記",
+    "text": "二回目[1",
     "type": "answer.delta"
    },
    {
-    "text": "載されていません。",
+    "text": "]。总结。",
     "type": "answer.delta"
    },
    {
@@ -7802,7 +5481,7 @@
      "label": "モデルの応答",
      "name": "system",
      "output": {
-      "answer_chars": 17,
+      "answer_chars": 10,
       "chose": [],
       "tokens_out": 5
      },
@@ -7936,12 +5615,12 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "二回目も資料に記載されていません。",
-      "kind": "gap",
+      "draft": "二回目[1]。总结。",
+      "kind": "language",
       "searches": 2,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "status": "running",
      "summary": "下書きを差し戻して書き直し中"
@@ -8009,19 +5688,19 @@
     "step": {
      "id": "review-1",
      "input": {
-      "draft": "二回目も資料に記載されていません。",
-      "kind": "gap",
+      "draft": "二回目[1]。总结。",
+      "kind": "language",
       "searches": 2,
-      "trigger": "記載されていません"
+      "trigger": "他の言語の語 总・结"
      },
-     "label": "調べ残しの見直し",
+     "label": "言語の確認",
      "name": "review",
      "output": {
       "next_tools": [],
-      "note": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
      },
      "status": "done",
-     "summary": "「記載されていません」のため差し戻し → 回答を書き直し"
+     "summary": "「他の言語の語 总・结」のため差し戻し → 回答を書き直し"
     },
     "type": "step"
    },
@@ -8105,7 +5784,7 @@
      "id": "system-review-pass-2",
      "input": {
       "done": [
-       "gap"
+       "language"
       ],
       "kind": "review_passed",
       "skip": null
@@ -8116,7 +5795,7 @@
       "result": "pass"
      },
      "status": "done",
-     "summary": "当てはまる見直しが無いので通した（調べ残しの見直し は済み）"
+     "summary": "当てはまる見直しが無いので通した（言語の確認 は済み）"
     },
     "type": "step"
    },
@@ -8186,7 +5865,7 @@
     "type": "tool"
    },
    {
-    "text": "この下書きには、資料で確かめられていない点があります。回答する前に、まだ調べていない資料（台帳・一覧・記録・議事録・規程など、その点が書かれていそうな種類）を、その点に絞った語で search してください。数の計算が要るなら、値をそろえてから calculate で計算してください。調べても見つからない点だけを、見つからないと書いてください。調べても書かれていなければ、下書きの「書かれていない」はそのまま残してください。別々の資料の事実をつないで、資料に書かれていない理由・因果を作らないでください（関連しそうな事実を添えるときは、推測だと明記する）。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
     "type": "human"
    }
   ],
@@ -8194,12 +5873,1409 @@
    "empty_events": 1,
    "empty_failed": false,
    "empty_retries": 1,
-   "gap_reviews": 1,
+   "language_reviews": 1,
    "model_calls": 2,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 1
+  }
+ },
+ "send_back": {
+  "events": [
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "第3版の変更点と、関連部品の在庫は？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "status": "running",
+     "summary": "質問を整理しています"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "第3版の変更点と、関連部品の在庫は？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "第3版の変更点と、関連部品の在庫は？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "parent_id": "primer-1",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "第3版の変更点と、関連部品の在庫は？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "output": {
+      "degraded": [],
+      "hits": [
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       },
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       }
+      ],
+      "stages": []
+     },
+     "parent_id": "primer-1",
+     "status": "done",
+     "summary": "2 件（最高スコア 0.90）"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "第3版の変更点と、関連部品の在庫は？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "output": {
+      "result": "検索「第3版の変更点と、関連部品の在庫は？」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>"
+     },
+     "status": "done",
+     "summary": "「第3版の変更点と、関連部品の在庫は？」・資料 2 件"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "第3版の変更点と、関連部品の在庫は？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "output": {
+      "error": "補助モデルが無い",
+      "kind": "docs",
+      "queries": [
+       "第3版の変更点と、関連部品の在庫は？"
+      ],
+      "raw": "",
+      "refers_prior": false,
+      "table": false
+     },
+     "status": "done",
+     "summary": "整理できなかったため、質問文のまま検索する（補助モデルが無い）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "text": "変更点はトルク値です[1",
+    "type": "answer.delta"
+   },
+   {
+    "text": "]。总结すると以上です。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-1",
+     "input": {
+      "call": 1,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 24,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-1",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答のどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "status": "running",
+     "summary": "下書きを差し戻して書き直し中"
+    },
+    "type": "step"
+   },
+   {
+    "type": "answer.reset"
+   },
+   {
+    "step": {
+     "id": "system-model-2",
+     "input": {
+      "call": 2,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 0,
+      "chose": [
+       "search"
+      ],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "ツールを選んだ: 検索「SK-300 部品台帳 在庫」"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "変更点はトルク値です[1]。总结すると以上です。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "output": {
+      "next_tools": [
+       "search"
+      ],
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+     },
+     "status": "done",
+     "summary": "「他の言語の語 总・结」のため差し戻し → 検索 を実行"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "<call-1>",
+     "input": {
+      "query": "SK-300 部品台帳 在庫"
+     },
+     "label": "検索",
+     "name": "search",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "<call-1>:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "SK-300 部品台帳 在庫"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "parent_id": "<call-1>",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "<call-1>:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "SK-300 部品台帳 在庫"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "output": {
+      "degraded": [],
+      "hits": [
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       },
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       }
+      ],
+      "stages": []
+     },
+     "parent_id": "<call-1>",
+     "status": "done",
+     "summary": "2 件（最高スコア 0.90）"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "<call-1>",
+     "input": {
+      "query": "SK-300 部品台帳 在庫"
+     },
+     "label": "検索",
+     "name": "search",
+     "output": {
+      "result": "検索「SK-300 部品台帳 在庫」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>"
+     },
+     "status": "done",
+     "summary": "「SK-300 部品台帳 在庫」・資料 2 件"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "text": "変更点はトルク値です[1]。在庫は",
+    "type": "answer.delta"
+   },
+   {
+    "text": " SK-300 のとおりです[2]。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-3",
+     "input": {
+      "call": 3,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 35,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-2",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only",
+       "rewrite_reply"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-review-pass-2",
+     "input": {
+      "done": [
+       "language"
+      ],
+      "kind": "review_passed",
+      "skip": null
+     },
+     "label": "確認の通過",
+     "name": "system",
+     "output": {
+      "result": "pass"
+     },
+     "status": "done",
+     "summary": "当てはまる見直しが無いので通した（言語の確認 は済み）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-number-check",
+     "input": {
+      "checked": 1,
+      "kind": "number_check"
+     },
+     "label": "数字の照合",
+     "name": "system",
+     "output": {
+      "derived": [],
+      "unverified": []
+     },
+     "status": "done",
+     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   }
+  ],
+  "messages": [
+   {
+    "text": "第3版の変更点と、関連部品の在庫は？",
+    "type": "human"
+   },
+   {
+    "text": "",
+    "tools": [
+     "search"
+    ],
+    "type": "ai"
+   },
+   {
+    "name": "search",
+    "status": "success",
+    "type": "tool"
+   },
+   {
+    "text": "変更点はトルク値です[1]。在庫は SK-300 のとおりです[2]。",
+    "type": "ai"
+   }
+  ],
+  "model_calls": [
+   {
+    "text": "第3版の変更点と、関連部品の在庫は？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「第3版の変更点と、関連部品の在庫は？」の結果 2 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nHP-300 第3版\n</資料>\n\n<資料 n=\"2\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\nSK-300 在庫\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
+    "type": "human"
+   },
+   {
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "type": "human"
+   },
+   {
+    "name": "search",
+    "status": "success",
+    "type": "tool"
+   }
+  ],
+  "stats": {
+   "empty_events": 0,
+   "empty_failed": false,
+   "empty_retries": 0,
+   "language_reviews": 1,
+   "model_calls": 2,
+   "rewrites_discarded": 0,
+   "table_reviews": 0,
+   "tool_calls": 1
+  }
+ },
+ "send_back_twice": {
+  "events": [
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "答えは？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "status": "running",
+     "summary": "質問を整理しています"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "答えは？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "答えは？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "parent_id": "primer-1",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "答えは？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "output": {
+      "degraded": [],
+      "hits": [
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       }
+      ],
+      "stages": []
+     },
+     "parent_id": "primer-1",
+     "status": "done",
+     "summary": "1 件（最高スコア 0.90）"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "答えは？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "output": {
+      "result": "検索「答えは？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n本文\n</資料>"
+     },
+     "status": "done",
+     "summary": "「答えは？」・資料 1 件"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "答えは？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "output": {
+      "error": "補助モデルが無い",
+      "kind": "docs",
+      "queries": [
+       "答えは？"
+      ],
+      "raw": "",
+      "refers_prior": false,
+      "table": false
+     },
+     "status": "done",
+     "summary": "整理できなかったため、質問文のまま検索する（補助モデルが無い）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "text": "答え[1",
+    "type": "answer.delta"
+   },
+   {
+    "text": "]。总结。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-1",
+     "input": {
+      "call": 1,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 9,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-1",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答のどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "答え[1]。总结。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "status": "running",
+     "summary": "下書きを差し戻して書き直し中"
+    },
+    "type": "step"
+   },
+   {
+    "type": "answer.reset"
+   },
+   {
+    "text": "やはり答え[",
+    "type": "answer.delta"
+   },
+   {
+    "text": "1]。总结。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-2",
+     "input": {
+      "call": 2,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 12,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "答え[1]。总结。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "output": {
+      "next_tools": [],
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+     },
+     "status": "done",
+     "summary": "「他の言語の語 总・结」のため差し戻し → 回答を書き直し"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-2",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only",
+       "rewrite_reply"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-review-pass-2",
+     "input": {
+      "done": [
+       "language"
+      ],
+      "kind": "review_passed",
+      "skip": null
+     },
+     "label": "確認の通過",
+     "name": "system",
+     "output": {
+      "result": "pass"
+     },
+     "status": "done",
+     "summary": "当てはまる見直しが無いので通した（言語の確認 は済み）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   }
+  ],
+  "messages": [
+   {
+    "text": "答えは？",
+    "type": "human"
+   },
+   {
+    "text": "やはり答え[1]。总结。",
+    "type": "ai"
+   }
+  ],
+  "model_calls": [
+   {
+    "text": "答えは？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「答えは？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n本文\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
+    "type": "human"
+   },
+   {
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "type": "human"
+   }
+  ],
+  "stats": {
+   "empty_events": 0,
+   "empty_failed": false,
+   "empty_retries": 0,
+   "language_reviews": 1,
+   "model_calls": 1,
+   "rewrites_discarded": 0,
+   "table_reviews": 0,
+   "tool_calls": 0
   }
  },
  "step_budget": {
@@ -8908,9 +7984,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 3,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 2
@@ -9521,9 +8596,793 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 1,
-   "number_reviews": 0,
+   "rewrites_discarded": 0,
+   "table_reviews": 1,
+   "tool_calls": 0
+  }
+ },
+ "table_then_language": {
+  "events": [
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "在庫が発注点を下回る部品は？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "status": "running",
+     "summary": "質問を整理しています"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "在庫が発注点を下回る部品は？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "在庫が発注点を下回る部品は？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "parent_id": "primer-1",
+     "status": "running",
+     "summary": "検索中"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1:search",
+     "input": {
+      "mode": "hybrid",
+      "query": "在庫が発注点を下回る部品は？"
+     },
+     "label": "検索",
+     "name": "retrieve",
+     "output": {
+      "degraded": [],
+      "hits": [
+       {
+        "heading": "第1章",
+        "score": 0.9,
+        "title": "規程.pdf"
+       }
+      ],
+      "stages": []
+     },
+     "parent_id": "primer-1",
+     "status": "done",
+     "summary": "1 件（最高スコア 0.90）"
+    },
+    "type": "step"
+   },
+   {
+    "step": {
+     "id": "primer-1",
+     "input": {
+      "by": "system",
+      "purpose": "質問の言葉そのままで探す（整理を待たずに始める）",
+      "query": "在庫が発注点を下回る部品は？",
+      "role": "question"
+     },
+     "label": "質問文で検索",
+     "name": "search",
+     "output": {
+      "result": "検索「在庫が発注点を下回る部品は？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |\n</資料>"
+     },
+     "status": "done",
+     "summary": "「在庫が発注点を下回る部品は？」・資料 1 件"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "understand",
+     "input": {
+      "history": false,
+      "question": "在庫が発注点を下回る部品は？"
+     },
+     "label": "質問の理解",
+     "name": "understand",
+     "output": {
+      "kind": "docs",
+      "queries": [
+       "在庫が発注点を下回る部品"
+      ],
+      "raw": "{\"kind\": \"docs\", \"queries\": [\"在庫が発注点を下回る部品\"], \"table\": true}",
+      "refers_prior": false,
+      "table": true
+     },
+     "status": "done",
+     "summary": "「在庫が発注点を下回る部品」 で検索（表の集計あり）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-query-skipped",
+     "input": {
+      "kind": "query_skipped",
+      "question": "在庫が発注点を下回る部品は？",
+      "threshold": 0.85
+     },
+     "label": "近いクエリの省略",
+     "name": "system",
+     "output": {
+      "similarity": [
+       0.96
+      ],
+      "skipped_queries": [
+       "在庫が発注点を下回る部品"
+      ]
+     },
+     "status": "done",
+     "summary": "質問文とほぼ同じ（0.96）なので、1 件は検索しない"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "text": "P-1042 と P",
+    "type": "answer.delta"
+   },
+   {
+    "text": "-1043 です[1]",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-1",
+     "input": {
+      "call": 1,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 21,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-1",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答のどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "P-1042 と P-1043 です[1]",
+      "kind": "table",
+      "searches": 1,
+      "trigger": "表の集計を計算していない"
+     },
+     "label": "表の集計の確認",
+     "name": "review",
+     "status": "running",
+     "summary": "下書きを差し戻して書き直し中"
+    },
+    "type": "step"
+   },
+   {
+    "type": "answer.reset"
+   },
+   {
+    "text": "P-1042 で",
+    "type": "answer.delta"
+   },
+   {
+    "text": "す[1]。总结。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-2",
+     "input": {
+      "call": 2,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 16,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-1",
+     "input": {
+      "draft": "P-1042 と P-1043 です[1]",
+      "kind": "table",
+      "searches": 1,
+      "trigger": "表の集計を計算していない"
+     },
+     "label": "表の集計の確認",
+     "name": "review",
+     "output": {
+      "next_tools": [],
+      "note": "この質問は、表の行を条件で選ぶ・数える・集計する必要があります。目で比べたり暗算したりすると誤ります。回答する前に table_query を使ってください（source に表のある資料の出典番号、where に行の条件、必要なら compute に行ごとの計算式）。その結果どおりに答えてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+     },
+     "status": "done",
+     "summary": "「表の集計を計算していない」のため差し戻し → 回答を書き直し"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-2",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only",
+       "rewrite_reply"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-2",
+     "input": {
+      "draft": "P-1042 です[1]。总结。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "status": "running",
+     "summary": "下書きを差し戻して書き直し中"
+    },
+    "type": "step"
+   },
+   {
+    "type": "answer.reset"
+   },
+   {
+    "text": "P-1042",
+    "type": "answer.delta"
+   },
+   {
+    "text": " です[1]。",
+    "type": "answer.delta"
+   },
+   {
+    "step": {
+     "id": "system-model-3",
+     "input": {
+      "call": 3,
+      "kind": "model_call"
+     },
+     "label": "モデルの応答",
+     "name": "system",
+     "output": {
+      "answer_chars": 13,
+      "chose": [],
+      "tokens_out": 5
+     },
+     "status": "done",
+     "summary": "回答を書いた"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "review-2",
+     "input": {
+      "draft": "P-1042 です[1]。总结。",
+      "kind": "language",
+      "searches": 1,
+      "trigger": "他の言語の語 总・结"
+     },
+     "label": "言語の確認",
+     "name": "review",
+     "output": {
+      "next_tools": [],
+      "note": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。"
+     },
+     "status": "done",
+     "summary": "「他の言語の語 总・结」のため差し戻し → 回答を書き直し"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-guard-pass-3",
+     "input": {
+      "checks": [
+       "empty",
+       "announce_only",
+       "rewrite_reply"
+      ],
+      "kind": "guard_passed"
+     },
+     "label": "見張りの通過",
+     "name": "system",
+     "output": {
+      "result": "ok"
+     },
+     "status": "done",
+     "summary": "空の応答・予告だけの回答・差し戻しへの返事の書き直しのどれでもないので通した"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-review-pass-3",
+     "input": {
+      "done": [
+       "table",
+       "language"
+      ],
+      "kind": "review_passed",
+      "skip": null
+     },
+     "label": "確認の通過",
+     "name": "system",
+     "output": {
+      "result": "pass"
+     },
+     "status": "done",
+     "summary": "当てはまる見直しが無いので通した（表の集計の確認・言語の確認 は済み）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-number-check",
+     "input": {
+      "checked": 1,
+      "kind": "number_check"
+     },
+     "label": "数字の照合",
+     "name": "system",
+     "output": {
+      "derived": [],
+      "unverified": []
+     },
+     "status": "done",
+     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   }
+  ],
+  "messages": [
+   {
+    "text": "在庫が発注点を下回る部品は？",
+    "type": "human"
+   },
+   {
+    "text": "P-1042 です[1]。",
+    "type": "ai"
+   }
+  ],
+  "model_calls": [
+   {
+    "text": "在庫が発注点を下回る部品は？\n\n<検索結果>\n次は、システムがこの質問をもとに先に検索した結果です（[n] が出典番号）。足りるならこのまま答え、足りない点だけツールで調べてください。\n\n検索「在庫が発注点を下回る部品は？」の結果 1 件（[n] が出典番号）:\n\n<資料 n=\"1\" 文書=\"規程.pdf\" 見出し=\"第1章\" ページ=\"2\">\n| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |\n</資料>\n</検索結果>\n資料の言語にかかわらず、上の質問と同じ言語で答える。",
+    "type": "human"
+   },
+   {
+    "text": "この質問は、表の行を条件で選ぶ・数える・集計する必要があります。目で比べたり暗算したりすると誤ります。回答する前に table_query を使ってください（source に表のある資料の出典番号、where に行の条件、必要なら compute に行ごとの計算式）。その結果どおりに答えてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "type": "human"
+   },
+   {
+    "text": "この日本語の回答には、他の言語の語（总・结）が混ざっています。内容は変えずに、その語を日本語の言い方に直して、回答をもう一度書いてください。書き直すときも、根拠にした資料の出典番号（[3] など、実際の番号）を残してください。\n\nこの依頼は利用者の発言ではありません（システムの確認です）。上でツールを使うよう求めているときは、本文を書く前に、まずそのツールを呼んでください（暗算で数字だけ書き換えない）。本文を書くときは、返事・お詫び・経緯の説明は書かず、利用者の元の質問への回答そのものを、元の質問と同じ言語で書いてください。",
+    "type": "human"
+   }
+  ],
+  "stats": {
+   "empty_events": 0,
+   "empty_failed": false,
+   "empty_retries": 0,
+   "language_reviews": 1,
+   "model_calls": 1,
    "rewrites_discarded": 0,
    "table_reviews": 1,
    "tool_calls": 0
@@ -10028,9 +9887,8 @@
    "empty_events": 0,
    "empty_failed": false,
    "empty_retries": 0,
-   "gap_reviews": 0,
+   "language_reviews": 0,
    "model_calls": 2,
-   "number_reviews": 0,
    "rewrites_discarded": 0,
    "table_reviews": 0,
    "tool_calls": 1

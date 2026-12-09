@@ -40,7 +40,7 @@ describe("flowOf（ステップの列 → 通ったノードと辺）", () => {
   });
 
   it("調べ残しの差し戻し: 確認 → 調査へ 1 回戻り、調査と確認を 2 回通る", () => {
-    const steps = stepsOf("gap");
+    const steps = stepsOf("send_back");
     const run = flowOf(steps);
     expect(run.sentBack).toBe(1);
     expect(edge(steps, "send_back")).toMatchObject({ passed: true, count: 1, kind: "back" });
@@ -53,8 +53,8 @@ describe("flowOf（ステップの列 → 通ったノードと辺）", () => {
   });
 
   it("調べ残しの後に数字の差し戻し: 2 回戻る", () => {
-    expect(flowOf(stepsOf("gap_then_numbers")).sentBack).toBe(2);
-    expect(edge(stepsOf("gap_then_numbers"), "send_back").count).toBe(2);
+    expect(flowOf(stepsOf("table_then_language")).sentBack).toBe(2);
+    expect(edge(stepsOf("table_then_language"), "send_back").count).toBe(2);
   });
 
   it("空の生成のやり直し: 見張り → 調査へ戻る", () => {
@@ -185,18 +185,18 @@ describe("routeOf（実際にたどった順の経路）", () => {
   });
 
   it("差し戻し: 2 周目の調査と確認を別の停留所にする（×2 とまとめない）", () => {
-    expect(path("gap")).toEqual([
+    expect(path("send_back")).toEqual([
       "understand", "primer_search", "investigate", "guard:passed", "review:sent_back",
       "investigate2", "guard2:passed", "review2:passed", "finalize",
     ]);
-    const r = routeOf(stepsOf("gap"));
+    const r = routeOf(stepsOf("send_back"));
     expect(r).toMatchObject({ rounds: 2, sentBack: 1, usedDraft: false });
     // 停留所の鍵は周回ごとに違う（一覧を周回ごとに絞れる）
     expect(new Set(r.stops.map((s) => s.key)).size).toBe(r.stops.length);
   });
 
   it("2 回差し戻すと 3 周目まで並ぶ", () => {
-    expect(path("gap_then_numbers").filter((p) => p.startsWith("review"))).toEqual([
+    expect(path("table_then_language").filter((p) => p.startsWith("review"))).toEqual([
       "review:sent_back", "review2:sent_back", "review3:passed",
     ]);
   });
@@ -222,7 +222,7 @@ describe("routeOf（実際にたどった順の経路）", () => {
   });
 
   it("実行中: 差し戻しの直後は、次の周回の調査を今の停留所にする", () => {
-    const steps = stepsOf("gap");
+    const steps = stepsOf("send_back");
     const cut = steps.findIndex((s) => s.name === "review");
     const r = routeOf(steps.slice(0, cut + 1), { running: true });
     const now = r.stops.find((s) => s.current)!;
@@ -255,7 +255,7 @@ describe("routeOf の条件つきの辺（specs/029 T32）", () => {
     expect(v["primer_search-1"]).toBe("docs");
     expect(v["review-1"]).toBe("ok"); // 見張り → 確認（見張りが通した。T41 から見張りも停留所）
     expect(v["finalize-1"]).toBe("pass");
-    expect(Object.fromEntries(via(stepsOf("gap")))["investigate-2"]).toBe("send_back");
+    expect(Object.fromEntries(via(stepsOf("send_back")))["investigate-2"]).toBe("send_back");
     expect(Object.fromEntries(via(stepsOf("chat")))["investigate-1"]).toBe("chat");
   });
 

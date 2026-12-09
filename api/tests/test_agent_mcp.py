@@ -337,57 +337,6 @@ def test_prompt_names_systems_that_do_not_answer() -> None:
     assert "応答しない" not in system_prompt(ctx(FakeSearch(), mcp=m))
 
 
-async def test_unfound_answer_is_sent_back_to_systems() -> None:
-    """文書に無いと答えた下書きは、社内システムを確かめていなければ 1 度差し戻す（文書の検索が弱くても）。"""
-    with running() as (url, _):
-        t = spec(url)
-        model = FakeToolModel(
-            messages=script(
-                AIMessage(content="資料からは 10 月の記録は見つかりませんでした。"),
-                tool_call(t.agent_name, part="AL-01"),
-                AIMessage(content="AL-01 の記録を確かめました[1]。"),
-            )
-        )
-        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
-        c = ctx(FakeSearch(), mcp=mcp_run(t))
-        _, custom = await run(agent, c, "SK-300 の 10 月の在庫の動きは？")
-    review = steps_of(custom, "review")[0]
-    assert review["input"]["kind"] == "system_gap" and review["label"] == "社内システムの確認"
-    assert any("ERP（資材・購買）: 部品・在庫・発注" in m.text for m in model.calls[1])
-    assert c.stats.reviewed("system_gap") == 1 and c.mcp is not None and c.mcp.calls == 1
-
-
-async def test_unfound_answer_without_systems_is_not_sent_back_to_systems() -> None:
-    with running() as (url, _):
-        t = spec(url)
-        model = FakeToolModel(messages=script(AIMessage(content="資料からは見つかりませんでした。")))
-        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
-        c = ctx(FakeSearch(), mcp=mcp_run(t, usable=False))
-        await run(agent, c, "組立ライン1号で 10 月に行った保全作業は？")
-    assert c.stats.reviewed("system_gap") == 0
-
-
-async def test_unfound_answer_unrelated_to_systems_is_not_sent_back() -> None:
-    """質問の語がどのシステムの説明にも無ければ、文書に無いという答えを差し戻さない（hm57・hm59）。"""
-    with running() as (url, _):
-        t = spec(url)
-        model = FakeToolModel(messages=script(AIMessage(content="資料からは見つかりませんでした。")))
-        agent = build_agent(model, checkpointer=InMemorySaver(), extra_tools=[build_tool(t)])
-        c = ctx(FakeSearch(), mcp=mcp_run(t))
-        await run(agent, c, "ペナン工場の9月の生産台数は？")
-    assert c.stats.reviewed("system_gap") == 0 and c.mcp is not None and c.mcp.calls == 0
-
-
-def test_question_touches_systems() -> None:
-    from arag.agent.domain.system_questions import touches_systems
-
-    t = spec("http://x")
-    m = mcp_run(t)
-    assert touches_systems("SK-300 の在庫は？", m)
-    assert touches_systems("What is the current stock?", m) is False
-    assert not touches_systems("クリーンルーム空調機 CR-02 の製造元はどこですか？", m)
-
-
 # ── ERP の MCP サーバの返事（specs/033 R5・R12）──
 
 

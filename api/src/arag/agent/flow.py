@@ -38,8 +38,6 @@ from arag.agent.middleware import (
     is_announce_only,
     open_send_back,
     pick_review,
-    reason_caveat,
-    reason_review,
     record_discarded,
     record_empty,
     record_number_check,
@@ -97,7 +95,7 @@ NODES: tuple[NodeInfo, ...] = (
         "自律の調査（create_agent。計画・予算・結果の退避。最初の検索・確認の差し戻しは無い）",
     ),
     NodeInfo("guard", "見張り", "空の生成のやり直し・差し戻しへの返事や引用の消えた書き直しの取り消し"),
-    NodeInfo("review", "確認", "調べ残し・表の集計・数字を確かめ、当てはまれば差し戻す（種類ごとに 1 度）"),
+    NodeInfo("review", "確認", "今の値・表の集計などを確かめ、当てはまれば差し戻す（種類ごとに 1 度）"),
     NodeInfo("finalize", "確定", "数字の照合・引用の整形と刈り込み・回答の分類をして、完了を送る"),
     NodeInfo("followups", "続けて聞く", "完了の後に、続けて聞く質問の候補を作って届ける"),
 )
@@ -159,8 +157,6 @@ class FlowState(TypedDict):
     # 続けて聞く候補を作るか・作った候補
     followups: NotRequired[bool]
     suggestions: NotRequired[list[str]]
-    # 回答の末尾に添える注記（理由の裏付けが無いまま書き直された回答。specs/031 R13）
-    caveat: NotRequired[str | None]
     # 最初の検索の後にシステムが決めた聞き返し（question・options・reason。specs/031 R14）
     clarify: NotRequired[dict[str, Any] | None]
 
@@ -190,7 +186,6 @@ FRESH: dict[str, Any] = {
     "no_answer_reason": None,
     "followups": False,
     "suggestions": [],
-    "caveat": None,
     "clarify": None,
 }
 
@@ -370,7 +365,7 @@ async def guard(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any
 async def review(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, Any]:
     """最終回答の下書きを確かめる（specs/026 ④）。
 
-    調べ残し → 表の集計 → 数字の順に、当てはまるものを 1 つ差し戻す。
+    review_rules.RULES の順に、当てはまるものを 1 つ差し戻す。
 
     差し戻すときは下書きを会話の状態から外して `draft` に置き、依頼の文を `send_back` に置く（調査の次の
     モデル呼び出しにだけ添える）。差し戻したことは「見直し」のステップとして記録に残す。
@@ -389,13 +384,9 @@ async def review(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, An
     done = list(state.get("reviews_done") or [])
     used = calls + state.get("chain", 0)
     found = pick_review(ctx, turn, answer, used, has_tools, done)
-    if found is None and review_skip(ctx, used, has_tools) is None:
-        found = await reason_review(ctx, emit, turn, answer, done)
     if found is None:
-        # 理由の差し戻しの後も裏付けが無ければ、回答に注記を添える（確定で足す）
-        caveat = await reason_caveat(ctx, emit, turn, answer, done)
-        record_review_pass(emit, len(done) + 1, review_skip(ctx, used, has_tools), done)
-        return {"send_back": None, "caveat": caveat}
+        record_review_pass(emit, len(done) + 1, review_skip(ctx, used, has_tools), done, ctx.cfg.review_off)
+        return {"send_back": None}
     assert last is not None and last.id is not None
     send_back = open_send_back(ctx, emit, found, answer, searches(ctx, turn))
     return {
@@ -476,19 +467,6 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
             extra = deep_sources(state, ctx) if state.get("mode") == "deep" else []
             record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer, extra)
         fixed = clean_answer(ctx, emit, last)
-        if caveat := state.get("caveat"):
-            base = fixed or last
-            fixed = AIMessage(
-                content=f"{base.text.rstrip()}\n\n{caveat}", id=last.id, usage_metadata=last.usage_metadata
-            )
-            record_system(
-                emit,
-                "system-reason-caveat",
-                "reason_caveat",
-                "推測の注記",
-                "書き直しても理由の裏付けが無かったので、回答の末尾に推測だと注記した",
-                output={"caveat": caveat},
-            )
         if fixed is not None:
             update["messages"] = [fixed]
         text = (fixed or last).text

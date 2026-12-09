@@ -33,9 +33,6 @@ from arag.agent.domain.numbers import numbers_in
 from arag.agent.domain.prune import prune_citations
 from arag.agent.domain.reply_head import strip_reply_head
 from arag.agent.domain.review_rules import (
-    KEEP_CITATIONS,
-    REASON,
-    REASON_LABEL,
     REVIEW_LABELS,
     Draft,
     Review,
@@ -49,7 +46,6 @@ from arag.agent.domain.tool_output import ToolOutput
 from arag.agent.mcp_tools import record_removed
 from arag.agent.primer import with_primer
 from arag.agent.prior import cited_documents
-from arag.agent.reason_check import ReasonCheck, asks_reason, check_reason
 from arag.agent.steps import Step, StepClock, elapsed_ms, record_system
 from arag.agent.tools import ASK_USER, LABELS
 from arag.mcp.registry import is_mcp_tool
@@ -692,7 +688,6 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
         primer_searches=ctx.stats.primer_searches,
         mcp=ctx.mcp,
         mcp_called={n for n in called if is_mcp_tool(n)},
-        check_numbers=checks_numbers(ctx),
         number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日"), *extra],
         require_citations=ctx.cfg.require_citations,
         slot_errors=slot_errors,
@@ -718,7 +713,9 @@ def review_skip(ctx: RunContext, calls: int, has_tools: bool) -> str | None:
     return None
 
 
-def record_review_pass(emit: Any, n: int, skip: str | None, done: Collection[str]) -> None:
+def record_review_pass(
+    emit: Any, n: int, skip: str | None, done: Collection[str], off: Collection[str] = ()
+) -> None:
     """確認を差し戻さずに通したことを記録に残す（specs/029。通過も確認のノードの動き）。"""
     if skip == "limit":
         summary = "回数に余裕が無いので、見直さずに通した"
@@ -728,13 +725,15 @@ def record_review_pass(emit: Any, n: int, skip: str | None, done: Collection[str
         summary = "当てはまる見直しが無いので通した"
         if done:
             summary += "（" + "・".join(REVIEW_LABELS.get(k, k) for k in done) + " は済み）"
+    if off:
+        summary += "（設定で止めた確認: " + "・".join(REVIEW_LABELS.get(k, k) for k in off) + "）"
     record_system(
         emit,
         f"system-review-pass-{n}",
         "review_passed",
         "確認の通過",
         summary,
-        input={"skip": skip, "done": list(done)},
+        input={"skip": skip, "done": list(done)} | ({"off": list(off)} if off else {}),
         output={"result": "pass"},
     )
 
@@ -754,82 +753,11 @@ def pick_review(
     """最終回答の下書きを差し戻すなら、その理由を返す。回数に余裕が無い・雑談のときは差し戻さない。
 
     規則は review_rules.RULES の順に確かめる。done はこのターンで済んだ確認の種類（種類ごとに 1 度まで）。
+    設定で止めた種類（cfg.review_off。specs/048）は確かめない。
     """
     if review_skip(ctx, calls, has_tools):
         return None
-    return pick(draft_of(ctx, turn, answer), done)
-
-
-REASON_NOTE = (
-    "この下書きが挙げた理由は、引用した資料には、質問の事柄の理由としては書かれていません"
-    "（判定: {why}）。その事柄の理由が書かれた資料を、その事柄に絞った語で search してください。"
-    "見つからなければ、結論に「理由は資料に書かれていない」と書き、関連する事実を添えるときは、"
-    "それぞれの資料に書いてあることを分けて書き、つないだ部分は推測と明記してください。" + KEEP_CITATIONS
-)
-
-
-REASON_CAVEAT = (
-    "※ 資料には、この理由はそのまま書かれていません。上の理由は、別々の資料の記述をつないだ推測です。"
-)
-
-
-async def _check_reason(
-    ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, *, again: bool
-) -> ReasonCheck | None:
-    """回答の理由が引用した資料に書かれているかを確かめ、記録に残す。確かめない場面では None。"""
-    asked = turn[0].text if turn and isinstance(turn[0], HumanMessage) else ""
-    question = ctx.user_question or asked or ctx.question
-    model = ctx.utility_model
-    if model is None or not asks_reason(question):
-        return None
-    nums = sorted({int(n) for n in _MARK.findall(answer)})
-    materials = {n: c.text for n in nums if (c := ctx.registry.get(n)) is not None}
-    if not materials:
-        return None  # 引用の無い回答は「理由は書かれていない」側。調べ残しの見直しに任せる
-    got = await check_reason(model, question, answer, materials)
-    verdict = {True: "裏付けあり", False: "裏付けなし", None: "判定できず"}[got.supported]
-    record_system(
-        emit,
-        "system-reason-recheck" if again else "system-reason-check",
-        "reason_check",
-        "理由の裏付けの再確認" if again else "理由の裏付けの確認",
-        f"{'書き直した' if again else ''}回答の理由が、引用した資料 {len(materials)} 件に"
-        f"書かれているかを確かめた（{verdict}）",
-        duration_ms=got.ms,
-        input={"question": question[:300], "cited": nums, "again": again},
-        output={"supported": got.supported, "why": got.why}
-        | ({"error": got.error} if got.error else {})
-        | ({"raw": got.raw} if got.supported is None and got.raw else {}),
-    )
-    return got
-
-
-async def reason_review(
-    ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, done: Collection[str]
-) -> Review | None:
-    """理由を尋ねる質問で、回答の理由が引用した資料に書かれているかを補助モデルで確かめる（specs/031 R12）。
-
-    確かめたことは結果にかかわらず記録に残す。裏付けが無ければ差し戻す（ターンに 1 度）。
-    """
-    if REASON in done:
-        return None
-    got = await _check_reason(ctx, emit, turn, answer, again=False)
-    if got is None or got.supported is not False:
-        return None
-    return Review(REASON, got.why or "理由の裏付けなし", REASON_NOTE.format(why=got.why), REASON_LABEL)
-
-
-async def reason_caveat(
-    ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, done: Collection[str]
-) -> str | None:
-    """差し戻した後の書き直しをもう一度確かめ、まだ裏付けが無ければ回答に添える注記を返す（specs/031 R13）。
-
-    小さいモデルは差し戻されても同じ理由を書き直すことがある。そのときは回答を止めず、推測だと明記する。
-    """
-    if REASON not in done:
-        return None
-    got = await _check_reason(ctx, emit, turn, answer, again=True)
-    return REASON_CAVEAT if got is not None and got.supported is False else None
+    return pick(draft_of(ctx, turn, answer), {*done, *ctx.cfg.review_off})
 
 
 def record_number_check(

@@ -31,7 +31,8 @@ UPDATE = os.environ.get("ARAG_UPDATE_SNAPSHOTS") == "1"
 
 TABLE = "| 部品 | 在庫 | 発注点 |\n|---|---|---|\n| P-1042 | 6 | 10 |\n| P-1043 | 4 | 4 |"
 TABLE_DRAFT = "| 項目 | HP-300 | HP-320 |\n|---|---|---|\n| 在庫 | 6 [1] | 4 [1] |"
-GAP_DRAFT = "変更点はトルク値です[1]。在庫数は資料に記載されていません。"
+# 差し戻される下書き（言語の確認に当たる。差し戻しの流れを確かめる）
+SEND_BACK_DRAFT = "変更点はトルク値です[1]。总结すると以上です。"
 
 
 class ListSink:
@@ -117,9 +118,8 @@ async def flow(
                 if k in {"model_calls", "tool_calls"} or k.startswith("empty") or k == "rewrites_discarded"
             }
             | {
-                "gap_reviews": c.stats.reviewed("gap"),
                 "table_reviews": c.stats.reviewed("table"),
-                "number_reviews": c.stats.reviewed("numbers"),
+                "language_reviews": c.stats.reviewed("language"),
             },
         }
     )
@@ -140,10 +140,10 @@ async def _tool_then_answer() -> dict[str, Any]:
     return await flow(model, FakeSearch("MX-17 は即時停止を推奨する。"), "MX-17 はどうする？")
 
 
-async def _gap() -> dict[str, Any]:
+async def _send_back() -> dict[str, Any]:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content=GAP_DRAFT),
+            AIMessage(content=SEND_BACK_DRAFT),
             tool_call("search", query="SK-300 部品台帳 在庫"),
             AIMessage(content="変更点はトルク値です[1]。在庫は SK-300 のとおりです[2]。"),
         )
@@ -151,14 +151,14 @@ async def _gap() -> dict[str, Any]:
     return await flow(model, FakeSearch("HP-300 第3版", "SK-300 在庫"), "第3版の変更点と、関連部品の在庫は？")
 
 
-async def _gap_twice() -> dict[str, Any]:
+async def _send_back_twice() -> dict[str, Any]:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content="資料に記載されていません。"),
-            AIMessage(content="やはり資料に記載されていません。"),
+            AIMessage(content="答え[1]。总结。"),
+            AIMessage(content="やはり答え[1]。总结。"),
         )
     )
-    return await flow(model, FakeSearch("本文"), "q")
+    return await flow(model, FakeSearch("本文"), "答えは？")
 
 
 async def _table() -> dict[str, Any]:
@@ -178,16 +178,17 @@ async def _numbers() -> dict[str, Any]:
     return await flow(model, FakeSearch("シールキット SK-300 の単価は 18,400 円。"), "SK-300 の単価は？")
 
 
-async def _gap_then_numbers() -> dict[str, Any]:
-    """調べ残しの差し戻しの書き直しに資料に無い数字 → 続けて数字の差し戻し（同じ呼び出しの中で 2 度）。"""
+async def _table_then_language() -> dict[str, Any]:
+    """表の集計の差し戻しの書き直しに他の言語の語 → 続けて言語の差し戻し（同じ呼び出しの中で 2 度）。"""
     model = FakeToolModel(
         messages=script(
-            AIMessage(content="単価は資料に記載されていません[1]。"),
-            AIMessage(content="単価は 17,800 円です[1]。"),
-            AIMessage(content="単価は 18,400 円です[1]。"),
+            AIMessage(content="P-1042 と P-1043 です[1]"),
+            AIMessage(content="P-1042 です[1]。总结。"),
+            AIMessage(content="P-1042 です[1]。"),
         )
     )
-    return await flow(model, FakeSearch("シールキット SK-300 の単価は 18,400 円。"), "SK-300 の単価は？")
+    u = utility('{"kind": "docs", "queries": ["在庫が発注点を下回る部品"], "table": true}')
+    return await flow(model, FakeSearch(TABLE), "在庫が発注点を下回る部品は？", utility_model=u)
 
 
 async def _empty_retry() -> dict[str, Any]:
@@ -209,7 +210,7 @@ async def _empty_failed() -> dict[str, Any]:
 
 async def _empty_after_send_back_uses_draft() -> dict[str, Any]:
     model = FakeToolModel(
-        messages=script(AIMessage(content=GAP_DRAFT), AIMessage(content=""), AIMessage(content=""))
+        messages=script(AIMessage(content=SEND_BACK_DRAFT), AIMessage(content=""), AIMessage(content=""))
     )
     return await flow(model, FakeSearch("HP-300 第3版", "SK-300 在庫"), "第3版の変更点と、関連部品の在庫は？")
 
@@ -217,7 +218,7 @@ async def _empty_after_send_back_uses_draft() -> dict[str, Any]:
 async def _empty_after_send_back_retried() -> dict[str, Any]:
     model = FakeToolModel(
         messages=script(
-            AIMessage(content=GAP_DRAFT),
+            AIMessage(content=SEND_BACK_DRAFT),
             AIMessage(content=""),
             AIMessage(content="変更点はトルク値です[1]。在庫は 6 個です[2]。"),
         )
@@ -272,11 +273,11 @@ async def _second_turn() -> dict[str, Any]:
     model = FakeToolModel(
         messages=script(
             AIMessage(content=""),
-            AIMessage(content="資料に記載されていません。"),
+            AIMessage(content="一回目[1]。总结。"),
             AIMessage(content="一回目の答え[1]。"),
             tool_call("search", query="b"),
             AIMessage(content=""),
-            AIMessage(content="二回目も資料に記載されていません。"),
+            AIMessage(content="二回目[1]。总结。"),
             AIMessage(content="二回目の答え[1]。"),
         )
     )
@@ -286,11 +287,11 @@ async def _second_turn() -> dict[str, Any]:
 CASES: dict[str, Case] = {
     "answer": _answer,
     "tool_then_answer": _tool_then_answer,
-    "gap": _gap,
-    "gap_twice": _gap_twice,
+    "send_back": _send_back,
+    "send_back_twice": _send_back_twice,
     "table": _table,
     "numbers": _numbers,
-    "gap_then_numbers": _gap_then_numbers,
+    "table_then_language": _table_then_language,
     "empty_retry": _empty_retry,
     "empty_retry_then_tools": _empty_retry_then_tools,
     "empty_failed": _empty_failed,

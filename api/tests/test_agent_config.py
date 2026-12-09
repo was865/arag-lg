@@ -17,6 +17,14 @@ def test_agent_cfg_defaults_and_clamp() -> None:
     assert AgentCfg.clamped({"max_steps": "abc", "verify": "yes"}) == AgentCfg()
 
 
+def test_agent_cfg_review_off() -> None:
+    # 知らない種類は捨て、確認の並びの順にそろえる。all は全部（specs/048）
+    off = AgentCfg.clamped({"review_off": ["language", "nope", "table", 3]}).review_off
+    assert off == ("table", "language")
+    assert "table" in AgentCfg.clamped({"review_off": ["all"]}).review_off
+    assert AgentCfg.clamped({"review_off": "gap"}).review_off == ()
+
+
 CATALOG = [
     {"id": "local", "label": "社内", "model": "openai:qwen3-8b", "base_url": "http://gpu:8090/v1"},
     {"id": "ds", "label": "DeepSeek", "model": "deepseek:deepseek-v4-pro", "tags": ["高精度"]},
