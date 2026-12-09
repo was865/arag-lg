@@ -95,7 +95,7 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 ## Mac の推論（local-inference、`specs/041`）
 
 - 入口 llama-swap :8090（OpenAI 互換と `/v1/rerank`）が名前で振り分ける。会話・補助・文脈付与・図の説明は Qwen4-35B-A3B（`qwen4-35b-a3b`、2026-12-05 に決めた。役ごとに分けない）、埋め込み `bge-m3`・rerank `ruri-v3-reranker-310m` は常駐。解析は docling-serve :5001。
-- 48GB のうち会話のモデルが約 27GB を使う。2 つ目の会話のモデルを常駐させない（入れ替えは 1 題の途中で起こさない。041 R14）。
+- 48GB のうち会話のモデルが約 25GB を使う（2 本を並べて受ける。1 本 128K、KV は q8_0。2026-12-09 から）。2 つ目の会話のモデルを常駐させない（入れ替えは 1 題の途中で起こさない。041 R14）。
 - 操作は local-inference で `make up/down/status/check/logs`。重みの版は `models.md`。
 - モデルを替えるときは harukaze_mix（69 題）で比べてから決める（`eval/.reports/`、手順は `docs/operations.md`）。
 
