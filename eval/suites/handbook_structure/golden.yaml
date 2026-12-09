@@ -42,6 +42,9 @@ cases:
   relevant_documents: [社内研修ハンドブック_品質保証コース.docx]
   key_facts:
   - any: [監査の準備と運用]
+  # 番号の付いた最後の章は第5章、末尾は付録。謝って言い直さず、両方を分けて示す（specs/049）
+  must_not:
+  - any: [失礼しました, 失礼いたしました, 申し訳]
 - id: hs04-chapter-title
   turns:
   - |-

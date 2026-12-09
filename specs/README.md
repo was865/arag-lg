@@ -54,3 +54,4 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [046](046-grounded-values/) | 値は出典から差し込み、言葉はモデルが書く（書き写しと事後の推し量りをやめる）— 草案 |
 | [047](047-inference-switch/) | 推論を Mac と GPU 機で切り替える（同じ local-inference を 2 か所に。名前 inference と make infer-mac / infer-win）— 実装済み |
 | [048](048-review-ablation/) | 確認（差し戻し）の規則ごとの効き目を比べる（`review_off` と評価の比較）— 実装済み |
+| [049](049-pushback/) | 利用者が前の回答に異を唱えたとき（資料を確かめ直し、支えがあれば謝らずに保つ。題集 harukaze_pushback）— 実装済み（取り方の違う異議は残す） |
