@@ -11,7 +11,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 | `api/` | Python（FastAPI + LangChain/LangGraph、uv）。`src/arag/` の主な区分: `agent/`（エージェント・middleware・runner）、`search/`（Qdrant の混合検索 + rerank）、`ingest/`（Docling → チャンク化 → 文脈付与 → 索引、worker）、`eval/`（評価 CLI）、`prompts/`、`auth/`、`kb/` |
 | `web/` | Next.js 16（画面 + Better Auth、pnpm）。`src/components/chat/` が会話、`src/i18n/locales/ja/` が文言 |
 | `specs/` | 仕様（SDD）。一覧は `specs/README.md`、全体像（機能・画面・API・データモデル・採否・ライセンス台帳）は `000-overview/` |
-| `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順（推論の切り替えを含む）。着手時の計画（`docs/handoff.md`）と MacBook への引き継ぎ（`docs/handoff-macbook.md`）は 2026-12-09 に消した（git の履歴にある） |
+| `docs/architecture.html` | 今の構成図。回答の流れは `docs/agent-graph.md`（`make graph` がコードから書き出す。手で直さない）。`docs/operations.md` は運用手順（推論の切り替えを含む） |
 | `eval/` | 評価の題と資料（`suites/`・`assets/`）、比較する構成（`variants.yaml`） |
 | `mock/systems/` | 評価用の模擬の社内システム（ERP・保全・名簿・課題）を MCP サーバとして出す（`specs/032`、uv の別プロジェクト。`make up-mock`） |
 | `compose.yaml` | 開発機（Mac）の全体。推論は名前 `inference` で指す（Mac か GPU 機の local-inference） |
@@ -34,22 +34,9 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 
 ## コマンド（`Makefile`）
 
-```bash
-make setup          # 依存の導入（api: uv、web: pnpm）
-make test           # api の pytest・scripts・web の vitest
-make lint           # ruff・mypy・eslint・tsc
-make gen            # API を変えたら: OpenAPI → web の TS 型（CI の gen-check が一致を確かめる）
-make graph          # 回答の流れ（api/src/arag/agent/flow.py）を変えたら: 図と画面用の JSON を書き出す（CI の graph-check）
-make licenses       # 本番依存のライセンス走査
-make up-infra       # postgres・qdrant・redis だけ
-make up / make down # 全体を compose で（開発構成。ソースを載せ、保存で反映）
-make up-prod        # 本番と同じ構成（build した image）で確かめる
-make eval-api       # 評価・CLI 用の api（開発用ヘッダで認証、127.0.0.1:8101）。終わったら make eval-api-down
-make up-mock        # 模擬の社内システム（MCP）を起動して登録（specs/032）
-```
-
-- CI（`.github/workflows/ci.yml`）は上の lint・test・`web` の build・gen-check・licenses・compose 起動スモークを回す。push 前に `make lint test` を通す。
-- 評価は api/ で `uv run python -m arag.eval ...`、入庫や再索引は `uv run python -m arag.cli {ingest-dir,reindex,gc,sync-payload}`（どちらも `make eval-api` の api を使う）。
+- 目標と使い道は `Makefile` の各行の `## ` の注釈にある。API を変えたら `make gen`、回答の流れ（`api/src/arag/agent/flow.py`）を変えたら `make graph`（どちらも CI が一致を確かめる）。
+- CI（`.github/workflows/ci.yml`）は lint・test・`web` の build・gen-check・graph-check・licenses・compose 起動スモークを回す。push 前に `make lint test` を通す。
+- 評価は api/ で `uv run python -m arag.eval ...`、入庫や再索引は `uv run python -m arag.cli {ingest-dir,reindex,gc,sync-payload}`（どちらも `make eval-api` の api を使う。終わったら `make eval-api-down`）。
 
 ## 動かして確かめる（docker compose）
 
@@ -61,18 +48,9 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 - 回答の正誤は評価用の元の文書と突き合わせる（例 `eval/assets/harukaze_mix/docs/`。xlsx・pptx は openpyxl・python-pptx で読める）。もっともらしい数字に正しく見える出典番号が付いていることがあるので、数字は元の表で確かめる。
 - Next.js 16 は学習データと違う点がある。`web/AGENTS.md` のとおり `web/node_modules/next/dist/docs/` を先に読む。
 
-## 画面の部品（`web/src/components/ui/`）
+## 画面の部品
 
-- 部品の見本は **http://localhost:3100/dev/ui**（開発構成のときだけ。ライトとダークを並べる）。新しい部品や形を足したら見本にも足す。Storybook は入れない（見本はアプリの Tailwind・テーマ・i18n をそのまま使えるこの 1 ページで足りる）。
-- 画面を作る前に `ui/` と見本を見る。あるものを使い、同じ見た目の className を書き写さない。主なもの:
-  - 面: `Card`（tone: surface・sunken・raised・linked）、文字列だけなら class の `card`・`card-sunken`・`card-raised`
-  - 区切りの小見出し: class の `eyebrow`。処理中の輪: `Spinner`（画面の読み込みは `Skeleton`）。形式の札: `FileTile`
-  - 印とカードが互いに光る連動: `ui/link-marks`（`data-on` を切り替えるだけ）
-  - ボタン `Button`/`IconButton`、札 `Badge`、入力 `Input`/`SearchField`、切り替え `Segmented`/`Tabs`、一覧 `ListGroup`、メニュー `Menu`、ダイアログ `Dialog`
-- 決まりは ESLint で止める（`web/eslint.config.mjs` の `UI_PARTS`・`UI_LOOKS`）。手書きのモーダル・メニュー・輪・小見出し・面・形式の札は lint で落ちる。わざと違う見た目（警告の面・強調の札など）は色を変えて書く。
-- 2 つ以上の画面で同じ形が出たら `ui/` に移す。見た目の組み合わせは CSS（`globals.css` の `@utility`）、振る舞いを持つものは部品にする。表示の整形（頁 `pageLabel`・見出し `headingCrumb`・日付・大きさ）は `web/src/lib/` の純関数にしてテストする。
-- class の定数（`tabsTriggerClass` など）を export するファイルには `"use client"` を付けない。付けるとサーバーの描画でその値が null になり、見た目が崩れる（hydration の不一致）。フォルダに分けた部品は入口のファイルだけに付ける。
-- 色の使い分け: 朱（accent）は引用の印・送信・選択中だけ。警告は `danger`。接続の状態（社内システムの点など）だけ `ok`（緑）・`warn`（琥珀）を使い、色だけに頼らず文字も添える。文言は日本語（`web/src/i18n/locales/ja/`）。
+画面の部品（`web/src/components/ui/`）の決まりは `web/AGENTS.md`（web の下で作業するときに読む）。
 
 ## 後端の動きはすべて記録に出す
 
@@ -82,34 +60,20 @@ make up-mock        # 模擬の社内システム（MCP）を起動して登録�
 
 ## エージェントの層（`specs/037`）
 
-- `api/src/arag/agent/domain/`（規則: 引用・数字・表・計算・回答の文・確認の規則・社内システムの質問の見分け）は LangChain・SQLAlchemy などを import せず、`domain` と `search.schemas` だけに依存する。
-- `agent/` の直下は処理（LangGraph の流れ・middleware・ツール・`ops`）。DB は直接読まず、口を通す: 文書は `RunContext.docs`（`documents.DocumentStore`）、検索は `RunContext.search`（`SearchFn`、session は実装の側で開く）。`agent/adapters/`（SQL・Redis・checkpoint の実装）を import しない。組み立ての入口は `runner`・`router`。
-- `arag.mcp` の中核と `arag.search` は `arag.agent` に依存しない。以上は `api/tests/test_layering.py` が検査する。
-- ツールの結果は文（モデルに渡す）と構造（`domain/tool_output.ToolOutput` → `ToolMessage.artifact`）に分ける。確認・記録の要約は構造を読み、モデルに渡す文の言い回しを読まない。
-- 確認（差し戻し）の種類を足すときは `domain/review_rules.RULES` に 1 行足す（順が優先順）。回数は `RunStats.review_counts` に種類ごとに入る。
+層の決まり（`domain/` の依存・口・確認の規則の足し方）は `api/AGENTS.md`。`api/tests/test_layering.py` が検査する。
 
 ## ライセンス
 
 商用利用に制限のある依存（ELv2・BSL・SSPL・AGPL・GPL など）と、ライセンスの確認に外部への接続が要るものは採用しない。制限の緩い許可（MIT・Apache-2.0・BSD・PostgreSQL）を優先する。モデルの重みも同じ基準。基準と経緯は `specs/000-overview/decisions.md`。
 
-## Mac の推論（local-inference、`specs/041`）
+## 推論（local-inference、`specs/041`・`047`）
 
-- 入口 llama-swap :8090（OpenAI 互換と `/v1/rerank`）が名前で振り分ける。会話・補助・文脈付与・図の説明は Qwen4-35B-A3B（`qwen4-35b-a3b`、2026-12-05 に決めた。役ごとに分けない）、埋め込み `bge-m3`・rerank `ruri-v3-reranker-310m` は常駐。解析は docling-serve :5001。
-- 48GB のうち会話のモデルが約 25GB を使う（2 本を並べて受ける。1 本 128K、KV は q8_0。2026-12-09 から）。2 つ目の会話のモデルを常駐させない（入れ替えは 1 題の途中で起こさない。041 R14）。
-- 操作は local-inference で `make up/down/status/check/logs`。重みの版は `models.md`。
-- モデルを替えるときは harukaze_mix（69 題）で比べてから決める（`eval/.reports/`、手順は `docs/operations.md`）。
-
-## GPU 機の推論（local-inference の `win/`、`specs/047`）
-
-- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名・同じ重み（sha256）で、埋め込みの差は cosine 平均 0.99999。索引は共有し、作り直さない。
-- 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
-- 会話のモデルは 24GB に埋め込み・rerank・解析と同居させるため、専門家の 29 層を CPU に置き（`--n-cpu-moe 29`）、MTP は使わない。2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。生成は単独 約 49 tok/s・2 本同時で各 約 37、111K トークンの prefill 47 秒（Mac より速い）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
-- 操作は GPU 機の local-inference で `powershell -ExecutionPolicy Bypass -File win\li.ps1 up/down/status/logs/check`（タスク スケジューラ、ログオンで起動）。
-- 旧い構成（`compose.gpu.yaml` の TEI・Gemma 4 12B）は 2026-12-09 に GPU 機から消し、ファイルも消した（git の履歴にある）。
+- 会話・補助・文脈付与・図の説明はすべて Qwen4-35B-A3B（`qwen4-35b-a3b`、2026-12-05 に決めた。役ごとに分けない）。2 つ目の会話のモデルを常駐させない（入れ替えは 1 題の途中で起こさない。041 R14）。
+- モデルを替えるときは harukaze_mix（69 題）で比べてから決める（`eval/.reports/`）。
+- Mac と GPU 機（Windows）の構成・速さ・操作・値を替えるときの注意は `docs/operations.md` の 2.1・2.2。
 
 ## ブランチと push
 
 - 作業は main（小さな変更）か `feat/<名前>`。main の push はユーザーの了承を得てから。
 - GPU 機（Windows）からは push しない。変更は Mac で入れて push し、Windows は pull する。
-- 作り直す前の画面（2026-11-12 まで）のブランチ `legacy/ui-v1` は 2026-12-04 に消した（中身は main の履歴にある）。
 - `.env` の値（API キー・`BETTER_AUTH_SECRET`・`ARAG_SECRET_KEY`・`ARAG_FORWARD_SECRET`・テスト用アカウント）は出力・コミットしない。

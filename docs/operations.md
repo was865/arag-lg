@@ -68,6 +68,22 @@ GPU 機では push しない。Mac で local-inference の変更を push し、G
 - GPU 機に向けている間、Mac の推論は止めてよい（local-inference で `make down`。メモリが約 30GB 空く）。戻す前に `make up`。
 - 新しい管理画面の接続を足すときも base_url は `inference` で書く（`host.docker.internal` や IP で書くと、切り替えに付いてこない）。
 
+## 2.2 推論の構成（Mac と GPU 機）
+
+### Mac（launchd、`specs/041`）
+
+- 入口 llama-swap :8090（OpenAI 互換と `/v1/rerank`）が名前で振り分ける。会話・補助・文脈付与・図の説明は Qwen4-35B-A3B（`qwen4-35b-a3b`、2026-12-05 に決めた。役ごとに分けない）、埋め込み `bge-m3`・rerank `ruri-v3-reranker-310m` は常駐。解析は docling-serve :5001。
+- 48GB のうち会話のモデルが約 25GB を使う（2 本を並べて受ける。1 本 128K、KV は q8_0。2026-12-09 から）。2 つ目の会話のモデルを常駐させない（入れ替えは 1 題の途中で起こさない。041 R14）。
+- 操作は local-inference で `make up/down/status/check/logs`。重みの版は `models.md`。
+- モデルを替えるときは harukaze_mix（69 題）で比べてから決める（`eval/.reports/`、手順は `docs/operations.md`）。
+
+### GPU 機（local-inference の `win/`、`specs/047`）
+
+- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名・同じ重み（sha256）で、埋め込みの差は cosine 平均 0.99999。索引は共有し、作り直さない。
+- 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
+- 会話のモデルは 24GB に埋め込み・rerank・解析と同居させるため、専門家の 29 層を CPU に置き（`--n-cpu-moe 29`）、MTP は使わない。2 本を並べて受ける（`-np 2`、1 本 128K、KV は q8_0）。生成は単独 約 49 tok/s・2 本同時で各 約 37、111K トークンの prefill 47 秒（Mac より速い）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
+- 操作は GPU 機の local-inference で `powershell -ExecutionPolicy Bypass -File win\li.ps1 up/down/status/logs/check`（タスク スケジューラ、ログオンで起動）。
+
 ## 3. 入庫・再索引・評価
 
 評価と CLI は、開発用ヘッダで認証する api（127.0.0.1:8101）を使う。
