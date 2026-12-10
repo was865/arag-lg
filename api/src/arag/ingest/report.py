@@ -11,6 +11,7 @@ from typing import Any, Literal, Protocol
 
 from docling_core.types.doc.document import DoclingDocument
 
+from arag.ingest.ja_glyphs import describe_changes
 from arag.storage import Storage
 
 REPORT_VERSION = 1
@@ -223,6 +224,20 @@ def build_report(
     if meta.get("errors"):
         warnings.append(
             Warning_("docling_errors", "warn", f"docling-serve がエラーを返しました: {meta['errors']}")
+        )
+    # OCR の字形の直し（specs/050）。頁ごとに、どの字を何回直したかを出す
+    glyph_changes = (meta.get("ocr_glyphs") or {}).get("changes") or []
+    by_page: dict[int | None, list[dict[str, Any]]] = defaultdict(list)
+    for c in glyph_changes:
+        by_page[c.get("page")].append(c)
+    for gpage in sorted(by_page, key=lambda n: n or 0):
+        warnings.append(
+            Warning_(
+                "ocr_glyph_fixed",
+                "info",
+                f"OCR の字形を日本語の字形に直しました: {describe_changes(by_page[gpage])}",
+                gpage,
+            )
         )
 
     totals = {

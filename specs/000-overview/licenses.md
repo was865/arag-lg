@@ -93,6 +93,7 @@
 | 模擬器（`sim/`。評価用の文書と業務データを作る道具、本番に入れない。specs/034）: openpyxl・python-docx・python-pptx・reportlab | Python | 3.1.5 / 1.2.0 / 1.0.2 / 5.1.0 | MIT / MIT / MIT / BSD-3-Clause | 2026-11-20 | https://pypi.org/project/reportlab/ |
 | docling-layout-heron | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/docling-project/docling-layout-heron |
 | docling-models（TableFormer 等） | モデル重み | — | CDLA-Permissive-2.0 / Apache-2.0 | 2026-11-08 | https://huggingface.co/docling-project/docling-models |
+| OpenCC の辞書（`STCharacters.txt`・`JPShinjitaiCharacters.txt`。OCR の字形の対応表 `api/src/arag/ingest/ja_glyphs_table.py` の元。specs/050） | データ | 3c518094b40d | Apache-2.0 | 2026-12-10 | https://github.com/BYVoid/OpenCC |
 
 ## 不採用（記録のみ）
 

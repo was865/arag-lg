@@ -149,6 +149,13 @@ async def _parse(run: _Run, content: Content, deps: IngestDeps) -> ParseResult:
     if local is None or not local.exists():
         raise ParseError("原本ファイルが見つかりません", f"missing {original}", retryable=False)
     result = await parser.parse(local, f"{content.content_hash}.{content.ext}", content.ext, on_pages)
+    glyphs = (result.meta or {}).get("ocr_glyphs") or {}
+    if glyphs.get("changes"):  # OCR の字形の直し（specs/050）。記録は parse_report.json にも残る
+        log.info(
+            "ocr_glyphs_fixed",
+            content_hash=content.content_hash,
+            changes=[f"p{c['page']} {c['from']}→{c['to']}×{c['count']}" for c in glyphs["changes"]],
+        )
     await deps.storage.put(
         f"{prefix}/docling.json", json.dumps(result.doc.export_to_dict(), ensure_ascii=False).encode()
     )

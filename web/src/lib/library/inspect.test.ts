@@ -6,6 +6,7 @@ import {
   chunksOnPage,
   firstPageOf,
   nextWarningPage,
+  warningLabel,
   warningsByPage,
   type ChunkOut,
   type ParseReport,
@@ -83,5 +84,14 @@ describe("頁の移動", () => {
     expect(nextWarningPage(report, 4)).toBe(7);
     expect(nextWarningPage(report, 7)).toBe(4);
     expect(nextWarningPage(null, 1)).toBeNull();
+  });
+});
+
+describe("warningLabel", () => {
+  it("OCR の字形の直しに名前がある（specs/050）", () => {
+    expect(warningLabel("ocr_glyph_fixed")).toBe("OCR の字形を修正");
+  });
+  it("知らない種類は code のまま", () => {
+    expect(warningLabel("unknown_code")).toBe("unknown_code");
   });
 });

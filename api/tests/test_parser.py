@@ -79,11 +79,11 @@ def _pdf(tmp_path: Path, pages: int) -> Path:
     return p
 
 
-def _window_doc(start: int, end: int) -> dict[str, Any]:
+def _window_doc(start: int, end: int, text: str = "p{p}") -> dict[str, Any]:
     doc = DoclingDocument(name="x")
     for p in range(start, end + 1):
         doc.add_page(page_no=p, size=Size(width=600, height=800))
-        doc.add_text(label=regulation_doc().texts[2].label, text=f"p{p}", prov=prov(p))
+        doc.add_text(label=regulation_doc().texts[2].label, text=text.format(p=p), prov=prov(p))
     if start == 1:
         png = base64.b64encode(b"\x89PNG fake").decode()
         doc.add_picture(
@@ -106,7 +106,9 @@ class FakeDocling:
         pending_polls: int = 1,
         result_status: str = "success",
         doc_version: str | None = None,
+        text: str = "p{p}",
     ) -> None:
+        self.text = text
         self.fail = fail
         self.doc_version = doc_version
         self.result_status = result_status
@@ -140,7 +142,7 @@ class FakeDocling:
             return httpx.Response(200, json={"task_id": tid, "task_status": "success" if done else "started"})
         if path.startswith("/v1/result/"):
             s, e = self._tasks[path.rsplit("/", 1)[1]]
-            content = _window_doc(s, e)
+            content = _window_doc(s, e, self.text)
             if self.doc_version:
                 content["version"] = self.doc_version
             return httpx.Response(
@@ -250,6 +252,27 @@ async def test_docling_partial_success_is_kept_with_errors(tmp_path: Path) -> No
     assert r.meta is not None
     assert r.meta["statuses"] == ["partial_success"]
     assert r.meta["errors"] == [{"message": "ocr failed"}]
+
+
+async def test_docling_fixes_ocr_glyphs_and_records_them(tmp_path: Path) -> None:
+    """specs/050: 日本語の OCR の文の中国語の字形を直し、直した字を meta に残す。"""
+    fake = FakeDocling(text="{p} 頁: 測定值は良。吐出压力も良のため、交換はしない。")
+    r = await _parser(fake, ocr_preset="rapidocr", ocr_lang=["iso:ja"]).parse(
+        _pdf(tmp_path, 1), "a.pdf", "pdf"
+    )
+    assert r.doc.texts[0].text == "1 頁: 測定値は良。吐出圧力も良のため、交換はしない。"
+    assert "測定値" in r.markdown and "测" not in r.markdown and "值" not in r.markdown
+    assert r.meta is not None
+    glyphs = r.meta["ocr_glyphs"]
+    assert glyphs["applied"] is True
+    assert {(c["from"], c["to"]) for c in glyphs["changes"]} == {("压", "圧"), ("值", "値")}
+
+
+async def test_docling_leaves_glyphs_without_japanese_ocr(tmp_path: Path) -> None:
+    fake = FakeDocling(text="{p} 頁: 測定值は良。吐出压力も良のため、交換はしない。")
+    r = await _parser(fake).parse(_pdf(tmp_path, 1), "a.pdf", "pdf")  # 言語はサーバ任せ
+    assert "測定值" in r.doc.texts[0].text
+    assert r.meta is not None and r.meta["ocr_glyphs"]["reason"] == "ocr_not_japanese"
 
 
 async def test_plain_has_no_docling_meta(tmp_path: Path) -> None:

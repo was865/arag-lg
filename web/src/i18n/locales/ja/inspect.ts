@@ -42,6 +42,7 @@ export const inspect = {
   warnChunkGap: "チャンクなし",
   warnPartial: "一部だけ成功",
   warnErrors: "Docling のエラー",
+  warnOcrGlyph: "OCR の字形を修正",
   blockText: "本文",
   blockTable: "表",
   blockFigure: "図",
