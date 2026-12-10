@@ -817,3 +817,19 @@ async def test_deep_redo_leaves_out_the_turn_it_redoes() -> None:
     assert state["messages"][-1].text.startswith("深く調べた回答")
     # checkpoint の履歴そのものは変えない
     assert any(m.text == "前の回答: トルクは 52 N·m" for m in state["messages"])
+
+
+async def test_foreign_words_left_after_the_rewrite_are_recorded() -> None:
+    # 書き直しの後も他の言語の語が残ったら、黙って送らず記録に残す（specs/041 R18b。報告の「已过ぎている」）
+    model = FakeToolModel(
+        messages=script(
+            tool_call("search", query="第3版"),
+            AIMessage(content="期限は过ぎていて、状态は対応中です [1]"),
+            AIMessage(content="期限は已过ぎていて、状態は対応中です [1]"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    state, custom = await run(agent, ctx(FakeSearch("x"), mode="deep"), "課題の状況は？")
+    left = system_steps(custom, "language_remaining")
+    assert len(left) == 1 and left[0]["output"]["words"] == ["过"]
+    assert "过" in state["messages"][-1].text

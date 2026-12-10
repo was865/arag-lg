@@ -28,3 +28,5 @@
 - [x] T13 呼び出しの中身を 1 つの流れに・件数と時間（R14）
   - [x] 画面: 切り替えを外し、式 → SQL → 結果 →（畳んで）MCP。件数と時間は分かるときに添える
   - [x] 模擬の社内システムが SQL ごとの件数・時間を返す（`traced` が接続を包み、execute ごとに測る）
+- [x] T14 読んだものを名前で書く（R15）・表のセルの `<br>` を改行にする（R16）
+  - テスト: `test_read_document_marks_truncation_as_omitted`・`test_read_section_outside_scope_is_not_found`・`test_artifact_round_trip`・`remark-br.test.ts`

@@ -100,6 +100,8 @@ async def test_read_document_marks_truncation_as_omitted() -> None:
     assert isinstance(out, ToolOutput) and out.omitted and out.materials == 2
     short = await ops.op_read_document(ctx(FakeStore(sections=secs[:1])), str(DOC.id))
     assert not short.omitted and short.materials == 1
+    # ID で指しても、記録の要約に使う名前は文書名（specs/042 R15）
+    assert short.target == "規程.pdf"
 
 
 async def test_read_section_outside_scope_is_not_found() -> None:
@@ -110,6 +112,7 @@ async def test_read_section_outside_scope_is_not_found() -> None:
     )
     got = await ops.op_read_section(ctx(FakeStore(sections=[sec])), str(sec.id))
     assert got.materials == 1 and "本文" in got.text
+    assert got.target is not None and got.target.startswith("規程.pdf")
 
 
 async def test_named_documents_through_the_store() -> None:

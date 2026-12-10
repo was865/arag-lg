@@ -148,7 +148,7 @@ def create(system: str, data_dir: Path) -> FastMCP:
 
         @tool
         def get_stock(ctx: Context[Any, Any, Any], part: str = "") -> dict[str, Any]:
-            """部品の現在の在庫・発注点・発注点との比較・未入荷の発注数。今の在庫を問われたらこれを使う。
+            """部品の現在の在庫・発注点・発注点との比較・未入荷の数量（発注済みで未入荷の個数）。今の在庫を問われたらこれを使う。
             複数の部品は 1 回で聞く（カンマ区切り。空なら全部品）。
             単価は出さない（発注の仕入単価は list_purchase_orders）。
 

@@ -12,7 +12,9 @@ from arag.agent.ops import (
 
 
 def test_artifact_round_trip() -> None:
-    out = ToolOutput("本文", materials=3, weak=True, omitted=True, fallback="codes", rows=(8, 2))
+    out = ToolOutput(
+        "本文", materials=3, weak=True, omitted=True, fallback="codes", rows=(8, 2), target="規程.pdf"
+    )
     art = out.artifact()
     assert "text" not in art and art["rows"] == [8, 2]
     assert ToolOutput.from_artifact("本文", art) == out

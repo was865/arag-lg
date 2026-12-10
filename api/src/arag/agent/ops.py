@@ -690,10 +690,11 @@ async def op_get_outline(
         return ToolOutput(why, failed=True)
     secs = await ctx.docs.sections(doc.content_hash)
     if not secs:
-        return ToolOutput(f"「{doc.filename}」には章立てがありません。")
+        return ToolOutput(f"「{doc.filename}」には章立てがありません。", target=doc.filename)
     return ToolOutput(
         format_outline(doc.filename, secs, start, head=head, tail=tail, chapter=chapter),
         omitted=outline_omits(len(secs), start, head=head, tail=tail),
+        target=doc.filename,
     )
 
 
@@ -838,7 +839,7 @@ async def op_read_document(ctx: RunContext, document: str) -> ToolOutput:
     got = await read_document(ctx, document)
     if isinstance(got, str):
         return ToolOutput(got, failed=True)
-    return ToolOutput(got.text, materials=got.sections, omitted=got.truncated)
+    return ToolOutput(got.text, materials=got.sections, omitted=got.truncated, target=got.document)
 
 
 async def _visible_section(ctx: RunContext, ref: str) -> tuple[Section, Document] | None:
@@ -880,7 +881,8 @@ async def op_read_section(ctx: RunContext, section: str) -> ToolOutput:
     )
     c = ctx.registry.get(num)
     assert c is not None
-    return ToolOutput(format_material(num, c) + note, materials=1)
+    heading = sec.heading_path or ""
+    return ToolOutput(format_material(num, c) + note, materials=1, target=f"{doc.filename} {heading}".strip())
 
 
 class _Failure(NamedTuple):

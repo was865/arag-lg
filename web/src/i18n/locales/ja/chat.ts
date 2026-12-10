@@ -305,6 +305,8 @@ export const chat = {
     draft_chars: "採らなかった回答の文字数",
     history_dropped: "外した前のターンのメッセージ数",
     redo_dropped: "外した元のターンのメッセージ数",
+    words: "残った他の言語の語",
+    reviewed: "書き直しを求めた回数",
     max_steps: "上限",
     note: "モデルへの指示",
     asked: "質問",

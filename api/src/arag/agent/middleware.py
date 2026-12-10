@@ -37,6 +37,7 @@ from arag.agent.domain.review_rules import (
     Draft,
     Review,
     ToolResult,
+    foreign_words,
     pick,
 )
 from arag.agent.domain.slots import Table, has_slots
@@ -790,6 +791,28 @@ def record_number_check(
     )
 
 
+def record_language_left(
+    ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, extra: Collection[str] = ()
+) -> None:
+    """送る回答に他の言語の語が残っていれば記録に残す（書き直しを求めた後も残ったもの。specs/041 R18b）。"""
+    question = (
+        ctx.user_question or next((m.text for m in turn if isinstance(m, HumanMessage)), "") or ctx.question
+    )
+    materials = [str(m.text) for m in turn if isinstance(m, ToolMessage)] + list(extra)
+    words = foreign_words(_MARK.sub("", answer), question, materials)
+    if not words:
+        return
+    record_system(
+        emit,
+        "system-language-left",
+        "language_remaining",
+        "他の言語の語が残った",
+        "送る回答に、資料・質問に無い他の言語の語 " + "・".join(words[:8]) + " が残っている",
+        input={"reviewed": ctx.stats.reviewed("language")},
+        output={"words": words[:20]},
+    )
+
+
 _MARK = re.compile(r"\[(\d+)\](?!\()")
 
 
@@ -857,7 +880,11 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
         n = out.materials
         summary = f"資料 {n} 件" if n else (text[:120] if name == "calculate" else "完了")
         # 何を探した・読んだかを要約の頭に（システムが行った検索と同じ形「…」・資料 n 件）
-        if (what := tool_target(name, call["args"])) and name not in {"calculate", "table_query"}:
+        # 読んだものは、モデルが渡した ID でなくツールが決めた名前で書く（specs/042 R15）
+        if (what := out.target or tool_target(name, call["args"])) and name not in {
+            "calculate",
+            "table_query",
+        }:
             summary = f"「{what}」・{summary}"
         output: dict[str, Any] = {"result": text[:2000]}
         if name == "table_query":
