@@ -52,12 +52,12 @@
 | 回答不能の理由（資料なし / ステップ上限 / ツール失敗 / 生成失敗） | MVP | 構造化して保存（分析の知識ギャップ用） | `run.ts` `NoAnswerReason` |
 | モデル選択（利用可能なモデルのみ選択可） | MVP | `init_chat_model` + モデル目録 | `chat/model-picker.tsx`, `api/models` |
 | 検索範囲（全 KB / 特定 KB / アーカイブ含む） | MVP | `search` ツールの KB フィルタ | `chat/scope-picker.tsx` |
-| チャットへの添付ファイル（その文書に絞って回答） | MVP | アップロード → 入庫 → `document_ids` フィルタ | `composer.tsx`, `attachmentDocIds` |
+| チャットへの添付ファイル（その文書に絞って回答） | MVP | アップロード → ingest → `document_ids` フィルタ | `composer.tsx`, `attachmentDocIds` |
 | 空状態の提案プロンプト・使い方ヒント | MVP | 旧コンポーネント流用（文言は ja 辞書） | `empty-state.tsx`, `tip-carousel.tsx` |
 | 👍👎 フィードバック（低評価は理由タグ + コメント） | MVP | 保存 + Langfuse trace に紐付け（有効時） | `feedback-popover.tsx`, `threads/[id]/messages/[mid]/feedback` |
 | エージェント挙動設定（最大ラウンド・top_k・候補数・再検索回数・評価閾値・引用必須・不明時は不明と答える・根拠検証） | MVP | run 入力 → middleware 設定 | `lib/agent/config.ts`, 設定「エージェント挙動」 |
 | 並列ツール数 | MVP | LangGraph の並列ツール実行上限 | 同上 |
-| 根拠検証と訂正再生成（verify/revise） | MVP | 忠実度チェック middleware（既定 OFF は旧版どおり） | `lib/agent/verify.ts` |
+| 根拠検証と訂正再生成（verify/revise） | MVP | faithfulness check middleware（既定 OFF は旧版どおり） | `lib/agent/verify.ts` |
 | 関連度評価 → クエリ改写 → 再検索（CRAG） | MVP | 評価・改写リトライ middleware | `lib/agent/grade.ts`, `tools.ts` |
 | 多ホップ検索（決定論的 PRF） | 廃止 | エージェント自身の反復検索 + `get_outline`/`read_section` で代替。eval で劣る場合のみ復活 | `rag/app/retrieval/multihop.py` |
 | 長い会話の要約 | MVP | SummarizationMiddleware（旧版は直近 8 ターン窓） | `chat/route.ts` |
@@ -85,13 +85,13 @@
 | 個人 KB（自動作成）・全社 KB（admin が作成、全員閲覧） | MVP | KB 種別 `personal` / `org` | `rag/app/models.py` KnowledgeBase |
 | KB の作成・名前変更・アーカイブ（検索対象外・閲覧可）・削除（ごみ箱経由）・復元 | MVP | | `api/kbs/*` |
 | 部門 KB・部門間移動・KB への個別付与（user/team × read/write/manage） | 後続 | チーム機能と同時 | `kbs/[id]/{scope,grants}`, `api/teams` |
-| アップロード（複数・フォルダ単位・ドラッグ&ドロップ）→ 進捗（解析/チャンク化/埋め込み/索引の段階表示） | MVP | Docling 管線、進捗は SSE | `uploads/uploads.tsx`, `api/upload`, `uploads/stream` |
+| アップロード（複数・フォルダ単位・ドラッグ&ドロップ）→ 進捗（解析/チャンク化/embedding/索引の段階表示） | MVP | Docling 管線、進捗は SSE | `uploads/uploads.tsx`, `api/upload`, `uploads/stream` |
 | 内容ハッシュ重複排除（同じ内容は 1 回だけ解析） | MVP | `contents` 実体と `documents` 参照の分離 | document-lifecycle.md |
-| 入庫失敗の自動リトライ・手動再試行・取消 | MVP | ジョブキュー | `uploads/[id]/{retry,cancel}` |
+| ingest 失敗の自動リトライ・手動再試行・取消 | MVP | ジョブキュー | `uploads/[id]/{retry,cancel}` |
 | 対応形式: PDF / Office（新旧）/ 画像 / Markdown / テキスト / CSV / JSON | MVP | Docling + LibreOffice 変換 | `rag/app/parsing/dispatch.py` |
 | 大 PDF のページ窓分割解析 | MVP | | handoff 第 6 節 |
 | 画像は表示のみ、図中テキストは VLM 説明として text 塊に | MVP（説明生成は設定で ON/OFF） | | handoff 第 1 節 |
-| 文脈付与（Contextual Retrieval: 各塊に「この塊は〜」を付与） | MVP（P1。eval で効果確認） | 安価モデル + prompt caching | — |
+| contextualization（Contextual Retrieval: 各塊に「この塊は〜」を付与） | MVP（P1。eval で効果確認） | 安価モデル + prompt caching | — |
 | 親子チャンク（小塊で検索、章を返す） | MVP | HybridChunker | — |
 | 文書一覧（KB 別・ページング・状態・チャンク数）・統計 | MVP | | `kb-library.tsx`, `documents/stats` |
 | フォルダ（作成・名前変更・移動・削除・復元）、文書のフォルダ移動・一括移動 | MVP | 表示専用レイヤ（検索に影響しない） | `rag/app/routers/folders.py` |
@@ -141,7 +141,7 @@
 | OpenTelemetry 計装 → Langfuse（任意） | MVP（計装）／任意（Langfuse） | decisions.md §8 |
 | 文書内容をデータとして隔離（プロンプトインジェクション対策） | MVP | |
 | ライセンス走査 CI | MVP（P0） | decisions.md §10 |
-| 検索 eval（recall@k / MRR / nDCG）・回答 eval（引用再現率/精度・忠実度…） | P2 / P3 | handoff 第 5 節 |
+| 検索 eval（recall@k / MRR / nDCG）・回答 eval（Citation Recall/精度・Faithfulness…） | P2 / P3 | handoff 第 5 節 |
 | Playwright 視覚回帰（新旧比較） | P4 | handoff 第 2 節 7 |
 | Storybook（旧 63 story を移植）+ a11y | P4 | |
 

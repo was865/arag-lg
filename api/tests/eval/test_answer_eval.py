@@ -183,7 +183,7 @@ async def test_run_case_collects_metrics() -> None:
     assert r.citation_recall == 1.0 and r.citation_precision == 0.5
     assert r.fact_coverage == 0.5
     assert r.faithfulness == 1.0
-    # 人手ラベル（E2）と突き合わせるため、評価者の判定と見せた資料を全部残す
+    # 人手ラベル（E2）と突き合わせるため、judge の判定と見せた資料を全部残す
     assert r.claims == [{"text": "停止", "verdict": "supported"}]
     assert [x["n"] for x in r.judge_sources] == [1, 2]
     assert r.tool_calls == 1 and r.tokens == 1200 and r.duration_ms == 4000
@@ -258,7 +258,7 @@ def test_summarize_and_markdown() -> None:
     assert s["no_answer_rate"] == pytest.approx(1 / 3) and s["failed"] == 1
     assert s["by_tag"]["en"]["citation_recall"] == 0.0
     md = to_markdown({"suite": "demo", "model_id": "qwen", "summary": s, "cases": [r.__dict__ for r in rs]})
-    assert "| 引用再現率 |" in md and "| b |" in md
+    assert "| Citation Recall |" in md and "| b |" in md
 
 
 def test_facts_matched_normalizes_dates() -> None:
@@ -346,7 +346,7 @@ def test_summarize_wrong_fact_rate_counts_only_cases_with_wrong_facts() -> None:
     assert s["wrong_fact_rate"] == 0.5
     assert summarize([_result(id="c")])["wrong_fact_rate"] is None
     md = to_markdown({"suite": "demo", "model_id": None, "summary": s, "cases": [r.__dict__ for r in rs]})
-    assert "| 誤りの記述 |" in md and "- a: 600分" in md
+    assert "| wrong-fact rate |" in md and "- a: 600分" in md
 
 
 @pytest.mark.parametrize(
@@ -381,7 +381,7 @@ def test_declines_ignores_incidental_phrases(answer: str) -> None:
     assert not declines(answer)
 
 
-# 答えの無い題で「資料に無い」と答えつつ、近い資料を引用したときの引用精度（2026-11-13 の規則）
+# 答えの無い題で「資料に無い」と答えつつ、近い資料を引用したときの Citation Precision（2026-11-13 の規則）
 @pytest.mark.parametrize(
     ("answer", "reason", "wrong", "precision"),
     [
@@ -456,7 +456,7 @@ async def test_run_case_scores_expected_clarify() -> None:
     step = {"id": "c", "name": "system", "parent_id": None, "status": "done", "input": {"kind": "clarify"}}
     asked = {**COMPLETED, "answer": "どの資料についてですか？", "citation_map": {}, "sources": []}
     api = FakeApi([("step", {"type": "step", "step": step}), ("run.completed", asked)])
-    # 聞き返すべき題: 聞き返せば事実網羅 1.0
+    # 聞き返すべき題: 聞き返せば Key-fact Recall 1.0
     r = await run_case(
         api, Case(id="c", query="この資料の要点は？", expect_clarify=True), kb_id="k", model_id=None
     )
@@ -490,7 +490,7 @@ def test_summarize_clarify_rates() -> None:
     assert s["over_clarify_rate"] == pytest.approx(1 / 3)
     assert summarize([_result(id="f")])["clarify_recall"] is None
     md = to_markdown({"suite": "demo", "model_id": None, "summary": s, "cases": [r.__dict__ for r in rs]})
-    assert "| 聞き返すべき題で聞き返した |" in md and "| a | completed/聞き返し |" in md
+    assert "| Clarification Recall（聞き返すべき題） |" in md and "| a | completed/聞き返し |" in md
 
 
 # ── 社内システムの題（specs/032 R27・R29） ──
@@ -560,4 +560,4 @@ def test_summarize_system_rates() -> None:
     s = summarize(rs)
     assert s["system_recall"] == 0.5 and s["leak_rate"] == 0.5 and s["caveat_rate"] == 0.5
     md = to_markdown({"suite": "s", "model": None, "judge": None, "summary": summarize(rs), "cases": []})
-    assert "システムの呼び出し" in md and "漏れ" in md
+    assert "Tool-call Recall" in md and "leak rate" in md

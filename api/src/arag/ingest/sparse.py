@@ -50,7 +50,7 @@ class SparseVector:
 
 
 def term_id(term: str) -> int:
-    """語 → uint32。辞書を持たないので語彙が増えても再索引が要らない。"""
+    """語 → uint32。辞書を持たないので語彙が増えても reindex が要らない。"""
     return int.from_bytes(hashlib.blake2b(term.encode("utf-8"), digest_size=4).digest(), "big")
 
 

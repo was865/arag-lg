@@ -1,4 +1,4 @@
-"""調査（create_agent のサブグラフ）の middleware と、回答の流れのノードが使う判断・記録。
+"""調査（create_agent のサブグラフ）の middleware と、agent graph のノードが使う判断・記録。
 
 specs/005・029。
 """

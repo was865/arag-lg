@@ -162,7 +162,7 @@ _DATA_URI = re.compile(r"^data:image/(?P<fmt>[a-z+]+);base64,(?P<data>.+)$", re.
 
 
 def extract_images(doc: DoclingDocument) -> dict[str, bytes]:
-    """埋め込み画像（data URI）を取り出して assets/ に置き、JSON には相対参照だけを残す。"""
+    """embedding 画像（data URI）を取り出して assets/ に置き、JSON には相対参照だけを残す。"""
     assets: dict[str, bytes] = {}
     for n, pic in enumerate(doc.pictures, start=1):
         if pic.image is None:

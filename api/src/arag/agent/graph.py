@@ -1,6 +1,6 @@
 """エージェントの組み立て（specs/005-agent design §3、specs/029）。
 
-外側の回答の流れ（`flow.build_graph`）に、調査のサブグラフ（create_agent）を入れて返す。
+外側の agent graph（`flow.build_graph`）に、調査のサブグラフ（create_agent）を入れて返す。
 ストリームは `subgraphs=True` で受ける（サブグラフの中のステップと本文の断片を受けるため）。
 """
 

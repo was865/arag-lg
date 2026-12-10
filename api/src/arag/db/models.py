@@ -233,7 +233,7 @@ class Chunk(Base):
 
 
 class IngestJob(Base):
-    """入庫ジョブ。ジョブキューを兼ねる（specs/003-ingestion/design.md §3.0）。"""
+    """ingest ジョブ。ジョブキューを兼ねる（specs/003-ingestion/design.md §3.0）。"""
 
     __tablename__ = "ingest_jobs"
     __table_args__ = (

@@ -1,6 +1,6 @@
 """検索関数と /v1/search（specs/004-retrieval B2・B5〜B8、E4）。
 
-dense は偽の埋め込み（ハッシュ）なので意味を持たない。範囲・縮退・順序の検証は keyword（Sudachi BM25）で行う。
+dense は偽の embedding（ハッシュ）で意味を持たない。範囲・縮退・順序は keyword（Sudachi BM25）で確かめる。
 """
 
 import uuid
@@ -190,7 +190,7 @@ async def test_rerank_and_dense_degrade(
     res = await _run(sessionmaker, _deps(qdrant_index, reranker=FakeReranker(fail=True)), query="MX-17")
     assert res.degraded == ["rerank"] and res.hits
     assert all(h.score == h.fused_score for h in res.hits)
-    # hybrid で埋め込みが落ちたら keyword で続行
+    # hybrid で embedding が落ちたら keyword で続行
     deps = _deps(qdrant_index, embedder=FailingEmbedder())
     res = await _run(sessionmaker, deps, query="MX-17", mode="hybrid")
     assert res.degraded == ["dense"] and _docs(res) == {world.doc_a, world.doc_org}

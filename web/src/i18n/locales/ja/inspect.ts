@@ -28,7 +28,7 @@ export const inspect = {
   tokens: "{token_len} トークン",
   context: "文脈",
   none: "（なし）",
-  embeddedText: "埋め込みに送った本文（文脈 + チャンクの文）",
+  embeddedText: "embedding に送った本文（文脈 + チャンクの文）",
   pdfFailed: "原本の PDF を表示できませんでした。原本のタブで開いてください。",
   pageAria: "原本の {page} ページ",
   boxTitle: "チャンク {c}: {v}",

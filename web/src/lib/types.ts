@@ -114,7 +114,7 @@ export interface ToolCall {
   input: Record<string, unknown>;
   output: Record<string, unknown> | null;
   summary: string;
-  /** このステップを出した回答の流れのノード（specs/029。古い記録には無い） */
+  /** このステップを出した agent graph のノード（specs/029。古い記録には無い） */
   node?: string;
 }
 
@@ -293,13 +293,13 @@ export interface StagedFile {
   documentId?: string;
   /** rag の現在段階キー（SSE 由来）。ステッパー表示に使う。 */
   stage?: IngestStage;
-  /** 段階の日本語ラベル（例: 「埋め込み生成」）。SSE の stage_detail。 */
+  /** 段階の日本語ラベル（例: 「embedding 生成」）。SSE の stage_detail。 */
   stageDetail?: string;
   /** フォルダアップロード時の相対パス（キューのグループ表示用、UIのみ）。 */
   relPath?: string;
   /** 処理開始時刻（epoch ms）。所要時間の算出に使う。 */
   startedAt?: number;
-  /** 索引化完了までの所要時間（ms）。ready 到達時に確定。 */
+  /** インデックス完了までの所要時間（ms）。ready 到達時に確定。 */
   durationMs?: number;
 }
 

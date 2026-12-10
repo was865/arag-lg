@@ -52,7 +52,7 @@ def test_language_keeps_words_from_materials_and_english_answers() -> None:
     ok = Draft(
         answer="dense と sparse の検索を併用し、仕入先の J. Carter が担当です [1]。",
         question="検索の方式は？",
-        results=[ToolResult("search", "dense / sparse の混合検索。担当 J. Carter")],
+        results=[ToolResult("search", "dense / sparse の hybrid search。担当 J. Carter")],
         registry=CitationRegistry(),
     )
     assert pick(ok) is None

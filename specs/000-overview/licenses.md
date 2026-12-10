@@ -74,11 +74,11 @@
 | BAAI/bge-m3 | モデル重み | — | MIT | 2026-11-08 | https://huggingface.co/BAAI/bge-m3 |
 | BAAI/bge-reranker-v2-m3 | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/BAAI/bge-reranker-v2-m3 |
 | cl-nagoya/ruri-v3-310m・130m・reranker-310m（比較候補） | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/cl-nagoya/ruri-v3-310m |
-| Qwen/Qwen3-8B-AWQ（文脈付与、開発・評価用） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-8B-AWQ |
+| Qwen/Qwen3-8B-AWQ（contextualization、開発・評価用） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-8B-AWQ |
 | Qwen/Qwen2.5-VL-7B-Instruct-AWQ（図の説明、自前構成の既定。specs/016） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct-AWQ |
 | Qwen/Qwen3-VL-8B-Instruct-FP8（図の説明の代替） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-FP8 |
 | vllm/vllm-openai（GPU 機、profile llm） | コンテナ | v0.32.0 | Apache-2.0 | 2026-11-09 | https://github.com/vllm-project/vllm |
-| google/gemma-4-12B-it（会話・補助・文脈付与・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
+| google/gemma-4-12B-it（会話・補助・contextualization・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
 | google/gemma-4-26B-A4B-it（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/google/gemma-4-26B-A4B-it |
 | Qwen/Qwen3.6-35B-A3B（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.6-35B-A3B |
 | Qwen/Qwen4-35B-A3B（Mac 1 台の候補。2026-12-03 公開。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |

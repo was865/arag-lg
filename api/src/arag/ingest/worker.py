@@ -1,4 +1,4 @@
-"""入庫ワーカー（`python -m arag.ingest.worker`。specs/003-ingestion/design.md §3.0）。
+"""ingest ワーカー（`python -m arag.ingest.worker`。specs/003-ingestion/design.md §3.0）。
 
 - 並列数 ARAG_INGEST_CONCURRENCY でジョブを実行し、15 秒ごとにハートビート。
 - LISTEN ingest_jobs で即時に起き、無通知でも 5 秒ごとに確認する。
@@ -140,7 +140,7 @@ class Worker:
 def build_deps(settings: Settings) -> IngestDeps:
     embedder = build_embedder(settings)
     if embedder is None:
-        raise SystemExit("ARAG_EMBED_URL（または ARAG_TEI_EMBED_URL）が未設定です（埋め込みが必要です）")
+        raise SystemExit("ARAG_EMBED_URL（または ARAG_TEI_EMBED_URL）が未設定です（embedding が必要です）")
     engine = make_engine(settings.database_url)
     sessionmaker = make_sessionmaker(engine)
     contextualizer: Contextualizer = HeadingContextualizer()

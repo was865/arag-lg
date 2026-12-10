@@ -1,7 +1,7 @@
 """ターンの最初にシステムが行う整理と検索（specs/026 ①②）。
 
 モデルが検索するかどうかに任せず、質問（と整理したクエリ）で必ず検索し、結果を RunContext に置く。
-回答の流れのノード `understand`・`primer_search`（specs/029）。
+agent graph のノード `understand`・`primer_search`（specs/029）。
 結果を質問に添えるのは AgentPolicyMiddleware（会話の状態は変えない）。
 """
 

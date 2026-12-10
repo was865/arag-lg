@@ -1,4 +1,4 @@
-"""回答の流れのノードと辺（specs/029 T4〜T10）。"""
+"""agent graph のノードと辺（specs/029 T4〜T10）。"""
 
 from typing import Any
 

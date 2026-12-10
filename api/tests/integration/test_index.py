@@ -98,7 +98,7 @@ async def test_sync_payload_drops_trashed_keeps_archived(
 
 
 async def test_missing_collection_is_noop(qdrant_index: QdrantIndex) -> None:
-    # 初回入庫前（コレクション未作成）でも掃除・照合は失敗しない
+    # 初回 ingest 前（コレクション未作成）でも掃除・照合は失敗しない
     await qdrant_index.delete_content(H)
     await qdrant_index.set_refs(H, [], [])
     assert await qdrant_index.count(H) == 0

@@ -160,7 +160,7 @@ export const chat = {
   reviewNext: "そのあと",
   reviewRewrote: "回答を書き直した",
   // 系統が導く流れ（specs/026）
-  // 回答の流れ（specs/029）。実際にたどった順に並べる。ノードの名前は flow-graph.json（グラフの定義）から
+  // agent graph（specs/029）。実際にたどった順に並べる。ノードの名前は flow-graph.json（グラフの定義）から
   flowTitle: "グラフの実行経路",
   flowSent: "回答を送信",
   flowSentShort: "送信",

@@ -1,4 +1,4 @@
-"""回答の流れを明示のグラフにする（specs/029 R1〜R4）。
+"""agent graph を明示のグラフにする（specs/029 R1〜R4）。
 
 外側の `StateGraph` にノードと辺を書き、調査（モデル ⇄ ツールの輪）は create_agent のサブグラフとして
 `investigate` の 1 ノードに入れる。要約・モデルの切り替え・ツールのステップの記録・回数の上限は、今の
@@ -120,7 +120,7 @@ EDGE_LABELS: dict[str, str] = {
 
 
 class FlowState(TypedDict):
-    """回答の流れの状態。`messages` は調査のサブグラフと共有する。
+    """agent graph の状態。`messages` は調査のサブグラフと共有する。
 
     流れの制御の鍵はターンの始め（read_image）で初期値に戻す（前のターンから持ち越さない）。
     """

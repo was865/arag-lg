@@ -18,7 +18,7 @@ class Step(BaseModel):
     input: dict[str, Any] = Field(default_factory=dict)
     output: dict[str, Any] | None = None
     summary: str = ""
-    # このステップを出した回答の流れのノード（specs/029 R3。古い記録には無い）
+    # このステップを出した agent graph のノード（specs/029 R3。古い記録には無い）
     node: str | None = None
 
 

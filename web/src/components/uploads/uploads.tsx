@@ -13,7 +13,7 @@ import { uploadActionFor } from "@/hooks/use-uploads";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 
-/** 解析→チャンク化→埋め込み→索引化 の段階ステッパー。SSE の stage で現在位置を点灯する。 */
+/** 解析→チャンク化→embedding→インデックス の段階ステッパー。SSE の stage で現在位置を点灯する。 */
 function IngestStepper({ stage }: { stage?: IngestStage }) {
   const { t } = useT();
   const STAGES: { key: IngestStage; label: string }[] = [

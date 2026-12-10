@@ -175,13 +175,13 @@ def _asset_name(pic: PictureItem) -> str | None:
 
 
 def fill_figure_refs(doc: DoclingDocument, chunks: Sequence[Any]) -> int:
-    """入庫済みの図チャンクに、足りない図の位置（specs/030）と原図の名前（specs/044 R2）を補う。
+    """ingest 済みの図チャンクに、足りない図の位置（specs/030）と原図の名前（specs/044 R2）を補う。
 
     同じ頁に図が 1 つならそれを、複数ならキャプションで始まる本文（「図: {キャプション}」）の図を使う。
     決められなければ補わない。既にある値は変えない。補った図チャンクの数を返す。
     chunks は ChunkDraft か Chunk 行。
     """
-    # 入庫時と同じく、小さな画像（アイコン等）は図チャンクにならないので候補から外す
+    # ingest 時と同じく、小さな画像（アイコン等）は図チャンクにならないので候補から外す
     pics = [p for p in doc.pictures if p.prov and _area_ratio(doc, p) >= MIN_AREA_RATIO]
     filled = 0
     for ch in chunks:

@@ -1,4 +1,4 @@
-"""回答の流れの図の書き出し（specs/029 R5・T12）。"""
+"""agent graph の図の書き出し（specs/029 R5・T12）。"""
 
 import json
 

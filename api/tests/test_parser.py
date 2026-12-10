@@ -187,7 +187,7 @@ async def test_docling_windows_and_merge(tmp_path: Path) -> None:
     assert [t.text for t in r.doc.texts] == ["p1", "p2", "p3", "p4", "p5"]
     assert progress[:3] == [(2, 5), (4, 5), (5, 5)]
     assert r.parser.startswith("docling-serve@")
-    # 埋め込み画像は assets へ取り出し、JSON には相対参照だけ残す
+    # embedding 画像は assets へ取り出し、JSON には相対参照だけ残す
     assert r.assets == {"fig-1.png": b"\x89PNG fake"}
     assert str(r.doc.pictures[0].image.uri) == "assets/fig-1.png"  # type: ignore[union-attr]
     json.dumps(r.doc.export_to_dict())

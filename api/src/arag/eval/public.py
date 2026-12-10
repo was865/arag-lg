@@ -1,4 +1,4 @@
-"""公開データセットから評価題集を作る（specs/004-retrieval R23）。
+"""公開データセットから評価 eval set を作る（specs/004-retrieval R23）。
 
 データは eval/.cache/<suite>/ に置き、リポジトリには入れない。設定は eval/suites/<suite>/suite.yaml。
 
@@ -200,13 +200,13 @@ def _jqara_rows(cfg: dict[str, Any], cache: Path) -> Iterator[dict[str, Any]]:
                 print(f"  {offset} 行（質問 {len(seen)} 件）")
 
 
-# ---- 翻訳（日英をまたぐ検索の題集。E2a）
+# ---- 翻訳（日英をまたぐ検索の eval set。E2a）
 
 
 def build_translated(
     base: dict[str, Any], translations: dict[str, str], *, suite: str, to: str
 ) -> dict[str, Any]:
-    """元の題集の質問だけを訳した題集。文書と KB は元のものを使う（kb_suite）。"""
+    """元の eval set の質問だけを訳した eval set。文書と KB は元のものを使う（kb_suite）。"""
     cases = []
     for c in base["cases"]:
         q = translations.get(c["id"])

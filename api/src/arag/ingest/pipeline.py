@@ -1,6 +1,6 @@
-"""入庫パイプライン `run_ingest`（specs/003-ingestion/design.md §3.1、R13・R24〜R26）。
+"""ingest パイプライン `run_ingest`（specs/003-ingestion/design.md §3.1、R13・R24〜R26）。
 
-依存はすべて IngestDeps で注入する（テストは偽の解析器・埋め込み・索引を渡す）。
+依存はすべて IngestDeps で注入する（テストは偽の解析器・embedding・索引を渡す）。
 LangGraph の StateGraph は使わない（直線的な段階処理で、分岐・中断再開が不要なため。design §1）。
 """
 
@@ -84,7 +84,7 @@ class _Run:
             await self.deps.publisher.publish(
                 str(self.job_id), {"job_id": str(self.job_id), **self.extra, **event}
             )
-        except Exception as e:  # 通知の失敗で入庫を止めない（DB が正）
+        except Exception as e:  # 通知の失敗で ingest を止めない（DB が正）
             log.warning("publish_failed", error=f"{type(e).__name__}: {e}")
 
     async def check_cancel(self) -> None:
@@ -201,7 +201,7 @@ async def run_ingest(job_id: uuid.UUID, deps: IngestDeps) -> str:
         )
         await run.check_cancel()
 
-        # ---- contextualizing（図の説明 → 文脈付与）
+        # ---- contextualizing（図の説明 → contextualization）
         await run.progress("contextualizing", 45, "図と文脈を整理しています")
         fig_usage = Usage()
         figures = await describe_figures(
@@ -230,9 +230,8 @@ async def run_ingest(job_id: uuid.UUID, deps: IngestDeps) -> str:
 
         async def on_ctx(done: int, total: int) -> None:
             if done == total or done % 10 == 0:
-                await run.progress(
-                    "contextualizing", 45 + int(25 * done / max(total, 1)), f"文脈付与中（{done}/{total}）"
-                )
+                pct = 45 + int(25 * done / max(total, 1))
+                await run.progress("contextualizing", pct, f"contextualize 中（{done}/{total}）")
 
         ctx = await deps.contextualizer.contextualize(title, chunked.sections, chunks, on_ctx)
         await run.check_cancel()
@@ -247,7 +246,7 @@ async def run_ingest(job_id: uuid.UUID, deps: IngestDeps) -> str:
         await run.check_cancel()
 
         # ---- indexing
-        await run.progress("indexing", 95, "索引に登録しています")
+        await run.progress("indexing", 95, "インデックスに登録しています")
         await deps.index.ensure_collection(len(dense[0]) if dense else await deps.embedder.dimension())
         section_ids = [uuid.uuid4() for _ in chunked.sections]
         chunk_ids = [uuid.uuid4() for _ in chunks]
@@ -415,4 +414,4 @@ def _classify(e: Exception) -> tuple[str, bool]:
         return e.user_message, e.retryable
     if isinstance(e, EmbedError):
         return "ベクトル化サービスでエラーが発生しました", True
-    return "入庫中にエラーが発生しました", True
+    return "ingest 中にエラーが発生しました", True

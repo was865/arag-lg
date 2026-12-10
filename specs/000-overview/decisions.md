@@ -17,7 +17,7 @@
 | 2 | Qdrant | v1.20.0（server）/ qdrant-client 1.20.0 | Apache-2.0 | **採用**（Query API サーバ側融合） |
 | 3 | Docling | 2.148.0（docling-core 2.106.0） | MIT（モデル: Apache-2.0 / CDLA-Permissive-2.0） | **採用**（既定パーサ） |
 | 3' | MinerU | 4.1.7 | **MinerU Open Source License**（Apache-2.0 + 追加条項） | **不採用**（理由は §4） |
-| 4 | TEI（text-embeddings-inference） | v1.9.4 | Apache-2.0 | **採用**（dense 埋め込み・rerank） |
+| 4 | TEI（text-embeddings-inference） | v1.9.4 | Apache-2.0 | **採用**（dense embedding・rerank） |
 | 4' | Infinity v3（Rust） | v3.0.0 | **Infinity Restricted MIT 1.0**（独自） | **不採用**（理由は §5） |
 | 4'' | infinity-emb（Python v2） | 0.0.78 | MIT | 予備（TEI で足りない場合のみ） |
 | 5 | Better Auth | 1.7.18 | MIT | **採用**（ライブラリのみ。有料ダッシュボード等は使わない） |
@@ -40,11 +40,11 @@
 
 確認事項:
 
-- `create_agent` + middleware が標準。組み込み middleware に **ModelFallbackMiddleware / ModelRetryMiddleware / ToolRetryMiddleware / SummarizationMiddleware / ModelCallLimitMiddleware / ToolCallLimitMiddleware / HumanInTheLoopMiddleware / ContextEditingMiddleware / PIIMiddleware** などがある（https://docs.langchain.com/oss/python/langchain/middleware/built-in ）。
-  → 旧版の「モデル降級」「最大ステップ」「ツール失敗時の扱い」は組み込みで置換し、**CRAG 評価・改写リトライ / 引用検証 / 忠実度チェック**だけを自作 middleware にする。
+- `create_agent` + middleware が標準。組み込み middleware に **ModelFallbackMiddleware / ModelRetryMiddleware / ToolRetryMiddleware / SummarizationMiddleware / ModelCallLimitMiddleware / ToolCallLimitMiddleware / HumanInTheLoopMiddleware / ContextEditingMiddleware / PIIMiddleware** などがある（https://docs.langchain.com/oss/python/langchain/middleware/built-in）。
+  → 旧版の「モデル降級」「最大ステップ」「ツール失敗時の扱い」は組み込みで置換し、**CRAG 評価・改写リトライ / 引用検証 / faithfulness check**だけを自作 middleware にする。
 - ストリームは `stream_mode=["messages", "custom"]`。custom イベントは `get_stream_writer()` から送る（handoff 第 2 節の方針どおり）。
 - **LangGraph Agent Server は使わない**（自己ホストの本番利用に ELv2 + LangSmith ライセンスキーが必要）。run の後台実行・Redis Stream 中継・取消は FastAPI で自作する。
-- Aegra（https://github.com/aegra/aegra 、Apache-2.0、v0.11.0 / 2026-10-23、★約 1.3k）は `useStream` 互換を得る選択肢。成熟度とスキーマ所有の都合から既定にはせず、P3 着手時に PoC で比較する。
+- Aegra（https://github.com/aegra/aegra、Apache-2.0、v0.11.0 / 2026-10-23、★約 1.3k）は `useStream` 互換を得る選択肢。成熟度とスキーマ所有の都合から既定にはせず、P3 着手時に PoC で比較する。
 
 ## 3. Qdrant（Query API の融合パラメータ）
 
@@ -82,9 +82,9 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 | LibreOffice（.doc/.xls/.ppt/.rtf 変換） | — | MPL-2.0（別プロセス実行） | Docling 公式の対応形式表 |
 
 - 対応形式: PDF / DOCX / XLSX / PPTX / HTML / Markdown / CSV / 画像 ほか。旧 Office 形式は LibreOffice が必要（旧版の `soffice` 変換と同じ）。
-- 決定: **Docling を既定パーサ**。実行形態は **docling-serve**（MIT, v1.38.2 / 2026-10-27, https://github.com/docling-project/docling-serve ）を HTTP で呼ぶ（GPU 機は `docling-serve-cu130`、Mac 単独は arm64 対応の `docling-serve-cpu`）。api/worker のイメージに torch を入れずに済み、GPU 機とファイル共有も不要になる（specs/003-ingestion/design.md §1）。`HybridChunker` で見出し階層 + token 上限の分割。P1 で確認する未決事項: 日本語 OCR の品質（RapidOCR の日本語モデル vs Tesseract `jpn`）、大 PDF のページ窓分割、表の跨ページ結合。
+- 決定: **Docling を既定パーサ**。実行形態は **docling-serve**（MIT, v1.38.2 / 2026-10-27, https://github.com/docling-project/docling-serve）を HTTP で呼ぶ（GPU 機は `docling-serve-cu130`、Mac 単独は arm64 対応の `docling-serve-cpu`）。api/worker のイメージに torch を入れずに済み、GPU 機とファイル共有も不要になる（specs/003-ingestion/design.md §1）。`HybridChunker` で見出し階層 + token 上限の分割。P1 で確認する未決事項: 日本語 OCR の品質（RapidOCR の日本語モデル vs Tesseract `jpn`）、大 PDF のページ窓分割、表の跨ページ結合。
 
-**MinerU（不採用）**: 4.x（3.1.0 / 2026-04 以降）で AGPL-3.0 から **「MinerU Open Source License」（Apache-2.0 + 追加条項）** に変更された（https://github.com/opendatalab/MinerU/blob/master/LICENSE.md ）。追加条項は (a) 月間 MAU 1 億超 または 月商 2,000 万 USD 超で商用ライセンス必須、(b) 第三者向けオンラインサービスで使う場合は UI か公開文書で MinerU 使用の明示が必須、(c) 違反時は自動失効。AGPL ではなくなったが、**表示義務が当社と顧客の製品に及ぶ**ため、授权原则の「自社事業に制限が及ぶ許諾」に該当すると判断し、既定・同梱とも不採用。Docling で品質が不足する文書種別が eval で判明した場合のみ、表示義務を受け入れるかをユーザーが判断する。
+**MinerU（不採用）**: 4.x（3.1.0 / 2026-04 以降）で AGPL-3.0 から **「MinerU Open Source License」（Apache-2.0 + 追加条項）** に変更された（https://github.com/opendatalab/MinerU/blob/master/LICENSE.md）。追加条項は (a) 月間 MAU 1 億超 または 月商 2,000 万 USD 超で商用ライセンス必須、(b) 第三者向けオンラインサービスで使う場合は UI か公開文書で MinerU 使用の明示が必須、(c) 違反時は自動失効。AGPL ではなくなったが、**表示義務が当社と顧客の製品に及ぶ**ため、授权原则の「自社事業に制限が及ぶ許諾」に該当すると判断し、既定・同梱とも不採用。Docling で品質が不足する文書種別が eval で判明した場合のみ、表示義務を受け入れるかをユーザーが判断する。
 
 ## 5. 推論サービス（TEI / Infinity）と各モデルの対応
 
@@ -98,7 +98,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 
 | モデル | 重みライセンス | アーキテクチャ | TEI | Infinity v3 | 備考 |
 |---|---|---|---|---|---|
-| BAAI/bge-m3（dense） | MIT | XLM-RoBERTa | ○（XLM-RoBERTa 系埋め込み対応） | ○ | |
+| BAAI/bge-m3（dense） | MIT | XLM-RoBERTa | ○（XLM-RoBERTa 系 embedding 対応） | ○ | |
 | BAAI/bge-m3（**sparse**） | MIT | 専用ヘッド | **×**（SPLADE は `ForMaskedLM` のみ） | **×**（「dense のみ提供」と明記） | 両者とも非対応 |
 | BAAI/bge-m3（multivector） | MIT | 専用ヘッド | × | ○（token-vector） | Infinity 不採用のため候補外 |
 | BAAI/bge-reranker-v2-m3 | Apache-2.0 | XLM-RoBERTa 分類 | ○（XLM-RoBERTa 分類対応。カタログ記載は v1 系のみ → P0 で起動確認） | ○ | |
@@ -124,7 +124,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 | better-auth | 1.7.18（2026-11-05） | MIT | https://github.com/better-auth/better-auth |
 
 - 使う機能（すべてライブラリ内・無料）: メール+パスワード、メール検証、パスワードリセット、セッション一覧・失効、レート制限、`jwt` プラグイン、`admin` プラグイン（ロール・強制サインアウト・BAN）。チーム機能が必要になれば `organization` プラグイン（teams 対応）。
-- **Python 側の検証**: `jwt` プラグインが `/api/auth/jwks` で公開鍵を配布（既定 EdDSA / Ed25519、`kid` 付き）。FastAPI は JWKS をキャッシュしてローカル検証し、未知の `kid` のときだけ再取得する（https://www.better-auth.com/docs/plugins/jwt ）。Python は PyJWT 2.15.1（MIT）で検証する。
+- **Python 側の検証**: `jwt` プラグインが `/api/auth/jwks` で公開鍵を配布（既定 EdDSA / Ed25519、`kid` 付き）。FastAPI は JWKS をキャッシュしてローカル検証し、未知の `kid` のときだけ再取得する（https://www.better-auth.com/docs/plugins/jwt）。Python は PyJWT 2.15.1（MIT）で検証する。
 - 有料のダッシュボード／インフラサービスは使わない（無くても全機能が動く）。
 
 ## 7. Next.js 16 とフロント周辺
@@ -150,7 +150,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 | langfuse（server） | v4.76.0（2026-11-05） | MIT（`ee/`・`web/src/ee/`・`worker/src/ee/`・`packages/shared/src/server/ee/` を除く） | https://github.com/langfuse/langfuse/blob/main/LICENSE |
 | langfuse（Python SDK） | 5.2.0 | MIT | https://pypi.org/project/langfuse/ |
 
-- 自己ホストには Postgres・**ClickHouse**（Apache-2.0）・Redis/Valkey・**S3 互換ストレージ**・web/worker コンテナが必要（https://langfuse.com/self-hosting ）。EE 機能（Organization Creators / Instance Management API / UI Customization）はライセンスキーが必要だが使わない。
+- 自己ホストには Postgres・**ClickHouse**（Apache-2.0）・Redis/Valkey・**S3 互換ストレージ**・web/worker コンテナが必要（https://langfuse.com/self-hosting）。EE 機能（Organization Creators / Instance Management API / UI Customization）はライセンスキーが必要だが使わない。
 - S3 互換ストレージは **MinIO（AGPL-3.0）を使わない**。顧客の既存 S3 か、Apache-2.0 の SeaweedFS を compose の optional profile に置く。
 - 決定: アプリは **OpenTelemetry（opentelemetry-sdk 1.45.2, Apache-2.0）で計装**し、Langfuse は任意の受け口とする。Langfuse 無しでも JSON ログ + request-id で追跡できること。
 
@@ -158,7 +158,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 
 | 対象 | 版 | ライセンス | 出典 |
 |---|---|---|---|
-| Redis | 8.10.3（2026-10-26） | RSALv2 / SSPLv1 / AGPLv3 から選択 | https://redis.io/legal/licenses/ ・ https://github.com/redis/redis/releases |
+| Redis | 8.10.3（2026-10-26） | RSALv2 / SSPLv1 / AGPLv3 から選択 | https://redis.io/legal/licenses/ ・https://github.com/redis/redis/releases |
 | Valkey | 9.1.3（2026-10-26） | BSD-3-Clause | https://github.com/valkey-io/valkey |
 | redis-py | 8.1.0 | MIT | https://pypi.org/project/redis/ |
 
@@ -193,7 +193,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 | 機械 | 役割 | 備考 |
 |---|---|---|
 | Mac（Apple Silicon, arm64） | 日常開発。Next.js・FastAPI・Postgres・Qdrant・Redis を compose で起動 | TEI の CPU イメージは **amd64 のみ**（`cpu-1.9.4` を確認）。Mac では TEI を動かさず GPU 機を参照する |
-| Windows + RTX 4090（同一 LAN, SSH 可） | 推論（TEI embed / rerank）と入庫ワーカー（Docling）、P1・P2 の全量 eval | Docker Desktop（WSL2 + NVIDIA GPU）で `compose.gpu.yaml` を起動。TEI は Ada 用イメージ `89-1.9.4` |
+| Windows + RTX 4090（同一 LAN, SSH 可） | 推論（TEI embed / rerank）と ingest ワーカー（Docling）、P1・P2 の全量 eval | Docker Desktop（WSL2 + NVIDIA GPU）で `compose.gpu.yaml` を起動。TEI は Ada 用イメージ `89-1.9.4` |
 | GitHub Actions（ubuntu, amd64） | CI。TEI は `cpu-1.9.4` と小モデルで疎通のみ | GPU 不要 |
 
 - アプリは推論先を環境変数（`TEI_EMBED_URL` / `TEI_RERANK_URL`）で受け取り、どの機械で動いているかを意識しない。
@@ -205,14 +205,14 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 |---|---|---|
 | 融合 | RRF k=60・重み dense:sparse = 1:1 | 重み 2 倍・DBSF との差は nDCG ±0.003 以内 |
 | rerank | 有効、入力は文脈 + 本文 | 外すと nDCG −0.042（SciFact）/ −0.115（JQaRA）/ −0.10〜−0.25（日英をまたぐ）。本文のみは −0.019 / −0.005 |
-| rerank モデル | **ruri-v3-reranker-310m**（Apache-2.0。2026-11-09 切替済み。GPU 機 :8084、`ARAG_RERANK_MAX_CHARS` で入力上限） | bge-reranker-v2-m3 より 4 題集すべてで上（JQaRA +0.131・SciFact +0.018・jqara_en +0.119・scifact_ja +0.053）。SciFact だけ p50 323 ms で E3 を超えるので rerank 入力の文字数上限で抑える |
-| 埋め込み | bge-m3（ruri-v3-310m は候補） | rerank 後の差は単一言語 ±0.005、日英をまたぐと最大 +0.039（ruri_both）。全量再索引が要るので実文書の題集でも確かめてから決める |
+| rerank モデル | **ruri-v3-reranker-310m**（Apache-2.0。2026-11-09 切替済み。GPU 機 :8084、`ARAG_RERANK_MAX_CHARS` で入力上限） | bge-reranker-v2-m3 より 4 eval set すべてで上（JQaRA +0.131・SciFact +0.018・jqara_en +0.119・scifact_ja +0.053）。SciFact だけ p50 323 ms で E3 を超えるので rerank 入力の文字数上限で抑える |
+| embedding | bge-m3（ruri-v3-310m は候補） | rerank 後の差は単一言語 ±0.005、日英をまたぐと最大 +0.039（ruri_both）。全量 reindex が要るので実文書の eval set でも確かめてから決める |
 | 英語ステミング | 無効 | SciFact −0.018 |
 | candidate_k | 50 | E3（p50 ≤ 300 ms・p95 ≤ 800 ms）をほぼ満たす |
 | 日本語の公開データ | hotchpotch/JQaRA test（CC-BY-SA 4.0、評価のみ・配布しない） | MIRACL ja より取得が軽く、紛らわしい負例を含む |
-| 日英をまたぐ評価 | JQaRA・SciFact の質問を LLM で訳した題集（`jqara_en`・`scifact_ja`） | 文書は元の KB を共有。訳はキャッシュして固定 |
-| 文脈の有無 | 有効。英語文書にも日本語の文脈を付ける | 効果は −0.003〜+0.013 と小さいが下がる題集はなく、日本語の質問 → 英語文書（scifact_ja）で +0.013 |
-| 文脈付与モデル（開発・評価） | GPU 機の vLLM + Qwen3-8B-AWQ（Apache-2.0、思考無効、OpenAI 互換で `ARAG_CONTEXT_BASE_URL`） | 失敗 0・約 540 件/分。文の具体性は DeepSeek より低いが検索指標に差が出ない。本番の既定は P3 の回答評価と合わせて決める |
+| 日英をまたぐ評価 | JQaRA・SciFact の質問を LLM で訳した eval set（`jqara_en`・`scifact_ja`） | 文書は元の KB を共有。訳はキャッシュして固定 |
+| 文脈の有無 | 有効。英語文書にも日本語の文脈を付ける | 効果は −0.003〜+0.013 と小さいが下がる eval set はなく、日本語の質問 → 英語文書（scifact_ja）で +0.013 |
+| contextualization モデル（開発・評価） | GPU 機の vLLM + Qwen3-8B-AWQ（Apache-2.0、思考無効、OpenAI 互換で `ARAG_CONTEXT_BASE_URL`） | 失敗 0・約 540 件/分。文の具体性は DeepSeek より低いが検索指標に差が出ない。本番の既定は P3 の回答評価と合わせて決める |
 
 ## 14. エージェントの振る舞い（P3、2026-11-09。vLLM Qwen3-8B での実機確認から）
 
@@ -222,7 +222,7 @@ Query API の融合機能（https://qdrant.tech/documentation/concepts/hybrid-se
 - 書き換え後も最高スコアが閾値未満なら、ツール結果の先頭に「関連度が低い」注意を付ける。8B は無関係な資料（例: メダルの持ち出し）を根拠に答えを組み立てた。付けた後は「見つからなかった」と答えた。
 - 資料はあるが引用の無い回答は `no_answer_reason = no_relevant_sources`（引用必須のとき）として数え、知識の欠けの分析に使う。本文はモデルの説明を残す。
 
-## 15. 回答の流れの明示のグラフと Studio（specs/029 T1、2026-11-14）
+## 15. agent graph の明示のグラフと Studio（specs/029 T1、2026-11-14）
 
 パッケージのメタデータ（`uv pip show` 相当の METADATA・PyPI の JSON の license 欄・同梱の LICENSE）で確かめた。
 
@@ -280,7 +280,7 @@ Roots・Sampling・Logging は非推奨。書き込みのような長い処理�
 
 ## 18. Mac 1 台の会話のモデル: Qwen4-35B-A3B（specs/041 T9、2026-12-05）
 
-- 会話・補助・文脈付与・図の説明のすべてを Qwen4-35B-A3B（llama.cpp、Q4_K_M + MTP + mmproj、思考なし）にする。役ごとに分けない（041 Q4）。
+- 会話・補助・contextualization・図の説明のすべてを Qwen4-35B-A3B（llama.cpp、Q4_K_M + MTP + mmproj、思考なし）にする。役ごとに分けない（041 Q4）。
 - 理由: Gemma 4 12B と精度の門はほぼ同じ（`specs/041-mac-standalone/report.md`）で、Qwen4 は生成が 2 倍以上速く、深く調べるの網羅が高い（0.985 対 0.809。`trial.md`）。
 - 弱いところ（言語の混ざり・導く流れでツールを呼ばずに書く）は 041 R18a〜R18g の見直しと差し戻しで抑える。
 - 残りの候補（Gemma 4 26B A4B・Qwen3.8-27B）は比べていない。メモリは 48GB のうち会話のモデルが約 27GB を使い、余裕は小さい。

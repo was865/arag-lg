@@ -23,7 +23,7 @@ def _settings(**kw: object) -> Settings:
     return Settings(_env_file=None, **kw)  # type: ignore[call-arg]
 
 
-# ---- A1 OpenAI 互換の埋め込み
+# ---- A1 OpenAI 互換の embedding
 
 
 def _openai_embedder(handler, **kw) -> OpenAIEmbedder:  # type: ignore[no-untyped-def]
@@ -91,7 +91,7 @@ async def test_openai_embedder_count_mismatch() -> None:
         await _openai_embedder(handler).embed(["a"])
 
 
-# ---- A2 Cohere 互換の並べ替え
+# ---- A2 Cohere 互換の rerank
 
 
 def _cohere(handler, **kw) -> CohereReranker:  # type: ignore[no-untyped-def]

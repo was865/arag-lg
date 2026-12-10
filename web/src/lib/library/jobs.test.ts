@@ -35,8 +35,8 @@ describe("applyJobEvent", () => {
   const queued = applyUploadItem(staged, { filename: "規程.pdf", document_id: "d1", job_id: "j1", status: "queued" });
 
   it("段階と進捗を写し、完了でページ数・チャンク数を確定する", () => {
-    const p = applyJobEvent(queued, ev({ stage: "embedding", progress: 60, stage_detail: "埋め込み生成" }));
-    expect(p).toMatchObject({ status: "processing", stage: "embedding", progress: 60, stageDetail: "埋め込み生成" });
+    const p = applyJobEvent(queued, ev({ stage: "embedding", progress: 60, stage_detail: "embedding 生成" }));
+    expect(p).toMatchObject({ status: "processing", stage: "embedding", progress: 60, stageDetail: "embedding 生成" });
     const done = applyJobEvent(p, ev({ stage: "ready", status: "ready", progress: 100, page_count: 4, chunk_count: 12 }));
     expect(done).toMatchObject({ status: "ready", progress: 100, pages: 4, chunks: 12 });
   });

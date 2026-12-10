@@ -8,7 +8,7 @@
 - 対応表（`ja_glyphs_table`）にある = cp932 で書けず、日本語の字形が 1 つに決まる字
 
 文の中の字を差し替えるだけで、項目・表の構造・bbox（prov）には触れない。OCR の生の文は
-`TextItem.orig` に残り、直した字は戻り値（入庫の記録 `parse_report.json` の `docling.ocr_glyphs`）に残す。
+`TextItem.orig` に残り、直した字は戻り値（ingest の記録 `parse_report.json` の `docling.ocr_glyphs`）に残す。
 """
 
 import re

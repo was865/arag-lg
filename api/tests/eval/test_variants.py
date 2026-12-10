@@ -61,3 +61,17 @@ def test_unknown_provider_is_rejected(tmp_path: Path) -> None:
     p.write_text("models: {m: {url_env: X, model: m, provider: nope}}\nvariants:\n  a: {}\n")
     with pytest.raises(ValueError, match="provider"):
         load_variants(p)
+
+
+def test_openai_provider_builds_openai_embedder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """今の推論（local-inference）の embedding は OpenAI 互換の口（specs/041・047）。"""
+    from arag.eval.variants import ModelSpec
+    from arag.ingest.embedder import OpenAIEmbedder, TeiEmbedder
+
+    monkeypatch.setenv("X_EMBED_URL", "http://inference:8090/v1")
+    spec = ModelSpec(url_env="X_EMBED_URL", model="m", provider="openai")
+    assert isinstance(spec.embedder(), OpenAIEmbedder)
+    tei = ModelSpec(url_env="X_EMBED_URL", model="m").embedder()
+    assert type(tei) is TeiEmbedder
+    with pytest.raises(ValueError):
+        ModelSpec(url_env="X_EMBED_URL", model="m", provider="other")

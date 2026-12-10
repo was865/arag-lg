@@ -93,7 +93,7 @@ async def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     gp = golden_path(root, args.suite)
     suite = load_suite(gp)
     if suite.kb_suite:
-        print(f"{args.suite} は題集 {suite.kb_suite} の KB を使います（先にそちらを ingest）")
+        print(f"{args.suite} は eval set {suite.kb_suite} の KB を使います（先にそちらを ingest）")
         return 0
     headers = {"X-Dev-User-Id": EVAL_USER, "X-Dev-Role": "admin"}
     async with httpx.AsyncClient(base_url=args.api, headers=headers, timeout=60) as c:
@@ -116,7 +116,7 @@ async def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
             if not cursor:
                 break
     missing = set(suite.documents) - ready
-    print(f"KB {kb_name(args.suite, tag)}（{kb}）: ready {len(ready)} 件、未入庫 {len(missing)} 件")
+    print(f"KB {kb_name(args.suite, tag)}（{kb}）: ready {len(ready)} 件、未 ingest {len(missing)} 件")
     if not missing:
         return 0
     return await ingest_dir(
@@ -169,7 +169,7 @@ async def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     failed = False
     try:
         # 別コレクションの variant は DB の子チャンクと一致するか確かめる
-        # （再索引で子チャンク ID が変わると誤計測になる）
+        # （reindex で子チャンク ID が変わると誤計測になる）
         async with sm() as s:
             ids = await kb_chunk_ids(s, kb)
         for name in args.variant:
@@ -232,7 +232,7 @@ async def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
         await client.close()
         await engine.dispose()
     table = compare_table(results)
-    # 言語別（E2a）: 題集に en / ja の題が混ざるときはタグ別の表も出す
+    # 言語別（E2a）: eval set に en / ja の題が混ざるときはタグ別の表も出す
     for tag in ("ja", "en"):
         sub = compare_table(results, tag=tag)
         if sub and sub != table and len({t for r in results for t in r.get("by_tag", {})} & {"ja", "en"}) > 1:
@@ -262,7 +262,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
     from arag.eval.users import load_users, user_headers
 
     root = repo_root()
-    # 評価者の API キー（DEEPSEEK_API_KEY など）は .env にある
+    # judge の API キー（DEEPSEEK_API_KEY など）は .env にある
     load_dotenv(root / ".env", override=False)
     suite = load_suite(golden_path(root, args.suite))
     kb = await find_kb(settings, suite.kb_suite or args.suite, args.kb_tag)
@@ -288,10 +288,10 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
             (m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None
         )
         if spec is None:
-            print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
+            print(f"judge {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
             return 2
         judge = make_judge(spec.build())
-        # 場面の題の rubric も同じ評価者で判定する（specs/039 R18）
+        # 場面の題の rubric も同じ judge で判定する（specs/039 R18）
         rubric_judge = make_rubric_judge(spec.build())
     headers = {"X-Dev-User-Id": EVAL_USER, "X-Dev-Role": "admin"}
     # 題ごとの利用者（as_user）と、模擬の社内システムの障害（specs/032 R27・R7）
@@ -381,7 +381,7 @@ async def cmd_answer(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_holdout(args: argparse.Namespace) -> int:
-    """保留の題（specs/039 R22）を選んで <題集>/holdout.yaml に書く。既にあれば書き換えない。"""
+    """保留の題（specs/039 R22）を選んで <eval set>/holdout.yaml に書く。既にあれば書き換えない。"""
     root = repo_root()
     path = suite_dir(root, args.suite) / "holdout.yaml"
     if path.exists() and not args.force:
@@ -402,7 +402,7 @@ def cmd_holdout(args: argparse.Namespace) -> int:
 
 
 def cmd_rescore(args: argparse.Namespace) -> int:
-    """既存の回答評価の報告の引用精度を、システムの出典を数える形で数え直す（specs/039 R21）。"""
+    """既存の回答評価の報告の Citation Precision を、システムの出典を数える形で数え直す（specs/039 R21）。"""
     from arag.eval.answer import _mean, rescore_precision
 
     root = repo_root()
@@ -413,7 +413,7 @@ def cmd_rescore(args: argparse.Namespace) -> int:
         data = json.loads(Path(p).read_text(encoding="utf-8"))
         before = data["summary"]["citation_precision"]
         xs = [rescore_precision(by_id[c["id"]], c, documents=docs) for c in data["cases"] if c["id"] in by_id]
-        print(f"{p}: 引用精度 {before:.3f} → {_mean(xs) or 0:.3f}（{len(xs)} 題）")
+        print(f"{p}: Citation Precision {before:.3f} → {_mean(xs) or 0:.3f}（{len(xs)} 題）")
     return 0
 
 
@@ -438,7 +438,7 @@ def cmd_rubric_sample(args: argparse.Namespace) -> int:
 
 
 def file_judge(table: dict[tuple[str, str], list[str]], by_query: dict[str, str], stem: str) -> "RubricJudge":
-    """判定の表（--verdicts）を評価者の形にする（報告の名前と題で引く）。"""
+    """判定の表（--verdicts）を judge の形にする（報告の名前と題で引く）。"""
 
     async def judge(query: str, answer: str, items: list[Any]) -> list[str]:
         key = (stem, by_query[query])
@@ -475,7 +475,7 @@ async def cmd_rubric_score(args: argparse.Namespace, settings: Settings) -> int:
             (m for m in ModelCatalog.from_raw(settings.chat_models).models if m.id == args.judge), None
         )
         if spec is None:
-            print(f"評価者 {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
+            print(f"judge {args.judge} は ARAG_CHAT_MODELS にありません", file=sys.stderr)
             return 2
         model_judge = make_rubric_judge(spec.build())
     by_query = {c.query: c.id for c in by_id.values()}
@@ -517,19 +517,19 @@ def cmd_rubric_agree(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="arag.eval")
     sub = p.add_subparsers(dest="cmd", required=True)
-    i = sub.add_parser("ingest", help="題集の文書を評価用 KB に入庫する")
+    i = sub.add_parser("ingest", help="eval set の文書を評価用 KB に ingest する")
     i.add_argument("--suite", required=True)
     i.add_argument("--api", default=DEV_API_URL)
     i.add_argument("--batch", type=int, default=20)
     i.add_argument("--timeout", type=float, default=7200)
     i.add_argument(
         "--kb-tag",
-        help="入れ直した別の KB「評価: <題集>（札）」を使う（ingest は札を付けて解析し直す。specs/041 R19a）",
+        help="入れ直した別の KB「評価: <eval set>（札）」を使う（札を付けて解析し直す。specs/041 R19a）",
     )
     x = sub.add_parser("index", help="variant 用の別コレクションを作る")
     x.add_argument("--suite", required=True)
     x.add_argument("--variant", nargs="+", required=True)
-    r = sub.add_parser("run", help="題集を実行して指標と比較表を出す")
+    r = sub.add_parser("run", help="eval set を実行して指標と比較表を出す")
     r.add_argument("--suite", required=True)
     r.add_argument("--variant", nargs="+", default=["default"])
     r.add_argument("--candidate-k", type=int, default=50)
@@ -538,15 +538,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out")
     pr = sub.add_parser("prepare", help="公開データセットを取得して golden を作る")
     pr.add_argument("--suite", required=True)
-    a = sub.add_parser("answer", help="題集を実際のエージェントで解かせて回答を評価する")
+    a = sub.add_parser("answer", help="eval set を実際のエージェントで解かせて回答を評価する")
     a.add_argument("--suite", required=True)
     a.add_argument("--api", default=DEV_API_URL)
     a.add_argument("--model", help="ARAG_CHAT_MODELS の id（省略で既定）")
     a.add_argument(
         "--kb-tag",
-        help="入れ直した別の KB「評価: <題集>（札）」を使う（ingest は札を付けて解析し直す。specs/041 R19a）",
+        help="入れ直した別の KB「評価: <eval set>（札）」を使う（札を付けて解析し直す。specs/041 R19a）",
     )
-    a.add_argument("--judge", help="忠実度の評価者（ARAG_CHAT_MODELS の id）。省略で忠実度は出さない")
+    a.add_argument("--judge", help="Faithfulness の judge（ARAG_CHAT_MODELS の id）。省略で出さない")
     a.add_argument("--only", nargs="+", help="題 id で絞る")
     a.add_argument(
         "--mock-url", default="http://127.0.0.1:8201", help="模擬の社内システム（障害の注入の口。specs/032）"
@@ -580,20 +580,20 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--n", type=int, default=5)
     rv.add_argument("--seed", type=int, default=0)
     rsc = sub.add_parser(
-        "rubric-score", help="保存した回答評価に rubric の判定を入れ直す（評価者を後から替える。039）"
+        "rubric-score", help="保存した回答評価に rubric の判定を入れ直す（judge を後から替える。039）"
     )
     rsc.add_argument("--suite", required=True)
     rsc.add_argument(
-        "--judge", required=True, help="評価者（ARAG_CHAT_MODELS の id。--verdicts のときは記録に残す名前）"
+        "--judge", required=True, help="judge（ARAG_CHAT_MODELS の id。--verdicts のときは記録に残す名前）"
     )
     rsc.add_argument(
         "--verdicts",
-        help="判定を書いた yaml（[{report, id, verdicts, reasons}]）。評価者モデルを呼ばずにこれを使う",
+        help="判定を書いた yaml（[{report, id, verdicts, reasons}]）。judge モデルを呼ばずにこれを使う",
     )
     rsc.add_argument("report", nargs="+", help="answer の json（__r<k> なら平均の報告も作り直す）")
-    ra = sub.add_parser("rubric-agree", help="人が埋めた yaml と評価者の判定の一致率を出す（039 R18）")
+    ra = sub.add_parser("rubric-agree", help="人が埋めた yaml と judge の判定の一致率を出す（039 R18）")
     ra.add_argument("labels")
-    rs = sub.add_parser("rescore", help="既存の回答評価の引用精度を数え直す（システムの出典を当たりに）")
+    rs = sub.add_parser("rescore", help="Citation Precision を数え直す（システムの出典も当たり）")
     rs.add_argument("--suite", required=True)
     rs.add_argument("report", nargs="+")
     args = p.parse_args(argv)

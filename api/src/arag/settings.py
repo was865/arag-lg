@@ -17,12 +17,12 @@ class Settings(BaseSettings):
     tei_embed_url: str = ""
     tei_rerank_url: str = ""
     # --- 推論の部品（specs/016-inference-modules）---
-    # 埋め込み: tei（自前）か openai（OpenAI 互換 /embeddings）。URL 未設定なら tei_embed_url を使う
+    # embedding: tei（自前）か openai（OpenAI 互換 /embeddings）。URL 未設定なら tei_embed_url を使う
     embed_provider: Literal["tei", "openai"] = "tei"
     embed_url: str = ""
     embed_api_key: SecretStr = SecretStr("")
     embed_dimensions: int = 0  # 0 はモデルの既定（API が対応するときだけ送る）
-    # 並べ替え: tei（自前）か cohere（Cohere 互換 /rerank）。URL 未設定なら tei_rerank_url を使う
+    # rerank: tei（自前）か cohere（Cohere 互換 /rerank）。URL 未設定なら tei_rerank_url を使う
     rerank_provider: Literal["tei", "cohere"] = "tei"
     rerank_url: str = ""
     rerank_api_key: SecretStr = SecretStr("")
@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # 評価の再現用に「今日」を固定する（YYYY-MM-DD、specs/043）。空なら実際の日付。ふだんは空のまま
     today: str = ""
 
-    # --- P1 入庫（specs/003-ingestion/design.md §6）---
+    # --- P1 ingest（specs/003-ingestion/design.md §6）---
     # dev: X-Dev-User-Id / X-Dev-Role ヘッダで利用者を指定（開発・評価用）
     # jwt: Better Auth の JWT を JWKS で検証する（specs/006-auth）
     auth_mode: Literal["dev", "jwt"] = "dev"
