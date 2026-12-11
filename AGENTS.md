@@ -41,7 +41,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 ## 動かして確かめる（docker compose）
 
 - compose のサービス: `api`（:8100、HTTP を受けるだけ）・`runner`（エージェントの実行）・`worker`（ingest）・`web`（:3100）・postgres・qdrant・redis・mailpit（:8025、確認メール）。評価用に `mock-systems`（`--profile mock`、:8201〜8204、模擬の社内システム）。
-- **ふだんは開発構成**（`compose.override.yaml`。素の `docker compose` が自動で読む）。ソースを容器に載せ、保存すると反映する: `web` は `next dev`、`api` は `--reload`、`runner`（エージェントの実行）・`worker`（ingest）は watchfiles で再起動（実行中の回答・ingest は切れる）。作り直し（`--build`）は依存を変えたときだけ。依存を変えたら `make up`（node_modules を作り直す）。
+- **ふだんは開発構成**（`compose.override.yaml`。素の `docker compose` が自動で読む）。ソースを容器に載せ、保存すると反映する: `web` は `next dev`、`api` は `--reload`、`runner`（エージェントの実行）・`worker`（ingest）は watchfiles で再起動（実行中の回答・ingest は切れる）。作り直し（`--build`）は依存を変えたときだけ。依存を変えたら `make up`（node_modules を作り直す。前の無名のボリュームは `make up`・`make down` が消す）。素の `docker compose up --renew-anon-volumes` は前のものを残すので、使ったら `docker volume prune -f`（無名のものだけ）。
 - **本番の構成で確かめる**ときは `make up-prod`（`docker compose -f compose.yaml`。上書きを読まない）。build の失敗・表示の差・速さは開発構成では分からない。画面の大きな変更は push 前に一度ここで見る。CI の compose スモークもこの構成。戻すときは `make up`。
 - 実際の質問は **3100**（compose の `web`）で確かめる。プロキシ（`web/src/lib/api/proxy.ts`）が送信元を 3100 に限るので、ホストで別に開いた開発サーバ（3200 など）からは質問を送れない。
 - 推論（embedding・rerank・解析・会話のモデル）は local-inference で動かす（`.env.example` の [D]）。同じ名前の口が Mac と GPU 機の両方にあり（GPU 機の会話のモデルだけは引擎 seppia・重み UD-IQ4_XS で Mac と違う。`docs/operations.md` の 2.2）、容器からは名前 `inference`（`:8090`・解析は `:5001`）で指す。向き先は `make infer`（見る）・`make infer-mac`・`make infer-win`（`.env` の `ARAG_INFERENCE_IP` を替えて容器を作り直す。回答・ingest の途中では切り替えない）。手順は `docs/operations.md` の 2.1（`specs/047`）。Mac では TEI を動かさない（CPU イメージが amd64 のみ）。
