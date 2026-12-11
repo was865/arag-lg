@@ -1,6 +1,5 @@
 """社内システム（MCP）のツールをエージェントが使う流れ（偽モデル。specs/032 R12〜R25）。"""
 
-import re
 import uuid
 from typing import Any
 
@@ -87,7 +86,8 @@ async def test_calls_system_and_cites_it_with_time() -> None:
     step = steps_of(custom, t.agent_name)[-1]
     assert step["label"] == "社内システム: ERP（資材・購買）"
     # 終わったら件数と所要時間（specs/033 R18）。問い合わせ中はツールと引数
-    assert re.fullmatch(r"ERP（資材・購買）・1 行・\d+\.\d 秒", step["summary"])
+    # 時間はステップの ms に記録する。要約に秒を重ねない（画面で 18 ms と 0.0 秒が並んでいた）
+    assert step["summary"] == "ERP（資材・購買）・1 行"
     started = next(s for s in steps_of(custom, t.agent_name) if s["status"] == "running")
     assert started["summary"] == "ERP（資材・購買） に問い合わせ中: get_stock part=P-1042"
     assert step["output"]["columns"] == ["部品番号", "現在庫", "発注点"]

@@ -896,12 +896,10 @@ class StepMiddleware(AgentMiddleware[Any, RunContext]):
             output.update(rec or {})
             # モデルに渡した文をそのまま（specs/036 R8。社内システムの結果は max_chars までなので切らない）
             output["result"] = text
-            secs = (time.perf_counter() - clock.t0) or 0.0
-            summary = (
-                f"{rec['system']}・{rec['total']} 行・{secs:.1f} 秒"
-                if rec and "columns" in rec
-                else text[:120]
-            )
+            # 所要時間はステップの ms に記録して画面が出す（要約に秒を重ねない。specs/033 R18）
+            summary = text[:120]
+            if rec and "columns" in rec:
+                summary = f"{rec['system']}・{rec['total']} 行"
         if extra := ctx.tool_extras.pop(cid, None):
             # 深く調べるのツール（計画・退避・子の調査など）が記録に足す構造（specs/039 R16）
             summary = extra.pop("summary", None) or summary
