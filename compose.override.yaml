@@ -43,7 +43,7 @@ services:
     volumes:
       - ./web:/app
       # Mac の node_modules・.next を容器に見せない（容器の中の Linux 用を使う）。
-      # 依存を変えたら make up（--renew-anon-volumes で作り直す）
+      # 依存を変えたら make up（--renew-anon-volumes で作り直し、前のものは Makefile が消す）
       - /app/node_modules
       - /app/.next
     healthcheck:

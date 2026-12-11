@@ -21,8 +21,15 @@ up-infra: ## postgres / qdrant / redis だけ起動
 infer-check:
 	@$(if $(filter 0,$(INFER_CHECK)),true,python3 scripts/infer.py check)
 
+# web の容器が持つ無名のボリューム（/app/node_modules・/app/.next。compose.override.yaml）。
+# make up は依存を変えたときのために --renew-anon-volumes で作り直すが、前のものは消えずに残る（1 回 約 1.8GB）。
+# 起動・停止の前に今のものを覚えておき、終わったら消す。名前のあるボリューム（DB・索引）には触れない
+WEB_ANON = $$(id=$$(docker compose ps -aq web 2>/dev/null); [ -n "$$id" ] && docker inspect $$id --format \
+  '{{range .Mounts}}{{if and (eq .Type "volume") (or (eq .Destination "/app/node_modules") (eq .Destination "/app/.next"))}}{{.Name}} {{end}}{{end}}')
+
 up: infer-check ## 全サービスを開発構成で起動（compose.override.yaml。ソースを載せ、変えたらその場で反映）
-	docker compose up -d --build --wait --renew-anon-volumes
+	@old="$(WEB_ANON)"; docker compose up -d --build --wait --renew-anon-volumes && \
+	  { [ -z "$$old" ] || docker volume rm $$old >/dev/null 2>&1 || true; }
 
 up-prod: infer-check ## 全サービスを本番と同じ構成で起動（build した image で動かす。push 前の確認など）
 	docker compose -f compose.yaml up -d --build --wait
@@ -71,7 +78,8 @@ up-erp: ## Odoo と ERP の MCP サーバを起こし、ARag に登録する（s
 	docker compose exec api python -m arag.cli mcp-register --erp
 
 down:
-	docker compose --profile eval --profile mock --profile erp down
+	@old="$(WEB_ANON)"; docker compose --profile eval --profile mock --profile erp down && \
+	  { [ -z "$$old" ] || docker volume rm $$old >/dev/null 2>&1 || true; }
 
 infer: ## 推論（local-inference）の向き先と、Mac・GPU 機の両方の口の応答を見る（specs/047）
 	python3 scripts/infer.py status
