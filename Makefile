@@ -1,5 +1,5 @@
 # 開発用コマンド（specs/001-p0-skeleton R2）。
-.PHONY: up-mock-eval up-mock-real erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down infer infer-mac infer-win test lint gen gen-check graph graph-check licenses
+.PHONY: up-mock-eval up-mock-real erp-init sim-odoo erp-reset up-erp setup dev-api dev-web up-infra up up-prod down eval-api eval-api-down infer infer-check infer-mac infer-win test lint gen gen-check graph graph-check licenses
 
 setup: ## 依存をロックどおりに導入
 	cd api && uv sync --locked
@@ -17,10 +17,14 @@ dev-web: ## Web を開発モードで起動
 up-infra: ## postgres / qdrant / redis だけ起動
 	docker compose up -d postgres qdrant redis
 
-up: ## 全サービスを開発構成で起動（compose.override.yaml。ソースを載せ、変えたらその場で反映）
+# 起動の前に今の向き先の推論が揃っているかを確かめる（specs/047 R9。INFER_CHECK=0 で飛ばす）
+infer-check:
+	@$(if $(filter 0,$(INFER_CHECK)),true,python3 scripts/infer.py check)
+
+up: infer-check ## 全サービスを開発構成で起動（compose.override.yaml。ソースを載せ、変えたらその場で反映）
 	docker compose up -d --build --wait --renew-anon-volumes
 
-up-prod: ## 全サービスを本番と同じ構成で起動（build した image で動かす。push 前の確認など）
+up-prod: infer-check ## 全サービスを本番と同じ構成で起動（build した image で動かす。push 前の確認など）
 	docker compose -f compose.yaml up -d --build --wait
 
 up-mock: ## 模擬の社内システム（specs/032）を起動し、MCP サーバとして登録する
