@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionLabel, describeTarget, toRangeQuery } from "@/lib/admin/audit";
+import { actionLabel, describeTarget, groupByDay, resultLabel, toRangeQuery } from "@/lib/admin/audit";
 
 describe("actionLabel", () => {
   it("既知の操作は日本語、未知はそのまま", () => {
@@ -55,5 +55,19 @@ describe("LLM の操作", () => {
         detail: { label: "DeepSeek 本番", changed: [], key_rotated: true },
       }),
     ).toBe("DeepSeek 本番（キーを入れ替え）");
+  });
+});
+
+describe("監査ログの日ごとの区切りと結果（specs/051 R13）", () => {
+  it("並びを保ったまま、現地の日付が変わる所で区切る", () => {
+    const at = (d: number, h: number) => ({ ts: new Date(2026, 11, d, h).toISOString() });
+    const groups = groupByDay([at(22, 12), at(22, 1), at(10, 23)]);
+    expect(groups.map((g) => [g.label, g.rows.length])).toEqual([
+      ["2026年12月22日（火）", 2],
+      ["2026年12月10日（木）", 1],
+    ]);
+  });
+  it("結果を日本語にし、知らない値はそのまま出す", () => {
+    expect(["ok", "denied", "error", "partial"].map(resultLabel)).toEqual(["成功", "拒否", "失敗", "partial"]);
   });
 });

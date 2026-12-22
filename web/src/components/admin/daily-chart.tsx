@@ -12,6 +12,7 @@ export interface DailyPoint {
 
 const H = 200;
 const PAD = { top: 8, right: 4, bottom: 22, left: 34 };
+const LABEL_HALF = 16; // 日付の文字（12/22 など）の幅の半分
 const GAP = 2; // 積み上げの区切り（面の色の隙間）
 
 const dayFmt = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", timeZone: "UTC" });
@@ -88,7 +89,14 @@ export function DailyChart({ data }: { data: DailyPoint[] }) {
                   />
                 )}
                 {xTicks.has(p.date) && (
-                  <text x={cx} y={H - 6} textAnchor="middle" fontSize={10.5} fill="var(--muted)">
+                  // 端の日付は幅の狭い画面で枠の外に出るので、右端に揃える
+                  <text
+                    x={cx + LABEL_HALF > width ? width : cx}
+                    y={H - 6}
+                    textAnchor={cx + LABEL_HALF > width ? "end" : "middle"}
+                    fontSize={10.5}
+                    fill="var(--muted)"
+                  >
                     {dayFmt.format(d(p.date))}
                   </text>
                 )}
@@ -128,7 +136,7 @@ export function DailyChart({ data }: { data: DailyPoint[] }) {
           <Row color="var(--chart-2)" label="回答なし" value={hp.no_answer} />
           <div className="mt-1 flex justify-between border-t-[0.5px] border-divider pt-1 text-muted">
             <span>合計</span>
-            <span className="font-mono text-fg">{hp.questions.toLocaleString("en-US")}</span>
+            <span className="nums text-fg">{hp.questions.toLocaleString("en-US")}</span>
           </div>
         </div>
       )}
@@ -141,7 +149,7 @@ function Row({ color, label, value }: { color: string; label: string; value: num
     <div className="flex items-center gap-2 text-fg-2">
       <span className="h-2 w-2 rounded-[2px]" style={{ background: color }} />
       <span className="flex-1">{label}</span>
-      <span className="font-mono text-fg">{value.toLocaleString("en-US")}</span>
+      <span className="nums text-fg">{value.toLocaleString("en-US")}</span>
     </div>
   );
 }

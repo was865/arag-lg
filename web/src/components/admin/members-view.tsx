@@ -4,8 +4,8 @@
 import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
 import { MemberAccessDialog } from "@/components/admin/member-access-dialog";
+import { Empty, ErrorText, listCellsClass, listHeadClass, listRowClass, Toolbar } from "@/components/ui/data-list";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Button, IconButton } from "@/components/ui/button";
@@ -49,7 +49,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-const STATUS_TONE = { active: "text-muted", unverified: "text-accent", banned: "text-danger" } as const;
+const STATUS_TONE = { active: "text-muted", unverified: "font-medium text-fg", banned: "text-danger" } as const;
+const COLS = "grid-cols-[minmax(0,1fr)_130px_90px_80px_32px]";
 
 export function MembersView() {
   const push = useToast();
@@ -117,40 +118,35 @@ export function MembersView() {
   };
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] bg-bg">
-      <AdminHeader current="members">
-        {data && <span className="font-mono text-caption text-muted max-md:hidden">{data.items.length} 人</span>}
-        <Button variant="primary" size="sm"
-          onClick={() => setInviting(true)}
-        >
-          <Icon name="plus" size={13} />
-          招待
-        </Button>
-      </AdminHeader>
-
-      <div className="border-b-[0.5px] border-divider px-[18px] py-2.5 max-md:px-3">
+    <>
+      <Toolbar
+        count={data ? `${data.items.length} 人` : undefined}
+        action={
+          <Button variant="primary" onClick={() => setInviting(true)}>
+            <Icon name="plus" size={13} />
+            招待
+          </Button>
+        }
+      >
         <SearchField
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onClear={() => setQuery("")}
           placeholder="名前・メールで探す"
-          className="mx-auto max-w-[1000px]"
+          className="w-[300px] max-md:w-full"
         />
+      </Toolbar>
+      <div className={cn(listHeadClass, COLS)}>
+        <span>名前</span>
+        <span>役割</span>
+        <span>状態</span>
+        <span className="text-right">登録日</span>
+        <span />
       </div>
-
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto my-4 w-[calc(100%-36px)] max-w-[1000px] card px-3 pb-3 pt-1 shadow-e1 max-md:my-2 max-md:w-[calc(100%-16px)] max-md:px-1.5">
-          <div className="grid grid-cols-[minmax(0,1fr)_130px_80px_70px_32px] gap-3 border-b-[0.5px] border-divider px-2 py-2 eyebrow max-md:hidden">
-            <span>名前</span>
-            <span>役割</span>
-            <span>状態</span>
-            <span className="text-right">登録日</span>
-            <span />
-          </div>
           {data === null ? (
             <ListSkeleton />
           ) : data.items.length === 0 ? (
-            <p className="py-16 text-center text-body text-muted">条件に合うメンバーはいません</p>
+            <Empty>条件に合うメンバーはいません。</Empty>
           ) : (
             data.items.map((m) => {
               const st = memberStatus(m);
@@ -161,23 +157,25 @@ export function MembersView() {
                 <div
                   key={m.id}
                   className={cn(
-                    "grid grid-cols-[minmax(0,1fr)_130px_80px_70px_32px] items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-2",
+                    listRowClass,
+                    listCellsClass,
+                    COLS,
                     "max-md:grid-cols-[minmax(0,1fr)_auto_32px] max-md:gap-2",
                     busy === m.id && "opacity-60",
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-caption font-bold text-accent">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-divider text-caption font-semibold text-fg-2">
                       {initialsOf(m.name, m.email)}
                     </span>
                     <div className="min-w-0">
                       <div className="truncate text-body font-medium text-fg">
                         {m.name || "（名前なし）"}
-                        {me && <span className="ml-1.5 text-caption font-normal text-muted">（あなた）</span>}
+                        {me && <span className="ml-2 text-caption font-normal text-muted">あなた</span>}
                       </div>
                       <div className="truncate text-caption text-muted">
                         {m.email}
-                        <span className={cn("hidden max-md:inline", STATUS_TONE[st])}> · {STATUS_LABEL[st]}</span>
+                        <span className={cn("ml-2 hidden max-md:inline", STATUS_TONE[st])}>{STATUS_LABEL[st]}</span>
                       </div>
                     </div>
                   </div>
@@ -203,7 +201,7 @@ export function MembersView() {
                     )}
                   </div>
                   <span className={cn("text-footnote max-md:hidden", STATUS_TONE[st])}>{STATUS_LABEL[st]}</span>
-                  <span className="text-right font-mono text-caption text-muted max-md:hidden">{formatDate(m.createdAt)}</span>
+                  <span className="nums text-right text-footnote text-muted max-md:hidden">{formatDate(m.createdAt)}</span>
                   <MemberMenu
                     disabled={busy === m.id}
                     canBan={canBan}
@@ -218,11 +216,6 @@ export function MembersView() {
               );
             })
           )}
-          <p className="m-0 mt-4 px-2 text-caption leading-[1.6] text-muted">
-            管理者はメンバーの招待・停止ができます。管理者の追加・変更は owner だけが行えます。
-          </p>
-        </div>
-      </div>
       <AnimatePresence>
       {inviting && actor && (
         <InviteDialog
@@ -245,7 +238,7 @@ export function MembersView() {
       )}
       </AnimatePresence>
       {dialog}
-    </div>
+    </>
   );
 }
 
@@ -350,7 +343,7 @@ function InviteDialog({
                 {canInviteAdmin && <option value="admin">管理者</option>}
               </Select>
             </Field>
-            {error && <p className="m-0 text-footnote text-danger">{error}</p>}
+            {error && <ErrorText className="py-0">{error}</ErrorText>}
           </DialogBody>
           <DialogFooter>
             <Button onClick={onClose}>キャンセル</Button>

@@ -113,3 +113,20 @@ export function toRangeQuery(from: string, to: string): { from?: string; to?: st
   };
   return { from: from ? day(from) : undefined, to: to ? day(to, 1) : undefined };
 }
+
+const RESULT_LABEL: Record<string, string> = { ok: "成功", denied: "拒否", error: "失敗" };
+export const resultLabel = (r: string) => RESULT_LABEL[r] ?? r;
+
+const dayFmt = new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+
+/** 新しい順の記録を、現地の日付ごとに区切る（specs/051 R13）。 */
+export function groupByDay<T extends { ts: string }>(rows: T[]): { label: string; rows: T[] }[] {
+  const out: { label: string; rows: T[] }[] = [];
+  for (const r of rows) {
+    const label = dayFmt.format(new Date(r.ts)).replace(/\((.)\)/, "（$1）");
+    const last = out.at(-1);
+    if (last?.label === label) last.rows.push(r);
+    else out.push({ label, rows: [r] });
+  }
+  return out;
+}

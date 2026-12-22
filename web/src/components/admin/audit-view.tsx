@@ -5,9 +5,9 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import createClient from "openapi-fetch";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
+import { Empty, ErrorText, listHeadClass, listRowClass, Toolbar } from "@/components/ui/data-list";
 import type { components, paths } from "@/lib/api/schema";
-import { ACTION_GROUPS, actionLabel, describeTarget, toRangeQuery } from "@/lib/admin/audit";
+import { ACTION_GROUPS, actionLabel, describeTarget, groupByDay, resultLabel, toRangeQuery } from "@/lib/admin/audit";
 import { cn } from "@/lib/utils";
 import { Input, SearchField, Select } from "@/components/ui/input";
 
@@ -43,13 +43,12 @@ async function fetchPage(f: Filters, cursor: string | null) {
 }
 
 const fmt = new Intl.DateTimeFormat("ja-JP", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
 });
+
+const COLS = "grid-cols-[72px_190px_190px_minmax(0,1fr)_44px]";
 
 export function AuditView() {
   const [filters, setFilters] = useState<Filters>({ action: "", actor: "", from: "", to: "" });
@@ -100,10 +99,8 @@ export function AuditView() {
   };
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] bg-bg">
-      <AdminHeader current="audit" />
-      <div className="border-b-[0.5px] border-divider px-[18px] py-2.5 max-md:px-3">
-        <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-2">
+    <>
+      <Toolbar>
           <Select size="md"
             aria-label="操作の種類"
             value={filters.action}
@@ -120,7 +117,7 @@ export function AuditView() {
             onChange={(e) => setActorInput(e.target.value)}
             onClear={() => setActorInput("")}
             placeholder="操作した人（メール・ID）"
-            className="min-w-[200px] flex-1"
+            className="w-[260px] max-md:w-full"
           />
           <Input
             size="md"
@@ -139,71 +136,71 @@ export function AuditView() {
             onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))}
             className="w-auto"
           />
-        </div>
+      </Toolbar>
+      <div className={cn(listHeadClass, COLS)}>
+        <span>時刻</span>
+        <span>操作</span>
+        <span>操作した人</span>
+        <span>対象</span>
+        <span>結果</span>
       </div>
-
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto my-4 w-[calc(100%-36px)] max-w-[1100px] card px-3 pb-3 pt-1 shadow-e1 max-md:my-2 max-md:w-[calc(100%-16px)] max-md:px-1.5">
-          <div className="grid grid-cols-[150px_200px_170px_minmax(0,1fr)_60px] gap-3 border-b-[0.5px] border-divider px-2 py-2 eyebrow max-md:hidden">
-            <span>日時</span>
-            <span>操作した人</span>
-            <span>操作</span>
-            <span>対象</span>
-            <span>結果</span>
-          </div>
-          {error && <p className="px-2 py-3 text-footnote text-danger">{error}</p>}
+          {error && <ErrorText>{error}</ErrorText>}
           {rows === null ? (
             <ListSkeleton />
           ) : rows.length === 0 && !error ? (
-            <p className="py-16 text-center text-body text-muted">条件に合う記録はありません</p>
+            <Empty>条件に合う記録はありません。</Empty>
           ) : (
-            rows.map((r) => (
-              <div key={r.id} className="rounded-control hover:bg-surface-2">
-                <button
-                  onClick={() => setOpen((x) => (x === r.id ? null : r.id))}
-                  aria-expanded={open === r.id}
-                  className="grid w-full grid-cols-[150px_200px_170px_minmax(0,1fr)_60px] items-center gap-3 px-2 py-2 text-left text-footnote max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-1"
-                >
-                  <span className="font-mono text-caption text-muted max-md:order-2">{fmt.format(new Date(r.ts))}</span>
-                  <span className="truncate text-fg-2 max-md:order-3 max-md:col-span-2 max-md:text-caption">
-                    {r.actor_email ?? r.actor_id ?? "システム"}
-                  </span>
-                  <span className="truncate font-medium text-fg max-md:order-1">{actionLabel(r.action)}</span>
-                  <span className="truncate text-fg-2 max-md:order-4 max-md:col-span-2 max-md:text-caption">
-                    {describeTarget(r)}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-caption max-md:hidden",
-                      r.result === "ok" ? "text-muted" : "text-danger",
+            groupByDay(rows).map((g) => (
+              <section key={g.label} aria-label={g.label}>
+                <h2 className="nums sticky top-0 z-10 m-0 border-b-[0.5px] border-divider bg-bg px-2 pb-2 pt-5 text-footnote font-semibold text-fg">{g.label}</h2>
+                {g.rows.map((r) => (
+                  <div key={r.id} className={listRowClass}>
+                    <button
+                      onClick={() => setOpen((x) => (x === r.id ? null : r.id))}
+                      aria-expanded={open === r.id}
+                      className={cn(
+                        COLS,
+                        "grid w-full items-center gap-4 border-0 bg-transparent px-0 py-2.5 text-left text-footnote max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-0.5",
+                      )}
+                    >
+                      <span className="nums text-muted max-md:order-2">{fmt.format(new Date(r.ts))}</span>
+                      <span className="truncate font-medium text-fg max-md:order-1">
+                        {actionLabel(r.action)}
+                        {r.result !== "ok" && <span className="ml-2 font-normal text-danger md:hidden">{resultLabel(r.result)}</span>}
+                      </span>
+                      <span className="truncate text-fg-2 max-md:order-3 max-md:col-span-2 max-md:text-caption">
+                        {r.actor_email ?? r.actor_id ?? "システム"}
+                      </span>
+                      <span className="truncate text-muted max-md:order-4 max-md:col-span-2 max-md:text-caption">{describeTarget(r)}</span>
+                      <span className={cn("max-md:hidden", r.result === "ok" ? "text-muted" : "font-medium text-danger")}>
+                        {resultLabel(r.result)}
+                      </span>
+                    </button>
+                    {open === r.id && (
+                      <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 pb-4 pl-[88px] pt-1 text-caption max-md:pl-0">
+                        {(
+                          [
+                            ["操作", r.action],
+                            ["操作した人の ID", r.actor_id],
+                            ["対象", [r.resource_type, r.resource_id].filter(Boolean).join(" ")],
+                            ["IP", r.ip],
+                            ["詳細", r.detail ? JSON.stringify(r.detail) : null],
+                          ] as const
+                        ).map(([k, v]) => (
+                          <div key={k} className="contents">
+                            <dt className="text-muted">{k}</dt>
+                            <dd className="m-0 break-all font-mono text-fg-2">{v || "—"}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     )}
-                  >
-                    {r.result === "ok" ? "成功" : r.result === "denied" ? "拒否" : r.result}
-                  </span>
-                </button>
-                {open === r.id && (
-                  <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 pb-3 text-caption">
-                    {(
-                      [
-                        ["操作", r.action],
-                        ["操作した人の ID", r.actor_id],
-                        ["対象", [r.resource_type, r.resource_id].filter(Boolean).join(" ")],
-                        ["IP", r.ip],
-                        ["詳細", r.detail ? JSON.stringify(r.detail) : null],
-                      ] as const
-                    ).map(([k, v]) => (
-                      <div key={k} className="contents">
-                        <dt className="text-muted">{k}</dt>
-                        <dd className="m-0 break-all font-mono text-fg-2">{v || "—"}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
+                  </div>
+                ))}
+              </section>
             ))
           )}
           {cursor && (
-            <div className="flex justify-center pt-3">
+            <div className="flex justify-center pt-5">
               <Button variant="secondary" size="sm"
                 onClick={() => void more()}
                 disabled={loadingMore}
@@ -212,8 +209,6 @@ export function AuditView() {
               </Button>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

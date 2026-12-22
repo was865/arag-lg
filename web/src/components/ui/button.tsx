@@ -34,7 +34,11 @@ export const buttonVariants = cva(
         "icon-sm": "h-6 w-6 rounded-control text-muted hover:text-fg",
       },
     },
-    compoundVariants: [{ variant: "plain", className: "h-auto px-0" }],
+    compoundVariants: [
+      { variant: "plain", className: "h-auto px-0" },
+      // size の text-muted が後から勝つので、墨の地と対の色に戻す（ダークでも見えるように白を書かない）
+      { variant: "primary", size: ["icon", "icon-sm"], className: "text-bg hover:text-bg" },
+    ],
     defaultVariants: { variant: "secondary", size: "md" },
   },
 );

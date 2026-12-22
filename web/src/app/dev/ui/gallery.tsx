@@ -9,6 +9,8 @@ import { SettingsModal } from "@/components/settings/settings-modal";
 import { Button, ICON, IconButton } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Popover, PopoverContent, PopoverOption, PopoverTrigger } from "@/components/ui/popover";
+import { Empty, ErrorText, listCellsClass, listHeadClass, listRowClass, Notice, Toolbar } from "@/components/ui/data-list";
+import { StateDot } from "@/components/ui/state-dot";
 import { ListField, ListGroup, ListItem } from "@/components/ui/list";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
@@ -532,6 +534,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
       <Block title="深く調べる（入力欄の切り替え・実行中の計画と予算・順番待ち・勧め。specs/039）">
         <DeepSamples />
       </Block>
+      <Block title="列のある一覧（管理コンソール・ライブラリ。道具の行・列見出し・行・空・失敗・知らせ。specs/051）">
+        <DataListSample />
+      </Block>
       <Block title="グループ化した一覧">
         <ListGroup title="ナレッジベース" footer="閲覧できるメンバーだけが検索結果に出ます。">
           <ListField label="公開範囲" hint="このナレッジベースを閲覧できる人">
@@ -556,6 +561,52 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </ListGroup>
       </Block>
     </section>
+  );
+}
+
+const SAMPLE_COLS = "grid-cols-[minmax(0,1fr)_110px_72px_38px]";
+const SAMPLE_ROWS = [
+  { name: "ERP（資材・購買）", state: "ok", label: "応答あり", count: 4 },
+  { name: "保全システム", state: "slow", label: "遅い", count: 3 },
+  { name: "社員名簿", state: "down", label: "停止", count: 1 },
+] as const;
+
+function DataListSample() {
+  return (
+    <div>
+      <Toolbar
+        count="3 件"
+        action={
+          <Button variant="primary" size="md">
+            <Icon name="plus" size={ICON.sm} />
+            登録
+          </Button>
+        }
+      >
+        <SearchField placeholder="名前で探す" className="w-[180px]" />
+        <IconButton variant="primary" label="追加" icon="plus" />
+      </Toolbar>
+      <div className={cn(listHeadClass, SAMPLE_COLS)}>
+        <span>システム</span>
+        <span>接続</span>
+        <span className="text-right">ツール</span>
+        <span>使う</span>
+      </div>
+      {SAMPLE_ROWS.map((r) => (
+        <div key={r.name} className={cn(listRowClass, listCellsClass, SAMPLE_COLS)}>
+          <span className="truncate text-body font-medium">{r.name}</span>
+          <span className="flex items-center gap-2 text-footnote">
+            <StateDot state={r.state} />
+            {r.label}
+          </span>
+          <span className="nums text-right text-footnote text-muted">{r.count}</span>
+          <Switch label={`${r.name} を使う`} checked onChange={() => {}} />
+        </div>
+      ))}
+      <Empty>条件に合うものはありません。</Empty>
+      <ErrorText>読み込めませんでした。</ErrorText>
+      <Notice title="暗号化の鍵がありません">鍵を設定するまで、キーは保存できません。</Notice>
+    </div>
   );
 }
 

@@ -258,7 +258,7 @@ function AgentRow({
           onChange={(e) => set(f.key, Number(e.target.value))}
           className="w-[150px] accent-[var(--accent)] max-md:w-[120px]"
         />
-        <span className="w-9 text-right font-mono text-footnote text-fg">
+        <span className="w-9 text-right nums text-footnote text-fg">
           {f.key === "per_document" && v === 0 ? "∞" : v.toFixed(decimals)}
         </span>
       </div>

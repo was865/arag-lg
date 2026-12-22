@@ -117,7 +117,7 @@ export function LibraryOverview({
                 <li key={f.label} className="inline-flex items-center gap-1.5" title={formatBytes(f.bytes)}>
                   <span className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: f.color }} aria-hidden />
                   {f.label}
-                  <span className="nums font-mono text-fg-2">{f.documents.toLocaleString("ja-JP")}</span>
+                  <span className="nums text-fg-2">{f.documents.toLocaleString("ja-JP")}</span>
                 </li>
               ))}
             </ul>
@@ -215,7 +215,7 @@ function DocList({ items, onOpen }: { items: { doc: DocumentOut; aside: string }
           >
             <Icon name="doc" size={12} className="shrink-0 text-muted" />
             <span className="min-w-0 flex-1 truncate text-fg-2" title={doc.filename}>{doc.filename}</span>
-            <span className="shrink-0 font-mono text-caption text-muted">{aside}</span>
+            <span className="shrink-0 nums text-caption text-muted">{aside}</span>
           </button>
         </li>
       ))}

@@ -226,7 +226,7 @@ function PageNav({
     <>
       <div className="inline-flex items-center gap-0.5">
         <IconButton label={t.inspect.prevPage} icon="chevronLeft" disabled={prev == null} onClick={() => onGoto(prev)} />
-        <span className="min-w-[64px] text-center font-mono text-footnote text-fg-2" aria-live="polite">
+        <span className="min-w-[64px] text-center nums text-footnote text-fg-2" aria-live="polite">
           {page} / {pages.length}
         </span>
         <IconButton label={t.inspect.nextPage} icon="chevronRight" disabled={next == null} onClick={() => onGoto(next)} />
@@ -325,7 +325,7 @@ function ReportSummary({
         {stats.map(([label, n]) => (
           <div key={label} className="min-w-0">
             <dt className="text-mini text-muted-2">{label}</dt>
-            <dd className="m-0 font-mono text-footnote text-fg">{n.toLocaleString("ja-JP")}</dd>
+            <dd className="m-0 nums text-footnote text-fg">{n.toLocaleString("ja-JP")}</dd>
           </div>
         ))}
       </dl>
@@ -359,7 +359,7 @@ function WarningRow({
     <>
       <Badge tone={w.severity === "warn" ? "danger" : "neutral"}>{warningLabel(w.code)}</Badge>
       <span className="min-w-0 flex-1 text-caption leading-[1.5] text-fg-2">{w.message}</span>
-      {w.page != null && <span className="shrink-0 font-mono text-mini text-muted-2">p.{w.page}</span>}
+      {w.page != null && <span className="shrink-0 nums text-mini text-muted-2">p.{w.page}</span>}
     </>
   );
   const cls = cn("flex w-full items-start gap-2 rounded-control px-2.5 py-1.5 text-left", current && "bg-divider");
@@ -458,7 +458,7 @@ function ChunkRow({
     >
       <button onClick={onPick} aria-expanded={selected} className="block w-full rounded-card px-2.5 py-2 text-left outline-none">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="nums shrink-0 font-mono text-mini text-muted-2">#{chunkNo(c)}</span>
+          <span className="nums shrink-0 text-mini text-muted-2">#{chunkNo(c)}</span>
           <Badge>{BLOCK_LABEL[c.block_type] ?? c.block_type}</Badge>
           <span className="min-w-0 flex-1 truncate text-mini text-muted" title={headingCrumb(c.heading_path)}>
             {headingCrumb(c.heading_path) || t.viewer.untitledSection}
@@ -468,7 +468,7 @@ function ChunkRow({
               {t.inspect.noBox}
             </span>
           )}
-          {pages && <span className="nums shrink-0 font-mono text-mini text-muted-2">{pages}</span>}
+          {pages && <span className="nums shrink-0 text-mini text-muted-2">{pages}</span>}
         </span>
         {!selected && <span className="mt-1.5 line-clamp-3 text-caption leading-[1.6] text-fg-2 [overflow-wrap:anywhere]">{c.text}</span>}
       </button>

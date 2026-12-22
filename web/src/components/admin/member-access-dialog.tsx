@@ -3,6 +3,9 @@
 /** あるメンバーが閲覧できる共有ナレッジベースと、その理由（specs/024 R13）。 */
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Empty, ErrorText } from "@/components/ui/data-list";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { useDepartments } from "@/hooks/use-departments";
 import { accessApi, type UserKbAccess } from "@/lib/access/api";
@@ -37,13 +40,11 @@ export function MemberAccessDialog({ userId, name, onClose }: { userId: string; 
       >
         <DialogBody className="px-3">
           {error ? (
-            <p className="m-0 rounded-control bg-danger-soft px-3 py-2 text-footnote text-danger">{error}</p>
+            <ErrorText className="px-2">{error}</ErrorText>
           ) : rows === null ? (
-            <div className="grid h-24 place-items-center">
-              <span className="h-5 w-5 animate-[ar-spin_0.8s_linear_infinite] rounded-full border-2 border-divider-strong border-t-accent" />
-            </div>
+            <ListSkeleton rows={3} />
           ) : rows.length === 0 ? (
-            <p className="py-10 text-center text-footnote text-muted">閲覧できる共有ナレッジベースはありません</p>
+            <Empty>閲覧できる共有ナレッジベースはありません。</Empty>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {rows.map((r) => (
@@ -59,9 +60,7 @@ export function MemberAccessDialog({ userId, name, onClose }: { userId: string; 
                       ))}
                     </ul>
                   </div>
-                  <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-caption font-medium text-fg-2">
-                    {ROLE_LABEL[r.role]}
-                  </span>
+                  <Badge>{ROLE_LABEL[r.role]}</Badge>
                 </li>
               ))}
             </ul>

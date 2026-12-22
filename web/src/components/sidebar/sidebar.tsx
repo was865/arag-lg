@@ -403,7 +403,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
       {archived && (
         <Badge tone="outline">{t.sidebar.kbArchivedBadge}</Badge>
       )}
-      {count != null && <LiveNumber value={count} className="shrink-0 font-mono text-mini text-muted" />}
+      {count != null && <LiveNumber value={count} className="shrink-0 nums text-mini text-muted" />}
     </button>
   );
 }

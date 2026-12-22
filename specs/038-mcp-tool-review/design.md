@@ -39,7 +39,7 @@ definition_hash(name, description, input_schema, read_only) =
 
 ## 画面（`web/src/components/admin/`）
 
-- `/admin/systems`（`systems-view.tsx`）: 上に `Segmented` で「システム / ツール」。行に「審査待ち N」。「ツール」の操作は一覧（`?server=`）へ移る。
+- `/admin/systems`（`systems-view.tsx`）: 「システム / ツール」の切り替えは見出しのタブ（specs/051）。行に「審査待ち N」。「ツール」の操作は一覧（`?server=`）へ移る。
 - `/admin/systems/tools`（`mcp-tools-view.tsx`）: 表と絞り込み。
 - `/admin/systems/tools/[server]/[tool]`（`mcp-tool-detail.tsx`）: 詳細・差分・審査。
 - 差分は `web/src/lib/admin/line-diff.ts`（LCS の行の差分。純関数・テスト）。入力の項目は `web/src/lib/admin/schema-params.ts`。

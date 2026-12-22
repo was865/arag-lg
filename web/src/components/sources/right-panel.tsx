@@ -130,7 +130,7 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
               <path d="M6 6h4M6 8.5h4M6 11h2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
             </svg>
             <span>{t.sources.panelTitle}</span>
-            <Badge className="font-mono font-normal">{sources.length}</Badge>
+            <Badge className="nums font-normal">{sources.length}</Badge>
           </div>
           <div className="flex gap-0.5">
             {!isSystem && (
@@ -280,7 +280,7 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
         )}
         <div className="flex-1 max-md:hidden" />
         {typeof active.score === "number" && (
-          <span className="font-mono text-caption text-muted max-md:ml-auto">
+          <span className="nums text-caption text-muted max-md:ml-auto">
             {t.sources.relevance} <strong className="text-accent">{active.score.toFixed(2)}</strong>
           </span>
         )}

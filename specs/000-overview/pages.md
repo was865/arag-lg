@@ -15,7 +15,7 @@ UI 仕様の基準: Design System（https://claude.ai/artifact/QaGvknVyaiM1TwBwA
 | `/reset-password?token=` | パスワード再設定 | MVP | 同じ | Better Auth のトークン形式に合わせる |
 | `/verify-email?token=` | メール検証の結果 | MVP | 同じ | 同上 |
 | `/admin` | 管理: 概要 | P5 | 同じ | |
-| `/admin/analytics` ・ `/admin/analytics/threads/[id]` | 管理: 分析・診断ドリルダウン | P5 | 同じ | |
+| `/admin`（概要。specs/051。`/admin/analytics` はここへ移す） ・ `/admin/analytics` ・ `/admin/analytics/threads/[id]` | 管理: 分析・診断ドリルダウン | P5 | 同じ | |
 | `/admin/members` | 管理: メンバー | P5 | 同じ | |
 | `/admin/kbs` ・ `/admin/kbs/[id]` | 管理: KB 一覧・詳細 | P5 | 同じ | |
 | `/admin/trash` | 管理: 全社ごみ箱 | P5 | 同じ | |

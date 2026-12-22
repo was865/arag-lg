@@ -82,7 +82,7 @@ function AttachmentChip({ file, onRemove, onRetry }: { file: StagedFile; onRemov
         <div className="truncate text-footnote font-semibold text-fg" title={file.name}>
           {file.name}
         </div>
-        <div className="mt-0.5 flex items-center gap-[5px] font-mono text-mini text-muted">
+        <div className="mt-0.5 flex items-center gap-[5px] nums text-mini text-muted">
           {file.status === "uploading" && (
             <>
               <Spinner size="xs" />
@@ -193,7 +193,7 @@ export function UserAttachments({ files }: { files: StagedFile[] }) {
                 <Icon name={meta.iconName} size={12} />
               </span>
               <span className="font-semibold text-fg-2">{f.name}</span>
-              <span className="font-mono text-mini text-muted">
+              <span className="nums text-mini text-muted">
                 {meta.label}
                 {/* size=0 表示未知（能力包旧存档只有元信息），不显示误导性的 0 B */}
                 {f.size > 0 ? ` · ${formatFileSize(f.size)}` : ""}
@@ -279,7 +279,7 @@ function QueueGroup({ folder, files, onRemove, onRetry }: {
       >
         <Icon name="folder" size={13} />
         <span className="min-w-0 flex-1 truncate text-footnote font-semibold text-fg" title={folder}>{folder}</span>
-        <span className="shrink-0 font-mono text-mini text-muted">
+        <span className="shrink-0 nums text-mini text-muted">
           {interpolate(t.uploads.groupDone, { done, target })}
           {failed ? ` · ${interpolate(t.uploads.groupFailed, { n: failed })}` : ""}
           {skipped ? ` · ${interpolate(t.uploads.groupSkipped, { n: skipped })}` : ""}
@@ -314,7 +314,7 @@ export function DocumentsUploadQueue({ files, onRemove, onRetry, onClear }: {
     <div className="flex min-h-0 max-h-[50vh] flex-col border-b-[0.5px] border-divider bg-surface-2 max-md:max-h-[55vh]">
       <div className="flex items-center gap-2 px-3 py-2">
         <span className="eyebrow">{t.uploads.queueHeader}</span>
-        <span className="font-mono text-mini text-muted">
+        <span className="nums text-mini text-muted">
           {interpolate(t.uploads.queueProgress, { done, target })}
           {skipped ? ` · ${interpolate(t.uploads.queueSkipped, { n: skipped })}` : ""}
         </span>

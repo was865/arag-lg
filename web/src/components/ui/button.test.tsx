@@ -43,3 +43,12 @@ describe("IconButton", () => {
     expect(html).not.toContain("title=");
   });
 });
+
+describe("IconButton の primary", () => {
+  it("墨の地と対の文字色にする（白を直接書かない。ダークでは地が明るくなる）", () => {
+    const html = renderToStaticMarkup(<IconButton variant="primary" label="追加" icon="plus" />);
+    expect(html).toContain("text-bg");
+    expect(html).not.toContain("text-muted");
+    expect(html).not.toContain("text-white");
+  });
+});

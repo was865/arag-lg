@@ -3,6 +3,8 @@
 /** 文書ビューア（specs/007-document-viewer）。ライブラリの上に重ねて、解析結果（章ごとの整形表示・目次）と原本を読む。
  * - 章は 50 件ずつ読み、末尾が見えたら続きを読む（R4）。目次から未読の章へ飛ぶときはそこまで読み足す。
  * - 「この文書に質問」で検索範囲をこの文書に絞ってチャットへ戻る（R9）。 */
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileTile } from "@/components/ui/file-tile";
 import { m } from "motion/react";
@@ -310,7 +312,7 @@ function ParsedPane({
             )}
           >
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{headingOf(s.heading_path) || t.viewer.untitledSection}</span>
-            {s.page_start != null && <span className="shrink-0 font-mono text-mini text-muted-2">p.{s.page_start}</span>}
+            {s.page_start != null && <span className="shrink-0 nums text-mini text-muted-2">p.{s.page_start}</span>}
           </button>
         ))
       )}
@@ -353,7 +355,7 @@ function ParsedPane({
             </div>
           ) : !done ? (
             <div ref={sentinelRef} className="grid h-20 place-items-center">
-              <span className="h-5 w-5 animate-[ar-spin_0.8s_linear_infinite] rounded-full border-2 border-divider-strong border-t-accent" />
+              <Spinner size="md" label={t.common.loading} />
             </div>
           ) : sections.length === 0 ? (
             <div className="py-16 text-center text-body text-muted">{t.viewer.noBody}</div>
@@ -385,7 +387,7 @@ function SectionHeading({ section: s }: { section: SectionOut }) {
             {title}
           </h3>
         )}
-        {pages && <span className="ml-auto shrink-0 font-mono text-mini text-muted-2">{pages}</span>}
+        {pages && <span className="ml-auto shrink-0 nums text-mini text-muted-2">{pages}</span>}
       </div>
     </div>
   );
@@ -448,8 +450,8 @@ function TextOriginal({ docId, kind }: { docId: string; kind: string }) {
 
   if (state === null) {
     return (
-      <div className="grid h-full place-items-center">
-        <span className="h-6 w-6 animate-[ar-spin_0.8s_linear_infinite] rounded-full border-2 border-divider-strong border-t-accent" />
+      <div className="px-8 py-6 max-md:px-4">
+        <ListSkeleton rows={6} />
       </div>
     );
   }

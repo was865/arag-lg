@@ -7,7 +7,8 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
+import { useAdminStatus } from "@/components/admin/admin-status";
+import { ErrorText, Notice } from "@/components/ui/data-list";
 import { StatusBadge } from "@/components/admin/mcp-tools-view";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Icon } from "@/components/icons";
@@ -32,44 +33,27 @@ type SideEffect = "read" | "write";
 
 export function McpToolDetail({ serverName, toolName }: { serverName: string; toolName: string }) {
   const { data, error, reload } = useMcpAdmin();
+  const { reload: reloadStatus } = useAdminStatus();
   const server = data?.servers.find((s) => s.name === serverName);
   const tool = server?.tools.find((t) => t.name === toolName);
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] bg-bg">
-      <AdminHeader current="systems" />
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-[18px] pb-12 pt-4 max-md:px-3">
-          <nav aria-label="場所" className="flex items-center gap-1 text-caption text-muted">
-            <Link href="/admin/systems" className="text-muted no-underline hover:text-fg">
-              社内システム
-            </Link>
-            <Icon name="chevronRight" size={11} />
-            <Link href="/admin/systems/tools" className="text-muted no-underline hover:text-fg">
-              ツール
-            </Link>
-            {server && (
-              <>
-                <Icon name="chevronRight" size={11} />
-                <Link
-                  href={`/admin/systems/tools?server=${server.name}`}
-                  className="text-muted no-underline hover:text-fg"
-                >
-                  {server.label}
-                </Link>
-              </>
-            )}
-          </nav>
-          {error && <p className="m-0 text-footnote text-danger">{error}</p>}
+    <div className="flex flex-col gap-5">
+      <Link
+        href={server ? `/admin/systems/tools?server=${server.name}` : "/admin/systems/tools"}
+        className="inline-flex items-center gap-1 self-start text-footnote text-muted no-underline hover:text-fg"
+      >
+        <Icon name="chevronLeft" size={12} />
+        {server ? `${server.label}のツール` : "ツールの一覧"}
+      </Link>
+          {error && <ErrorText>{error}</ErrorText>}
           {!data && !error && <ListSkeleton rows={6} />}
           {data && (!server || !tool) && (
             <p className="m-0 text-footnote text-muted">
               ツールが見つかりません。システムから消えたか、名前が変わった可能性があります。
             </p>
           )}
-          {server && tool && <Detail key={`${tool.def_hash}:${tool.approved_hash}`} server={server} tool={tool} onSaved={reload} />}
-        </div>
-      </div>
+          {server && tool && <Detail key={`${tool.def_hash}:${tool.approved_hash}`} server={server} tool={tool} onSaved={() => { reload(); reloadStatus(); }} />}
     </div>
   );
 }
@@ -79,7 +63,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
   return (
     <>
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="m-0 font-mono text-title font-semibold text-fg">{tool.name}</h1>
+        <h2 className="m-0 font-mono text-title font-semibold text-fg">{tool.name}</h2>
         <StatusBadge status={tool.status} />
         {tool.usable ? <Badge>エージェントに渡す</Badge> : <Badge tone="outline">渡さない</Badge>}
         <span className="font-mono text-caption text-muted-2">
@@ -87,24 +71,15 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
         </span>
       </header>
       {tool.status === "changed" && (
-        <div
-          role="alert"
-          className="flex gap-2.5 rounded-card border-[0.5px] border-danger/40 bg-danger-soft px-4 py-3 text-footnote leading-[1.7] text-fg-2"
-        >
-          <span className="mt-0.5 text-danger">
-            <Icon name="alert" size={15} />
-          </span>
-          <div>
-            <b className="text-fg">審査の後に、サーバの側でこのツールの定義が変わりました。</b>
-            審査し直すまで、エージェントには渡しません（「使う」の選択は残っています）。下の差分を確かめてから承認してください。
-          </div>
-        </div>
+        <Notice title="審査の後に、サーバの側でこのツールの定義が変わりました">
+          審査し直すまで、エージェントには渡しません（「使う」の選択は残っています）。下の差分を確かめてから承認してください。
+        </Notice>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-lg:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-4">
           {tool.status === "changed" && <DiffCard tool={tool} />}
           <section className="card px-4 py-3.5">
-            <h2 className="eyebrow m-0">サーバの説明</h2>
+            <h3 className="m-0 text-body font-semibold text-fg">サーバの説明</h3>
             <p className="m-0 mt-2 whitespace-pre-wrap break-words text-footnote leading-[1.7] text-fg">
               {tool.description || <span className="text-muted">（説明がありません）</span>}
             </p>
@@ -113,7 +88,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
             </p>
           </section>
           <section className="card px-4 py-3.5">
-            <h2 className="eyebrow m-0">入力の項目</h2>
+            <h3 className="m-0 text-body font-semibold text-fg">入力の項目</h3>
             {params.length === 0 ? (
               <p className="m-0 mt-2 text-footnote text-muted">項目はありません。</p>
             ) : (
@@ -145,7 +120,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
         <div className="flex min-w-0 flex-col gap-4">
           <ReviewCard server={server} tool={tool} onSaved={onSaved} />
           <section className="card px-4 py-3.5">
-            <h2 className="eyebrow m-0">定義</h2>
+            <h3 className="m-0 text-body font-semibold text-fg">定義</h3>
             <dl className="m-0 mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-caption">
               <dt className="text-muted">今の hash</dt>
               <dd className="m-0 break-all font-mono text-fg" title={tool.def_hash}>
@@ -205,7 +180,7 @@ function DiffCard({ tool }: { tool: McpTool }) {
   const hintMoved = tool.approved_read_only !== null && tool.approved_read_only !== tool.read_only_hint;
   return (
     <section className="card px-4 py-3.5">
-      <h2 className="eyebrow m-0">審査した定義からの差分</h2>
+      <h3 className="m-0 text-body font-semibold text-fg">審査した定義からの差分</h3>
       <div className="mt-2 flex flex-col gap-3">
         {hintMoved && (
           <p className="m-0 text-footnote text-danger">
@@ -213,11 +188,11 @@ function DiffCard({ tool }: { tool: McpTool }) {
           </p>
         )}
         <div>
-          <h3 className="m-0 mb-1 text-caption font-medium text-fg-2">説明</h3>
+          <h4 className="m-0 mb-1 text-caption font-medium text-fg-2">説明</h4>
           {hasDiff(desc) ? <DiffLines lines={desc} /> : <p className="m-0 text-caption text-muted">変わっていません。</p>}
         </div>
         <div>
-          <h3 className="m-0 mb-1 text-caption font-medium text-fg-2">入力の型</h3>
+          <h4 className="m-0 mb-1 text-caption font-medium text-fg-2">入力の型</h4>
           {hasDiff(schema) ? <DiffLines lines={schema} /> : <p className="m-0 text-caption text-muted">変わっていません。</p>}
         </div>
       </div>
@@ -261,7 +236,7 @@ function ReviewCard({ server, tool, onSaved }: { server: Server; tool: McpTool; 
 
   return (
     <section className="card px-4 py-3.5">
-      <h2 className="eyebrow m-0">審査</h2>
+      <h3 className="m-0 text-body font-semibold text-fg">審査</h3>
       <form
         className="mt-2 flex flex-col gap-3"
         onSubmit={(e) => {
@@ -309,7 +284,7 @@ function ReviewCard({ server, tool, onSaved }: { server: Server; tool: McpTool; 
           <span className="text-footnote text-fg-2">エージェントに使わせる</span>
           <Switch label="使う" checked={side === "read" && enabled} disabled={side !== "read"} onChange={setEnabled} />
         </div>
-        {err && <p className="m-0 text-footnote text-danger">{err}</p>}
+        {err && <ErrorText className="py-0">{err}</ErrorText>}
         <Button type="submit" variant="primary" disabled={busy} className="self-end">
           {busy ? "保存しています…" : approved ? "保存" : "この定義を承認"}
         </Button>
@@ -337,7 +312,7 @@ function RecentCalls({ server, tool }: { server: Server; tool: McpTool }) {
   const calls = (data?.recent ?? []).filter((c) => String(c.tool) === tool.name);
   return (
     <section className="card px-4 py-3.5">
-      <h2 className="eyebrow m-0">直近の呼び出し（7 日）</h2>
+      <h3 className="m-0 text-body font-semibold text-fg">直近の呼び出し（7 日）</h3>
       {!data ? (
         <ListSkeleton rows={2} />
       ) : calls.length === 0 ? (
@@ -346,7 +321,7 @@ function RecentCalls({ server, tool }: { server: Server; tool: McpTool }) {
         <ul className="m-0 mt-1 list-none p-0">
           {calls.map((c, i) => (
             <li key={i} className="flex items-baseline gap-2 border-t-[0.5px] border-divider py-1.5 text-caption first:border-t-0">
-              <span className="shrink-0 font-mono text-muted">{formatLocalMinute(String(c.at))}</span>
+              <span className="shrink-0 nums text-muted">{formatLocalMinute(String(c.at))}</span>
               <span className={cn("shrink-0 tabular-nums", c.ok ? "text-muted" : "text-danger")}>
                 {c.ok ? `${Number(c.ms).toLocaleString()} ms` : "失敗"}
               </span>

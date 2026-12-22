@@ -23,9 +23,9 @@ describe("入力欄の社内システムの札（specs/042 R4）", () => {
   it("止まっているものがあるとき、札には名前を並べず「N 件停止」だけを出す", () => {
     const html = render(<SystemsChipView systems={[...ok, sys("maint", "保全システム", "down")]} />);
     expect(html).toContain("1 件停止");
-    expect(html).not.toContain("保全システム 止まっている</span>");
+    expect(html).not.toContain("保全システム 停止</span>");
     // 名前は title・読み上げに残す
-    expect(html).toContain('title="社内システム 3 件: 保全システム 止まっている"');
+    expect(html).toContain('title="社内システム 3 件: 保全システム 停止"');
   });
   it("遅いだけのときは「N 件遅い」", () => {
     const html = render(<SystemsChipView systems={[...ok, sys("maint", "保全システム", "slow"), sys("issues", "課題", "slow")]} />);

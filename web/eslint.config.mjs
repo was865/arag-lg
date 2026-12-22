@@ -18,7 +18,7 @@ const UI_PARTS = [
 // 見た目の組み合わせを手で書き写さない（1 か所で変えられるように）。色や強調を変えた特例は書いてよい。
 const UI_LOOKS = [
   {
-    selector: "Literal[value=/animate-spin/]",
+    selector: "Literal[value=/animate-(spin|\\[ar-spin)/]",
     message: "回る輪は @/components/ui/spinner の Spinner を使ってください。",
   },
   {

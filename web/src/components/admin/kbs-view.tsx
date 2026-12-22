@@ -8,7 +8,7 @@ import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { AdminHeader } from "@/components/admin/admin-header";
+import { Empty, listCellsClass, listHeadClass, listRowClass, Toolbar } from "@/components/ui/data-list";
 import { CreateKbDialog } from "@/components/access/create-kb-dialog";
 import { KbShareDialog } from "@/components/access/kb-share-dialog";
 import { Icon } from "@/components/icons";
@@ -21,6 +21,8 @@ import { ApiError } from "@/lib/chat/api";
 import { formatDate } from "@/lib/library/view";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/input";
+
+const COLS = "grid-cols-[minmax(0,1fr)_170px_70px_80px_76px]";
 
 export function KbsView() {
   const push = useToast();
@@ -51,53 +53,48 @@ export function KbsView() {
   const shown = (kbs ?? []).filter((k) => !q || k.name.toLowerCase().includes(q));
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] bg-bg">
-      <AdminHeader current="kbs">
-        {kbs && <span className="font-mono text-caption text-muted max-md:hidden">{kbs.length} 件</span>}
-        <Button variant="primary" size="sm"
-          onClick={() => setCreating(true)}
-        >
-          <Icon name="plus" size={13} />
-          作成
-        </Button>
-      </AdminHeader>
-
-      <div className="border-b-[0.5px] border-divider px-[18px] py-2.5 max-md:px-3">
+    <>
+      <Toolbar
+        count={kbs ? `${kbs.length} 件` : undefined}
+        action={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={13} />
+            作成
+          </Button>
+        }
+      >
         <SearchField
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onClear={() => setQuery("")}
           placeholder="名前で探す"
-          className="mx-auto max-w-[1000px]"
+          className="w-[300px] max-md:w-full"
         />
+      </Toolbar>
+      <div className={cn(listHeadClass, COLS)}>
+        <span>名前</span>
+        <span>あなたの役割</span>
+        <span className="text-right">文書</span>
+        <span className="text-right">作成日</span>
+        <span />
       </div>
-
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto my-4 w-[calc(100%-36px)] max-w-[1000px] card px-3 pb-3 pt-1 shadow-e1 max-md:my-2 max-md:w-[calc(100%-16px)] max-md:px-1.5">
-          <div className="grid grid-cols-[minmax(0,1fr)_150px_70px_70px_72px] gap-3 border-b-[0.5px] border-divider px-2 py-2 eyebrow max-md:hidden">
-            <span>名前</span>
-            <span>あなたの役割</span>
-            <span className="text-right">文書</span>
-            <span className="text-right">作成日</span>
-            <span />
-          </div>
           {kbs === null ? (
             <ListSkeleton />
           ) : shown.length === 0 ? (
-            <p className="py-16 text-center text-body text-muted">
-              {kbs.length === 0 ? "共有のナレッジベースはまだありません" : "条件に合うナレッジベースはありません"}
-            </p>
+            <Empty>{kbs.length === 0 ? "共有のナレッジベースはまだありません。「作成」から始めます。" : "条件に合うナレッジベースはありません。"}</Empty>
           ) : (
             shown.map((k) => (
               <div
                 key={k.id}
                 className={cn(
-                  "grid grid-cols-[minmax(0,1fr)_150px_70px_70px_72px] items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-2",
+                  listRowClass,
+                  listCellsClass,
+                  COLS,
                   "max-md:grid-cols-[minmax(0,1fr)_auto]",
                 )}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-surface-2 text-muted">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-divider text-muted">
                     <Icon name={k.shared_with_everyone ? "building" : "lock"} size={14} />
                   </span>
                   <div className="min-w-0">
@@ -107,15 +104,15 @@ export function KbsView() {
                     </div>
                     <div className="truncate text-caption text-muted">
                       {k.shared_with_everyone ? "社内の全員が閲覧" : "限られた部門・人だけ"}
-                      <span className="hidden max-md:inline"> · {k.role ? ROLE_LABEL[k.role] : "共有リスト外"}</span>
+                      <span className="ml-2 hidden max-md:inline">{k.role ? ROLE_LABEL[k.role] : "共有リスト外"}</span>
                     </div>
                   </div>
                 </div>
                 <span className={cn("text-footnote max-md:hidden", k.role ? "text-fg-2" : "text-muted")}>
                   {k.role ? ROLE_LABEL[k.role] : "—（内容は閲覧不可）"}
                 </span>
-                <span className="text-right font-mono text-caption text-muted max-md:hidden">{k.role ? k.document_count : "—"}</span>
-                <span className="text-right font-mono text-caption text-muted max-md:hidden">{formatDate(k.created_at)}</span>
+                <span className="nums text-right text-footnote text-muted max-md:hidden">{k.role ? k.document_count.toLocaleString("en-US") : "—"}</span>
+                <span className="nums text-right text-footnote text-muted max-md:hidden">{formatDate(k.created_at)}</span>
                 <Button variant="secondary" size="sm"
                   onClick={() => setSharing(k)}
                   className="justify-self-end"
@@ -126,11 +123,6 @@ export function KbsView() {
               </div>
             ))
           )}
-          <p className="m-0 mt-4 px-2 text-caption leading-[1.6] text-muted">
-            管理者はすべての共有ナレッジベースの「共有」を変えられますが、共有リストに入っていないナレッジベースの中身は見られません。自分を共有リストに加えると、監査ログに残ります。
-          </p>
-        </div>
-      </div>
       <AnimatePresence>
       {sharing && (
         <KbShareDialog
@@ -158,6 +150,6 @@ export function KbsView() {
         />
       )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

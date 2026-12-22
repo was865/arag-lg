@@ -1,5 +1,6 @@
 /** 文書ライブラリの行（フォルダ・文書）。状態は持たず、表示と操作の受け渡しだけをする。 */
 import { Badge } from "@/components/ui/badge";
+import { listHeadClass } from "@/components/ui/data-list";
 import { fileTileStyle } from "@/components/ui/file-tile";
 import { Spinner } from "@/components/ui/spinner";
 import { Icon } from "@/components/icons";
@@ -34,7 +35,7 @@ function NameInput({ rename }: { rename: RenameState }) {
 /** 一覧の列見出し */
 export function ListHeader() {
   return (
-    <div className={cn(ROW_GRID, "eyebrow border-b-[0.5px] border-divider px-2 py-2 max-md:hidden")}>
+    <div className={cn(listHeadClass, ROW_GRID)}>
       <span>{t.library.colName}</span>
       <span>{t.library.colStatus}</span>
       <span className="text-right">{t.library.colPages}</span>
@@ -110,7 +111,7 @@ export function FolderRow({
       <span className="text-footnote text-muted max-md:hidden">{interpolate(t.library.docCount, { document_count: f.document_count })}</span>
       <span className="max-md:hidden" />
       <span className="max-md:hidden" />
-      <span className="text-right font-mono text-caption text-muted max-md:hidden">{formatDate(f.created_at)}</span>
+      <span className="text-right nums text-caption text-muted max-md:hidden">{formatDate(f.created_at)}</span>
       {canEdit ? (
         <RowMenu
           open={menuOpen}
@@ -264,9 +265,9 @@ export function DocumentRow({
           </button>
         )}
       </span>
-      <span className="text-right font-mono text-caption text-muted max-md:hidden">{d.page_count ?? "—"}</span>
-      <span className="text-right font-mono text-caption text-muted max-md:hidden">{formatBytes(d.size)}</span>
-      <span className="text-right font-mono text-caption text-muted max-md:hidden">{formatDate(d.created_at)}</span>
+      <span className="text-right nums text-caption text-muted max-md:hidden">{d.page_count ?? "—"}</span>
+      <span className="text-right nums text-caption text-muted max-md:hidden">{formatBytes(d.size)}</span>
+      <span className="text-right nums text-caption text-muted max-md:hidden">{formatDate(d.created_at)}</span>
       <RowMenu
         open={menuOpen}
         onToggle={onMenuToggle}

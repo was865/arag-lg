@@ -448,7 +448,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
       { id: "theme", group: "操作", label: tweaks.dark ? "ライトモードにする" : "ダークモードにする", icon: tweaks.dark ? "sun" : "moon", run: () => setTweak("dark", !tweaks.dark) },
       { id: "settings", group: "操作", label: "設定を開く", icon: "cog", hint: SHORTCUT_LABEL.settings, run: () => setSettingsOpen(true) },
       { id: "help", group: "操作", label: "ヘルプを開く", icon: "info", hint: SHORTCUT_LABEL.help, run: () => setHelpOpen(true) },
-      ...(isAdmin ? [{ id: "admin", group: "操作", label: "管理コンソールを開く", icon: "shield" as const, run: () => router.push("/admin/members") }] : []),
+      ...(isAdmin ? [{ id: "admin", group: "操作", label: "管理コンソールを開く", icon: "shield" as const, run: () => router.push("/admin") }] : []),
       ...kbs.map((kb) => ({
         id: `kb-${kb.id}`,
         group: "ナレッジベース",
@@ -541,7 +541,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenHelp={() => setHelpOpen(true)}
             onOpenPalette={() => setPalette(paletteItems())}
-            onOpenAdmin={isAdmin ? () => router.push("/admin/members") : undefined}
+            onOpenAdmin={isAdmin ? () => router.push("/admin") : undefined}
           />
         }
         rightPanel={

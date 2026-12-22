@@ -5,12 +5,16 @@ import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import createClient from "openapi-fetch";
 import { useEffect, useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
+import { useAdminStatus } from "@/components/admin/admin-status";
+import { ErrorText, listCellsClass, listHeadClass, listRowClass, Notice, Section } from "@/components/ui/data-list";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Icon } from "@/components/icons";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Field, inputClass } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/hooks/use-confirm";
 import type { components, paths } from "@/lib/api/schema";
 import {
@@ -39,8 +43,8 @@ function errMessage(e: unknown, fallback: string): string {
   return m ?? fallback;
 }
 
-const field = inputClass;
-const ghostBtn = buttonVariants({ variant: "ghost", size: "sm" });
+const MODEL_COLS = "grid-cols-[minmax(0,1fr)_190px_170px_38px_28px]";
+const CRED_COLS = "grid-cols-[minmax(0,1fr)_170px_90px_28px]";
 
 export function ModelsView() {
   const push = useToast();
@@ -65,7 +69,12 @@ export function ModelsView() {
       alive = false;
     };
   }, [reload]);
-  const refresh = () => setReload((n) => n + 1);
+  // 左の欄の件数も合わせる（specs/051 R9）
+  const { reload: reloadStatus } = useAdminStatus();
+  const refresh = () => {
+    setReload((n) => n + 1);
+    reloadStatus();
+  };
 
   const removeCred = async (c: Cred) => {
     const ok = await confirm({
@@ -138,227 +147,121 @@ export function ModelsView() {
 
   const dbModels = data?.models.filter((m) => m.source === "db") ?? [];
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] bg-bg">
-      <AdminHeader current="models" />
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto flex max-w-[1000px] flex-col gap-5 px-[18px] pb-12 pt-4 max-md:px-3">
-          {error && <p className="m-0 text-footnote text-danger">{error}</p>}
-          {!data && !error && (
-            <ListSkeleton rows={4} />
+    <>
+      {error && <ErrorText>{error}</ErrorText>}
+      {!data && !error && <ListSkeleton rows={4} />}
+      {data && (
+        <>
+          {!data.encryption_ready && (
+            <Notice title="API キーを登録できません">
+              暗号化の鍵 <code className="font-mono">ARAG_SECRET_KEY</code> がサーバに設定されていません。
+              鍵を作って <code className="font-mono">.env</code> に書き、API とワーカーを再起動してください。
+              <pre className="m-0 mt-1.5 overflow-x-auto rounded-control bg-surface px-2.5 py-1.5 font-mono text-caption">
+                cd api &amp;&amp; uv run python -c &quot;from cryptography.fernet import Fernet;
+                print(Fernet.generate_key().decode())&quot;
+              </pre>
+            </Notice>
           )}
-          {data && (
-            <>
-              {!data.encryption_ready && (
-                <div
-                  role="alert"
-                  className="flex gap-2.5 rounded-card border-[0.5px] border-danger/40 bg-danger-soft px-4 py-3 text-footnote leading-[1.7] text-fg-2"
-                >
-                  <span className="mt-0.5 text-danger">
-                    <Icon name="alert" size={15} />
-                  </span>
-                  <div>
-                    <b className="text-fg">API キーを登録できません。</b>
-                    暗号化の鍵 <code className="font-mono">ARAG_SECRET_KEY</code> がサーバに設定されていません。
-                    鍵を作って <code className="font-mono">.env</code> に書き、API とワーカーを再起動してください。
-                    <pre className="m-0 mt-1.5 overflow-x-auto rounded-control bg-surface px-2.5 py-1.5 font-mono text-caption">
-                      cd api &amp;&amp; uv run python -c &quot;from cryptography.fernet import Fernet;
-                      print(Fernet.generate_key().decode())&quot;
-                    </pre>
-                  </div>
+
+          <Section
+            title="会話のモデル"
+            hint=".env のモデルを画面で編集するには、メニューの「一覧に登録」を選びます。"
+            action={
+              <Button variant="primary" onClick={() => setModelDialog({ row: null })}>
+                <Icon name="plus" size={13} />
+                モデルを追加
+              </Button>
+            }
+          >
+            {data.models.length === 0 ? (
+              <p className="m-0 text-footnote text-muted">まだありません。モデルを追加すると、会話の入力欄で選べるようになります。</p>
+            ) : (
+              <>
+                <div className={cn(listHeadClass, MODEL_COLS)}>
+                  <span>モデル</span>
+                  <span>状態</span>
+                  <span>接続</span>
+                  <span>使う</span>
+                  <span />
                 </div>
-              )}
+                <ul className="m-0 list-none p-0">
+                  {data.models.map((m) => (
+                    <ModelRow
+                      key={`${m.source}:${m.id}`}
+                      model={m}
+                      index={dbModels.indexOf(m)}
+                      last={dbModels.length - 1}
+                      check={checks[m.id]}
+                      onCheck={() => void check(m)}
+                      onToggle={() => void toggle(m)}
+                      onMove={(dir) => void move(m.id, dir)}
+                      onEdit={() => setModelDialog({ row: m, importing: m.source === "env" })}
+                      onRemove={() => void removeModel(m)}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+          </Section>
 
-              <section className="card">
-                <SectionHead
-                  title="接続（API キー）"
-                  hint="キーは暗号化して保存し、画面には末尾 4 文字だけを表示します。"
-                  action={
-                    <Button variant="primary" size="md"
-                      onClick={() => setCredDialog("new")}
-                      disabled={!data.encryption_ready}
+          <Section
+            className="mt-12"
+            title="接続（API キー）"
+            hint="キーは暗号化して保存し、画面には末尾 4 文字だけを出します。接続を選ばないモデルは、サーバの環境変数のキーを使います。"
+            action={
+              <Button onClick={() => setCredDialog("new")} disabled={!data.encryption_ready}>
+                <Icon name="plus" size={13} />
+                接続を追加
+              </Button>
+            }
+          >
+            {data.credentials.length === 0 ? (
+              <p className="m-0 text-footnote text-muted">登録した接続はまだありません。</p>
+            ) : (
+              <>
+                <div className={cn(listHeadClass, CRED_COLS)}>
+                  <span>接続</span>
+                  <span>キー</span>
+                  <span>モデル</span>
+                  <span />
+                </div>
+                <ul className="m-0 list-none p-0">
+                  {data.credentials.map((c) => (
+                    <li
+                      key={c.id}
+                      className={cn(listRowClass, listCellsClass, CRED_COLS, "max-md:grid-cols-[minmax(0,1fr)_28px]")}
                     >
-                      <Icon name="plus" size={12} />
-                      接続を追加
-                    </Button>
-                  }
-                />
-                {data.credentials.length === 0 ? (
-                  <p className="m-0 px-4 pb-5 pt-1 text-footnote text-muted">
-                    まだありません。接続を追加しない間は、サーバの環境変数のキーを使います。
-                  </p>
-                ) : (
-                  <ul className="m-0 list-none p-0">
-                    {data.credentials.map((c) => (
-                      <li
-                        key={c.id}
-                        className="flex items-center gap-3 border-t-[0.5px] border-divider px-4 py-2.5 max-md:flex-wrap"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="break-all text-body font-semibold text-fg">{c.label}</span>
-                            <span className="shrink-0 rounded-control bg-surface-2 px-1.5 py-0.5 text-caption text-muted">
-                              {providerLabel(c.provider)}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap gap-x-3 text-caption text-muted">
-                            <span className="font-mono">{c.key_hint ? `••••${c.key_hint}` : "キーなし"}</span>
-                            {c.base_url && <span className="truncate font-mono">{c.base_url}</span>}
-                            <span>モデル {c.models} 件</span>
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 gap-1">
-                          <button onClick={() => setCredDialog(c)} className={ghostBtn}>
+                      <div className="min-w-0">
+                        <span className="block truncate text-body font-medium text-fg">{c.label}</span>
+                        <span className="block truncate text-caption text-muted">
+                          {providerLabel(c.provider)}
+                          {c.base_url && <span className="ml-3 font-mono">{c.base_url}</span>}
+                        </span>
+                      </div>
+                      <span className="font-mono text-footnote text-fg-2 max-md:hidden">{c.key_hint ? `••••${c.key_hint}` : "キーなし"}</span>
+                      <span className="nums text-footnote text-fg-2 max-md:hidden">{c.models} 件</span>
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <IconButton label={`接続「${c.label}」の操作`} icon="more" tooltip={false} />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem icon="pencil" onSelect={() => setCredDialog(c)}>
                             編集
-                          </button>
-                          <button
-                            onClick={() => void removeCred(c)}
-                            className={cn(ghostBtn, "hover:text-danger")}
-                            aria-label={`接続「${c.label}」を削除`}
-                          >
+                          </MenuItem>
+                          <MenuSeparator />
+                          <MenuItem icon="trash" danger onSelect={() => void removeCred(c)}>
                             削除
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="card">
-                <SectionHead
-                  title="モデル一覧"
-                  hint="会話で選べるモデルです。使える先頭のものが既定になります。変更は次の質問から効きます。.env のモデルを画面で編集するには「一覧に登録」を押してください。"
-                  action={
-                    <Button variant="primary" size="md"
-                      onClick={() => setModelDialog({ row: null })}
-                    >
-                      <Icon name="plus" size={12} />
-                      モデルを追加
-                    </Button>
-                  }
-                />
-                {data.models.length === 0 ? (
-                  <p className="m-0 px-4 pb-5 pt-1 text-footnote text-muted">
-                    まだありません。モデルを追加すると、会話の入力欄で選べるようになります。
-                  </p>
-                ) : (
-                  <ul className="m-0 list-none p-0">
-                    {data.models.map((m) => {
-                      const i = dbModels.indexOf(m);
-                      const c = checks[m.id];
-                      return (
-                        <li
-                          key={`${m.source}:${m.id}`}
-                          className={cn(
-                            "flex items-start gap-3 border-t-[0.5px] border-divider px-4 py-2.5 max-md:flex-wrap",
-                            !m.enabled && "opacity-60",
-                          )}
-                        >
-                          <div className="flex shrink-0 flex-col pt-0.5">
-                            {m.source === "db" ? (
-                              <>
-                                <button
-                                  aria-label={`${m.label} を上へ`}
-                                  disabled={i <= 0}
-                                  onClick={() => void move(m.id, -1)}
-                                  className="grid h-5 w-6 rotate-180 place-items-center rounded text-muted hover:bg-divider hover:text-fg disabled:opacity-25"
-                                >
-                                  <Icon name="chevronDown" size={11} />
-                                </button>
-                                <button
-                                  aria-label={`${m.label} を下へ`}
-                                  disabled={i < 0 || i >= dbModels.length - 1}
-                                  onClick={() => void move(m.id, 1)}
-                                  className="grid h-5 w-6 place-items-center rounded text-muted hover:bg-divider hover:text-fg disabled:opacity-25"
-                                >
-                                  <Icon name="chevronDown" size={11} />
-                                </button>
-                              </>
-                            ) : (
-                              <span className="w-6" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-body font-semibold text-fg">{m.label}</span>
-                              <span className="font-mono text-caption text-muted-2">{m.id}</span>
-                              {m.is_default && (
-                                <span className="rounded-control bg-accent-soft px-1.5 py-0.5 text-caption font-semibold text-accent">
-                                  既定
-                                </span>
-                              )}
-                              {m.source === "env" && (
-                                <span className="rounded-control bg-surface-2 px-1.5 py-0.5 text-caption text-muted">
-                                  .env
-                                </span>
-                              )}
-                              {m.tags.map((t) => (
-                                <span
-                                  key={t}
-                                  className="rounded-control border-[0.5px] border-divider-strong px-1.5 py-[1px] text-caption text-muted"
-                                >
-                                  {t}
-                                </span>
-                              ))}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-caption text-muted">
-                              <span className="font-mono">{m.model}</span>
-                              <span>
-                                {m.credential_label ??
-                                  (m.source === "env" ? "サーバー設定" : "環境変数のキー")}
-                              </span>
-                              <Availability model={m} />
-                            </div>
-                            {c && <CheckResult check={c} />}
-                          </div>
-                          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 max-md:w-full max-md:pl-9">
-                            <button
-                              onClick={() => void check(m)}
-                              disabled={c === "running"}
-                              className={ghostBtn}
-                            >
-                              接続を確認
-                            </button>
-                            {m.source === "db" ? (
-                              <>
-                                <button
-                                  role="switch"
-                                  aria-checked={m.enabled}
-                                  onClick={() => void toggle(m)}
-                                  className={ghostBtn}
-                                >
-                                  {m.enabled ? "無効にする" : "有効にする"}
-                                </button>
-                                <button onClick={() => setModelDialog({ row: m })} className={ghostBtn}>
-                                  編集
-                                </button>
-                                <button
-                                  onClick={() => void removeModel(m)}
-                                  className={cn(ghostBtn, "hover:text-danger")}
-                                  aria-label={`モデル「${m.label}」を削除`}
-                                >
-                                  削除
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                onClick={() => setModelDialog({ row: m, importing: true })}
-                                className={ghostBtn}
-                              >
-                                一覧に登録
-                              </button>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            </>
-          )}
-        </div>
-      </div>
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Section>
+        </>
+      )}
 
       <AnimatePresence>
       {credDialog && (
@@ -389,51 +292,116 @@ export function ModelsView() {
       )}
       </AnimatePresence>
       {dialog}
-    </div>
+    </>
   );
 }
 
-function SectionHead({ title, hint, action }: { title: string; hint: string; action: React.ReactNode }) {
+/** モデルの 1 行。有効・無効と接続の確認だけを行に出し、ほかはメニューに入れる（specs/051 R11）。 */
+function ModelRow({
+  model: m,
+  index,
+  last,
+  check,
+  onCheck,
+  onToggle,
+  onMove,
+  onEdit,
+  onRemove,
+}: {
+  model: Model;
+  /** 並べ替えられるモデル（画面で登録したもの）の中の位置。.env のモデルは -1 */
+  index: number;
+  last: number;
+  check: Check | "running" | undefined;
+  onCheck: () => void;
+  onToggle: () => void;
+  onMove: (dir: -1 | 1) => void;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  const db = m.source === "db";
   return (
-    <div className="flex items-start gap-3 px-4 pb-2 pt-3.5">
-      <div className="min-w-0 flex-1">
-        <h2 className="m-0 text-callout font-semibold text-fg">{title}</h2>
-        <p className="m-0 mt-0.5 text-caption leading-[1.6] text-muted">{hint}</p>
+    <li className={cn(listRowClass, listCellsClass, MODEL_COLS, "max-md:grid-cols-[minmax(0,1fr)_38px_28px] max-md:gap-2")}>
+      <div className={cn("min-w-0", !m.enabled && "opacity-55")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-body font-medium text-fg">{m.label}</span>
+          {m.is_default && <Badge>既定</Badge>}
+          {!db && <Badge tone="outline">.env</Badge>}
+          {m.tags.map((t) => (
+            <Badge key={t} tone="outline">
+              {t}
+            </Badge>
+          ))}
+        </div>
+        <span className="block truncate font-mono text-caption text-muted" title={`${m.id}  ${m.model}`}>
+          {m.model}
+        </span>
       </div>
-      {action}
-    </div>
+      <div className="flex min-w-0 items-center gap-1 max-md:order-last max-md:col-span-full">
+        <div className="min-w-0">
+          <ModelState model={m} check={check} />
+        </div>
+        <IconButton label="接続を確認" icon="refresh" iconSize={13} size="icon-sm" onClick={onCheck} disabled={check === "running"} />
+      </div>
+      <span className="truncate text-footnote text-fg-2 max-md:hidden">
+        {m.credential_label ?? (db ? "環境変数のキー" : "サーバー設定")}
+      </span>
+      {db ? <Switch label={`${m.label} を使う`} checked={m.enabled} onChange={onToggle} /> : <span />}
+      <Menu>
+        <MenuTrigger asChild>
+          <IconButton label={`${m.label} の操作`} icon="more" tooltip={false} />
+        </MenuTrigger>
+        <MenuContent align="end">
+          {db ? (
+            <>
+              <MenuItem icon="pencil" onSelect={onEdit}>
+                編集
+              </MenuItem>
+              <MenuItem icon="arrowUp" disabled={index <= 0} onSelect={() => onMove(-1)}>
+                上へ
+              </MenuItem>
+              <MenuItem icon="chevronDown" disabled={index >= last} onSelect={() => onMove(1)}>
+                下へ
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem icon="trash" danger onSelect={onRemove}>
+                一覧から削除
+              </MenuItem>
+            </>
+          ) : (
+            <MenuItem icon="plus" onSelect={onEdit}>
+              一覧に登録
+            </MenuItem>
+          )}
+        </MenuContent>
+      </Menu>
+    </li>
   );
 }
 
-function Availability({ model }: { model: Model }) {
-  if (!model.enabled) return <span>無効</span>;
+/** 確かめた結果があればそれを、無ければ設定から分かること（キーの有無）を出す。 */
+function ModelState({ model, check }: { model: Model; check: Check | "running" | undefined }) {
+  if (check === "running") return <span className="text-footnote text-muted">確認しています…</span>;
+  if (check) {
+    return check.ok ? (
+      <span className="nums flex items-center gap-1.5 text-footnote text-fg-2">
+        <Icon name="check" size={12} />
+        応答あり（{(check.latency_ms / 1000).toFixed(1)} 秒）
+      </span>
+    ) : (
+      <span className="line-clamp-2 break-all text-footnote text-danger" title={check.error ?? undefined}>
+        {check.error ?? "失敗しました"}
+      </span>
+    );
+  }
+  if (!model.enabled) return <span className="text-footnote text-muted">無効</span>;
   return model.available ? (
-    <span className="flex items-center gap-1 text-fg-2">
-      <Icon name="check" size={11} />
-      使える
-    </span>
+    <span className="text-footnote text-fg-2">使える</span>
   ) : (
-    <span className="flex items-center gap-1 text-danger">
-      <Icon name="alert" size={11} />
+    <span className="flex items-center gap-1.5 text-footnote text-danger">
+      <Icon name="alert" size={12} />
       キーが無い・読めない
     </span>
-  );
-}
-
-function CheckResult({ check }: { check: Check | "running" }) {
-  if (check === "running") return <p className="m-0 mt-1 text-caption text-muted">確認しています…</p>;
-  return check.ok ? (
-    <p className="m-0 mt-1 flex items-center gap-1 text-caption text-fg-2">
-      <Icon name="check" size={11} />
-      応答がありました（{(check.latency_ms / 1000).toFixed(1)} 秒）
-    </p>
-  ) : (
-    <p className="m-0 mt-1 flex items-start gap-1 break-all text-caption text-danger">
-      <span className="mt-[2px] shrink-0">
-        <Icon name="alert" size={11} />
-      </span>
-      {check.error ?? "失敗しました"}
-    </p>
   );
 }
 
@@ -513,56 +481,54 @@ function CredentialDialog({
   return (
     <Shell title={initial ? "接続を編集" : "接続を追加"} onClose={onClose} onSubmit={() => void submit()}>
       <Field label="提供元">
-        <select
+        <Select
           value={provider}
           disabled={!!initial}
           onChange={(e) => setProvider(e.target.value as Provider)}
-          className={field}
         >
           {PROVIDERS.map((p) => (
             <option key={p} value={p}>
               {PROVIDER_LABEL[p]}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label="名前">
-        <input
+        <Input
           value={label}
           maxLength={100}
           placeholder={`${PROVIDER_LABEL[provider]} 本番`}
           onChange={(e) => setLabel(e.target.value)}
-          className={field}
         />
       </Field>
       <Field
         label={compat ? "API キー（任意）" : "API キー"}
         hint={initial ? `いまのキー: ${initial.key_hint ? `••••${initial.key_hint}` : "なし"}。変えるときだけ入力してください。` : undefined}
       >
-        <input
+        <Input
           type="password"
           autoComplete="off"
           spellCheck={false}
           value={apiKey}
           required={!initial && !compat}
           onChange={(e) => setApiKey(e.target.value)}
-          className={cn(field, "font-mono")}
+          className="font-mono"
         />
       </Field>
       <Field
         label={compat ? "URL" : "URL（任意）"}
         hint={compat ? "例: http://gpu-server:8090/v1" : "プロキシや別のエンドポイントを使う場合のみ入力します。"}
       >
-        <input
+        <Input
           type="url"
           value={baseUrl}
           required={compat}
           placeholder={compat ? "http://…/v1" : ""}
           onChange={(e) => setBaseUrl(e.target.value)}
-          className={cn(field, "font-mono")}
+          className="font-mono"
         />
       </Field>
-      {error && <p className="m-0 text-footnote text-danger">{error}</p>}
+      {error && <ErrorText className="py-0">{error}</ErrorText>}
       <Buttons busy={busy} label={initial ? "保存" : "追加"} onClose={onClose} />
     </Shell>
   );
@@ -672,17 +638,17 @@ function ModelDialog({
               : "サーバーの環境変数にあるキー（DEEPSEEK_API_KEY など）を使います。"
         }
       >
-        <select value={credId} onChange={(e) => setCredId(e.target.value)} className={field}>
+        <Select value={credId} onChange={(e) => setCredId(e.target.value)}>
           {credentials.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}（{providerLabel(c.provider)}）
             </option>
           ))}
           <option value="">{creating ? `新規作成（${creating.base_url}）` : "なし（環境変数のキー）"}</option>
-        </select>
+        </Select>
       </Field>
       <Field label="モデル" hint="「provider:モデル名」の形です。">
-        <input
+        <Input
           value={model}
           required
           spellCheck={false}
@@ -691,15 +657,15 @@ function ModelDialog({
             setModel(e.target.value);
             if (!idTouched) setId(slugify(e.target.value));
           }}
-          className={cn(field, "font-mono")}
+          className="font-mono"
         />
       </Field>
       <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
         <Field label="表示名">
-          <input value={label} required maxLength={100} onChange={(e) => setLabel(e.target.value)} className={field} />
+          <Input value={label} required maxLength={100} onChange={(e) => setLabel(e.target.value)} />
         </Field>
         <Field label="id">
-          <input
+          <Input
             value={id}
             required
             disabled={!!initial}
@@ -708,23 +674,23 @@ function ModelDialog({
               setId(e.target.value);
               setIdTouched(true);
             }}
-            className={cn(field, "font-mono")}
+            className="font-mono"
           />
         </Field>
       </div>
       <Field label="タグ（任意）" hint="カンマ区切り。会話のモデル選択に表示します（例: 高速, 社内）。">
-        <input value={tags} onChange={(e) => setTags(e.target.value)} className={field} />
+        <Input value={tags} onChange={(e) => setTags(e.target.value)} />
       </Field>
       <Field label="追加の設定（任意・JSON）" hint='例: {"temperature": 0.3, "max_tokens": 2048}'>
-        <textarea
+        <Textarea
           value={kwargs}
           rows={3}
           spellCheck={false}
           onChange={(e) => setKwargs(e.target.value)}
-          className={cn(field, "h-auto py-2 font-mono text-footnote")}
+          className="font-mono"
         />
       </Field>
-      {error && <p className="m-0 text-footnote text-danger">{error}</p>}
+      {error && <ErrorText className="py-0">{error}</ErrorText>}
       <Buttons busy={busy} label={editing ? "保存" : "追加"} onClose={onClose} />
     </Shell>
   );

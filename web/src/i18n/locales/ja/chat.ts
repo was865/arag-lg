@@ -286,7 +286,7 @@ export const chat = {
   compareDoc: "文書（その時点）",
   compareSystem: "社内システム（取得の時点）",
   compareNote: "文書はその文書の時点の値、社内システムは取得した時点の値です。違いは時点の差によるものがあります。",
-  systemsState: { ok: "応答あり", slow: "遅い", down: "止まっている" } as Record<string, string>,
+  systemsState: { ok: "応答あり", slow: "遅い", down: "停止" } as Record<string, string>,
   systemGroup: "システムの処理",
   systemCount: "{n} 件",
   systemFields: {

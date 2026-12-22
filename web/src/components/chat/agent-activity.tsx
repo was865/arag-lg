@@ -138,9 +138,9 @@ export function AgentActivity({
         ) : (
           <span className="inline-flex items-center gap-1.5">{check}{t.chat.storyNoSearch}</span>
         )}
-        <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-caption text-muted-2">
+        <span className="ml-auto inline-flex items-center gap-1.5 nums text-caption text-muted-2">
           <span className="nums">{formatMs(totalMs)}</span>
-          <span className="font-sans">· {t.chat.storyDetail}</span>
+          <span>· {t.chat.storyDetail}</span>
           <span className={cn("transition-transform duration-(--duration-mid)", isOpen && "rotate-180")}>
             <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden>
               <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />

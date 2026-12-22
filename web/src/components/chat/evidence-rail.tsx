@@ -86,7 +86,7 @@ export function EvidenceRail({ items, onOpen }: { items: Evidence[]; onOpen: (n:
                   <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-divider">
                     <span className="block h-full rounded-full bg-muted-2" style={{ width: `${Math.round(Math.min(1, Math.max(0, e.score)) * 100)}%` }} />
                   </span>
-                  <span className="nums font-mono">{e.score.toFixed(2)}</span>
+                  <span className="nums">{e.score.toFixed(2)}</span>
                 </span>
               )}
             </button>

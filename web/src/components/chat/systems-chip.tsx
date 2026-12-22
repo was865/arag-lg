@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { composerFold, composerToolBtn } from "@/components/chat/composer-classes";
 import { Icon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StateDot } from "@/components/ui/state-dot";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { chatApi, type SystemStatus } from "@/lib/chat/api";
@@ -17,23 +18,6 @@ import { formatLocalMinute } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 30_000;
-
-/** 状態の点。応答あり＝緑、遅い＝琥珀、止まっている＝danger。色だけに頼らず、一覧では文字も添える。
- *  一覧の点には接続中を示す淡い輪を付ける。入力欄の札では輪を付けない（ふだんの状態が欄でいちばん目立たないように）。 */
-function Dot({ state, halo = true }: { state: SystemStatus["state"]; halo?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block h-2 w-2 shrink-0 rounded-full",
-        state === "ok" && "bg-ok",
-        state === "ok" && halo && "shadow-[0_0_0_3px_color-mix(in_srgb,var(--ok)_22%,transparent)]",
-        state === "slow" && "bg-warn",
-        state === "down" && "bg-danger",
-      )}
-    />
-  );
-}
 
 export function SystemsChip({ className, running = false }: { className?: string; running?: boolean }) {
   const [systems, setSystems] = useState<SystemStatus[] | null>(null);
@@ -82,7 +66,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
         >
           <Icon name="database" size={13} className={composerFold.narrow} />
           <span className={composerFold.systems}>{t.chat.systemsLabel}</span>
-          <Dot state={worst} halo={false} />
+          <StateDot state={worst} halo={false} />
           <span className={cn("tabular-nums", down.length > 0 && composerFold.narrow)}>{systems.length}</span>
           {/* 札には数だけ（名前を並べると欄の釣り合いが崩れる。specs/042 R4）。名前は title と開いた一覧に */}
           {down.length > 0 ? (
@@ -96,7 +80,7 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
         <ul className="m-0 list-none p-1.5">
           {systems.map((s) => (
             <li key={s.name} className="flex items-center gap-2.5 rounded-control px-2 py-1.5">
-              <Dot state={s.state} />
+              <StateDot state={s.state} />
               <span className="min-w-0 flex-1 truncate text-footnote text-fg">{s.label}</span>
               <span
                 className={cn(

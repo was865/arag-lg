@@ -392,7 +392,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
           )}
           {/* 概要（題と件数）を出しているときは、同じ件数をここに重ねない */}
           {stats && crumbs.length === 0 && (search || filter !== "all" || selecting || stats.documents === 0) && (
-            <span className="ml-2 shrink-0 font-mono text-caption text-muted max-md:hidden">
+            <span className="ml-2 shrink-0 nums text-caption text-muted max-md:hidden">
               {interpolate(t.library.statsLine, { documents: stats.documents.toLocaleString("ja-JP"), total_bytes: formatBytes(stats.total_bytes) })}
             </span>
           )}
@@ -503,7 +503,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
             key,
             <>
               {label}
-              {n ? <span className={cn("font-mono text-mini", key === "error" ? "text-danger" : "text-accent")}>{n}</span> : null}
+              {n ? <span className={cn("nums text-mini", key === "error" ? "text-danger" : "text-accent")}>{n}</span> : null}
             </>,
           ] as const)}
         />

@@ -119,7 +119,7 @@ export function DeepProgressPanel({
   // 調べ終えて回答したのに未着手に見えてしまうため、進み具合が記録されていないことをそのまま書く（specs/042 R11）
   const untracked = !running && plan.length > 0 && plan.every((it) => it.status === "todo");
   const count = plan.length > 0 && (
-    <span className="font-mono text-caption text-muted">
+    <span className="nums text-caption text-muted">
       {untracked
         ? interpolate(t.chat.deepPlanNoProgress, { total: String(live) })
         : interpolate(t.chat.deepPlanCount, { done: String(done), total: String(live) })}
@@ -211,7 +211,7 @@ function BudgetBar({ b }: { b: DeepBudgetView }) {
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between text-caption text-muted">
         <span>{b.final ? t.chat.deepBudgetFinal : t.chat.deepBudget}</span>
-        <span className="font-mono">{Math.round(b.fraction * 100)}%</span>
+        <span className="nums">{Math.round(b.fraction * 100)}%</span>
       </div>
       <Bar fraction={b.fraction} final={b.final} label={t.chat.deepBudget} />
     </div>
@@ -239,7 +239,7 @@ function TimeBar({ b, startedAt }: { b: DeepBudgetView; startedAt?: number }) {
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between text-caption text-muted">
         <span>{b.final ? t.chat.deepLimitFinal : t.chat.deepTime}</span>
-        <span className="font-mono">
+        <span className="nums">
           {interpolate(t.chat.deepTimeOf, { elapsed: clock(elapsed), max: String(Math.round(b.seconds / 60)) })}
         </span>
       </div>

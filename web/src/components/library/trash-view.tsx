@@ -121,7 +121,7 @@ export function TrashView({ onOpenMenu }: { onOpenMenu: () => void }) {
           {t.trash.title}
         </h1>
         {items && items.length > 0 && (
-          <span className="font-mono text-caption text-muted">
+          <span className="nums text-caption text-muted">
             {interpolate(t.trash.count, { length: items.length })}
           </span>
         )}

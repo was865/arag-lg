@@ -3,7 +3,7 @@
 /** 部門の管理（specs/024 R1〜R3）。作成・名前の変更・削除と、メンバー・部門管理者の割り当て。 */
 import { useCallback, useEffect, useState } from "react";
 import { Button, IconButton } from "@/components/ui/button";
-import { AdminHeader } from "@/components/admin/admin-header";
+import { Empty, listCellsClass, listHeadClass, listRowClass } from "@/components/ui/data-list";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -12,9 +12,11 @@ import { accessApi, type DepartmentOut, type DeptMemberOut, type Person } from "
 import { ApiError } from "@/lib/chat/api";
 import { cn } from "@/lib/utils";
 import { Input, SearchField, Select } from "@/components/ui/input";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
+const MEMBER_COLS = "grid-cols-[minmax(0,1fr)_130px_32px]";
 const DEPT_ROLE = { member: "メンバー", manager: "部門管理者" } as const;
 
 export function DepartmentsView() {
@@ -64,12 +66,8 @@ export function DepartmentsView() {
   const current = depts?.find((d) => d.id === selected) ?? null;
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] bg-bg">
-      <AdminHeader current="departments">
-        {depts && <span className="font-mono text-caption text-muted max-md:hidden">{depts.length} 部門</span>}
-      </AdminHeader>
-      <div className="min-h-0 overflow-y-auto">
-        <div className="mx-auto grid max-w-[1000px] grid-cols-[240px_minmax(0,1fr)] gap-6 px-[18px] pb-10 pt-4 max-md:grid-cols-1 max-md:gap-4 max-md:px-3">
+    <>
+      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-10 max-lg:gap-6 max-md:grid-cols-1">
           <aside className="flex flex-col gap-2">
             <form onSubmit={create} className="flex gap-1.5">
               <Input
@@ -87,12 +85,14 @@ export function DepartmentsView() {
                 label="部門を作成"
                 icon="plus"
                 disabled={!newName.trim()}
-                className="h-8 w-8 text-white hover:text-white"
+                className="h-8 w-8"
               />
             </form>
             {depts === null ? (
-              <div className="grid h-24 place-items-center">
-                <span className="h-5 w-5 animate-[ar-spin_0.8s_linear_infinite] rounded-full border-2 border-divider-strong border-t-accent" />
+              <div role="status" aria-label="読み込み中" className="grid animate-skeleton-in gap-4 px-2.5 py-2">
+                <Skeleton className="h-3 w-[70%]" />
+                <Skeleton className="h-3 w-[50%]" />
+                <Skeleton className="h-3 w-[62%]" />
               </div>
             ) : depts.length === 0 ? (
               <p className="m-0 px-1 py-6 text-footnote leading-[1.6] text-muted">
@@ -106,13 +106,13 @@ export function DepartmentsView() {
                     onClick={() => setSelected(d.id)}
                     aria-current={d.id === selected ? "true" : undefined}
                     className={cn(
-                      "flex items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-body",
+                      "flex items-center gap-2 rounded-control border-0 px-2.5 py-2 text-left text-body transition-colors",
                       "max-md:rounded-full max-md:border-[0.5px] max-md:border-divider-strong max-md:px-3",
-                      d.id === selected ? "bg-surface-2 font-semibold text-fg" : "text-fg-2 hover:bg-divider",
+                      d.id === selected ? "bg-accent-soft font-medium text-fg" : "bg-transparent text-fg-2 hover:bg-surface-2",
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                    <span className="font-mono text-caption text-muted">{d.member_count}</span>
+                    <span className="nums text-caption font-normal text-muted">{d.member_count}</span>
                   </button>
                 ))}
               </nav>
@@ -123,13 +123,12 @@ export function DepartmentsView() {
               <DepartmentDetail key={current.id} dept={current} onChanged={reload} confirm={confirm} />
             ) : (
               depts &&
-              depts.length > 0 && <p className="py-16 text-center text-body text-muted">部門を選んでください</p>
+              depts.length > 0 && <Empty>部門を選んでください。</Empty>
             )}
           </section>
-        </div>
       </div>
       {dialog}
-    </div>
+    </>
   );
 }
 
@@ -242,22 +241,20 @@ function DepartmentDetail({
       />
 
       <div>
-        <div className="grid grid-cols-[minmax(0,1fr)_130px_32px] gap-3 border-b-[0.5px] border-divider px-2 py-2 eyebrow">
+        <div className={cn(listHeadClass, MEMBER_COLS)}>
           <span>メンバー（{members?.length ?? 0}）</span>
           <span>役割</span>
           <span />
         </div>
         {members === null ? (
-          <div className="grid h-24 place-items-center">
-            <span className="h-5 w-5 animate-[ar-spin_0.8s_linear_infinite] rounded-full border-2 border-divider-strong border-t-accent" />
-          </div>
+          <ListSkeleton rows={3} />
         ) : members.length === 0 ? (
-          <p className="py-10 text-center text-footnote text-muted">まだだれもいません。上の欄から加えてください。</p>
+          <Empty>まだだれもいません。上の欄から加えてください。</Empty>
         ) : (
           sorted.map((m) => {
             const p = people.get(m.user_id);
             return (
-              <div key={m.user_id} className="grid grid-cols-[minmax(0,1fr)_130px_32px] items-center gap-3 rounded-control px-2 py-1.5 hover:bg-surface-2">
+              <div key={m.user_id} className={cn(listRowClass, listCellsClass, MEMBER_COLS, "max-md:gap-2")}>
                 <div className="min-w-0">
                   <div className="truncate text-body text-fg">{personLabel(m.user_id, people)}</div>
                   {p?.name && <div className="truncate text-caption text-muted">{p.email}</div>}
@@ -296,9 +293,6 @@ function DepartmentDetail({
           })
         )}
       </div>
-      <p className="m-0 px-2 text-caption leading-[1.6] text-muted">
-        部門管理者は、この部門のメンバーを追加・削除でき、部門向けのナレッジベースを作れます。ナレッジベースの中身を見られるかどうかは、各ナレッジベースの「共有」で決まります。
-      </p>
     </div>
   );
 }

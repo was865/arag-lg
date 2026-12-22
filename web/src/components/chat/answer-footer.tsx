@@ -110,9 +110,9 @@ export function AnswerFooter({ tokens, durationMs, onCopy, onDownload, onDownloa
           <MenuSeparator />
           <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 px-2.5 py-1.5 text-footnote">
             <dt className="text-muted">{t.chat.answerDetailTime}</dt>
-            <dd className="nums m-0 text-right font-mono text-fg">{(durationMs / 1000).toFixed(1)} 秒</dd>
+            <dd className="nums m-0 text-right text-fg">{(durationMs / 1000).toFixed(1)} 秒</dd>
             <dt className="text-muted">{t.chat.answerDetailTokens}</dt>
-            <dd className="nums m-0 text-right font-mono text-fg">{formatTokens(tokens)}</dd>
+            <dd className="nums m-0 text-right text-fg">{formatTokens(tokens)}</dd>
           </dl>
         </MenuContent>
       </Menu>
@@ -216,7 +216,7 @@ export function UnverifiedNumbersNotice({ numbers, answer = "" }: { numbers: str
           return (
             <li key={n} className="text-fg-2">
               {c?.before}
-              <mark className="bg-transparent font-mono font-semibold tabular-nums text-fg underline decoration-dotted underline-offset-2">{n}</mark>
+              <mark className="bg-transparent font-semibold tabular-nums text-fg underline decoration-dotted underline-offset-2">{n}</mark>
               {c?.after}
             </li>
           );
