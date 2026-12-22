@@ -709,6 +709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{doc_id}/passages/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Passage
+         * @description 引用した箇所（出典の section_id = チャンクか章の id）の位置。章は中のチャンクの枠をまとめる。
+         */
+        get: operations["passage_v1_documents__doc_id__passages__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{doc_id}/purge": {
         parameters: {
             query?: never;
@@ -2609,6 +2629,18 @@ export interface components {
              * @enum {string}
              */
             severity: "info" | "warn";
+        };
+        /**
+         * PassageOut
+         * @description 引用した箇所の、原本の上の位置（specs/053 R8）
+         */
+        PassageOut: {
+            /** Boxes */
+            boxes: {
+                [key: string]: unknown;
+            }[];
+            /** Page */
+            page: number | null;
         };
         /** PathHit */
         PathHit: {
@@ -5002,6 +5034,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParseReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    passage_v1_documents__doc_id__passages__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOut"];
                 };
             };
             /** @description Validation Error */

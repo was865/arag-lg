@@ -58,3 +58,27 @@ describe("remarkCitations transform", () => {
     expect(tree.children[0].children).toEqual([{ type: "text", value: "ただの本文" }]);
   });
 });
+
+describe("印の並び（specs/053 R2・R12）", () => {
+  const run = (tree: Parameters<ReturnType<typeof remarkCitations>>[0]) => {
+    remarkCitations()(tree);
+    const out: unknown[] = [];
+    const walk = (n: typeof tree) => {
+      if (n.url?.startsWith("#cite-")) out.push([n.url, n.data?.hProperties?.["data-occ"], n.data?.hProperties?.["data-quiet"]]);
+      n.children?.forEach(walk);
+    };
+    walk(tree);
+    return out;
+  };
+  const p = (value: string) => ({ type: "paragraph", children: [{ type: "text", value }] });
+  it("同じ番号に何度目かを付け、直前と同じ番号だけを静かにする", () => {
+    expect(run({ type: "root", children: [p("甲 [1]"), p("乙 [1]"), p("丙 [2]"), p("丁 [1]")] })).toEqual([
+      ["#cite-1", 0, undefined], ["#cite-1", 1, true], ["#cite-2", 0, undefined], ["#cite-1", 2, undefined],
+    ]);
+  });
+  it("見出しをまたいだら、また色を付ける", () => {
+    expect(run({ type: "root", children: [p("甲 [1]"), { type: "heading", children: [{ type: "text", value: "次" }] }, p("乙 [1]")] })).toEqual([
+      ["#cite-1", 0, undefined], ["#cite-1", 1, undefined],
+    ]);
+  });
+});

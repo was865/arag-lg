@@ -82,8 +82,6 @@ interface Props {
   onPickRecent?: (query: string) => void;
   /** 変わるたびに入力欄へフォーカスする（ライブラリから「質問」で戻ったときなど）。0 は何もしない。 */
   focusKey?: number;
-  /** 首ページ用: 入力欄の下のキー操作の案内を出さない（実行中・保留中の案内は出す） */
-  quiet?: boolean;
   /** 質問に添える画像（specs/017）。onPickImage 未指定なら画像ボタン・貼り付け・ドロップは無効。 */
   image?: QueryImage | null;
   /** 縮小などの処理中（送信不可） */
@@ -121,7 +119,6 @@ export function Composer({
   recentQueries = [],
   onPickRecent,
   focusKey = 0,
-  quiet = false,
   image = null,
   imageBusy = false,
   onPickImage,
@@ -449,10 +446,8 @@ export function Composer({
         </div>
       </div>
       <div
-        className={cn(
-          "flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden [&_kbd]:mr-1",
-          quiet && !running && !pending && "invisible",
-        )}
+        // 案内が無いときも高さは取っておく（生成の始めと終わりに入力欄を動かさない）
+        className="flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden [&_kbd]:mr-1"
       >
         {running && value.trim() ? (
           <span>{t.chat.draftHint}</span>
@@ -460,22 +455,7 @@ export function Composer({
           <span><kbd>{SHORTCUT_LABEL.stop}</kbd>{t.chat.cancelHintText}</span>
         ) : pending ? (
           t.chat.pendingHint
-        ) : (
-          <>
-            <span><kbd>Enter</kbd>{t.chat.hintSend}</span>
-            <span className="text-divider-strong">·</span>
-            <span><kbd>Shift+Enter</kbd>{t.chat.hintNewline}</span>
-            {/* ファイルドロップは添付経路があるときだけ案内する */}
-            {onAttachFiles && (
-              <>
-                <span className="text-divider-strong">·</span>
-                <span>{t.chat.hintDrop}</span>
-              </>
-            )}
-            <span className="text-divider-strong">·</span>
-            <span><kbd>{SHORTCUT_LABEL.newThread}</kbd>{t.chat.hintNewThread}</span>
-          </>
-        )}
+        ) : null}
       </div>
     </form>
   );

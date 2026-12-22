@@ -44,10 +44,12 @@ export const chat = {
   /** 回答の下の「詳細」（所要時間・トークン数） */
   answerDetailTime: "所要時間",
   answerDetailTokens: "トークン",
-  /** 回答の横の根拠カード */
+  /** 回答の横の根拠（原本の窓と一覧。specs/053） */
   evidenceHeading: "根拠",
-  evidenceCount: "{n} 件",
+  windowOpen: "{title} の引用した箇所を開く",
   evidencePage: "{n} ページ",
+  evidenceSheet: "シート {n}",
+  evidenceSlide: "スライド {n}",
   /** 回答の下の原図（specs/044） */
   figuresHeading: "回答の図",
   stepUnit: "ステップ",
@@ -75,10 +77,6 @@ export const chat = {
   cancelHintText: "で実行をキャンセル",
   draftHint: "回答が終わったら送信できます",
   pendingHint: "アップロード完了までお待ちください…",
-  hintSend: "で送信",
-  hintNewline: "で改行",
-  hintDrop: "ファイルをドラッグ&ドロップ",
-  hintNewThread: "で新規スレッド",
 
   // answer-footer
   // 回答で引用した箇所の数（{docs} は文書の数）

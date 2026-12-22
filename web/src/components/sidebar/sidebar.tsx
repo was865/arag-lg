@@ -17,6 +17,8 @@ import { ThreadRow, ThreadMenuItems } from "@/components/sidebar/thread-item";
 import { SidebarSearchResults } from "@/components/sidebar/sidebar-search-results";
 import { useSidebarActions, useSidebarCollapsed } from "@/components/shell/sidebar-state";
 import { useThreadSearch } from "@/hooks/use-thread-search";
+import { foldKbs, foldable } from "@/lib/sidebar-kbs";
+import { interpolate } from "@/i18n/interpolate";
 import { cn } from "@/lib/utils";
 import { groupThreads } from "@/lib/chat/thread-groups";
 import type { AppUser, ThreadSummary } from "@/lib/types";
@@ -78,6 +80,16 @@ const asideClass =
   "max-tablet:invisible max-tablet:-translate-x-full max-tablet:transition-[translate,visibility] max-tablet:duration-(--duration-mid) max-tablet:ease-(--ease-in) " +
   "max-tablet:data-[drawer=open]:visible max-tablet:data-[drawer=open]:translate-x-0 max-tablet:data-[drawer=open]:duration-(--duration-slow) max-tablet:data-[drawer=open]:ease-(--ease-out) max-tablet:data-[drawer=open]:shadow-[var(--glass-rim),8px_0_32px_rgba(0,0,0,0.18)]";
 
+const KBS_OPEN_KEY = "arag.sidebar.kbs.open";
+
+function readKbsOpen(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(KBS_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Sidebar(props: SidebarProps) {
   const {
     isMobile, threads, activeThreadId, onSelectThread, onNewChat,
@@ -99,6 +111,17 @@ export function Sidebar(props: SidebarProps) {
   const managed = isAdmin ? departments : departments.filter((d) => d.my_role === "manager");
   const canCreateKb = Boolean(onOpenLibrary) && (isAdmin || managed.length > 0);
   const [creatingKb, setCreatingKb] = useState(false);
+  // 多いナレッジベースは畳む（specs/053 R14）。開いているものは畳んでも残す
+  const [kbsOpen, setKbsOpen] = useState(readKbsOpen);
+  const kbList = foldKbs(kbs, activeKbId, kbsOpen);
+  const toggleKbs = () => {
+    setKbsOpen(!kbsOpen);
+    try {
+      window.localStorage.setItem(KBS_OPEN_KEY, kbsOpen ? "0" : "1");
+    } catch {
+      // 保存できなくても開閉はする
+    }
+  };
   const search = useThreadSearch(filter);
   const searching = filter.trim() !== "";
 
@@ -226,7 +249,7 @@ export function Sidebar(props: SidebarProps) {
                 active={activeKbId === null}
                 onClick={() => onOpenLibrary(null)}
               />
-              {kbs.map((kb) => (
+              {kbList.shown.map((kb) => (
                 <KbRow
                   key={kb.id}
                   icon={kb.kind === "personal" ? "user" : kb.kind === "org" ? "building" : "group"}
@@ -240,6 +263,21 @@ export function Sidebar(props: SidebarProps) {
                   onClick={() => onOpenLibrary(kb.id)}
                 />
               ))}
+              {foldable(kbs.length) && (
+                <button
+                  type="button"
+                  aria-expanded={kbsOpen}
+                  onClick={toggleKbs}
+                  className="my-px flex w-full items-center gap-2 rounded-control bg-transparent px-2 py-1.5 text-left text-footnote text-muted transition-colors hover:bg-divider hover:text-fg"
+                >
+                  <span className={cn("grid w-[18px] place-items-center transition-transform duration-(--duration-mid) motion-reduce:transition-none", kbsOpen && "rotate-180")}>
+                    <Icon name="chevronDown" size={11} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {kbsOpen ? t.sidebar.kbLess : interpolate(t.sidebar.kbMore, { n: String(kbList.hidden) })}
+                  </span>
+                </button>
+              )}
             </>
           ) : (
             // 個人 KB のみなら内訳は冗長なので 1 行に集約。

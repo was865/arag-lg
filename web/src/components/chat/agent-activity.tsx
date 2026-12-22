@@ -86,6 +86,8 @@ export function AgentActivity({
   const story = searchStory(visibleSteps, sources ?? []);
   const systemTitles = new Set((sources ?? []).filter((s) => s.type === "system").map((s) => s.title));
   const SHOWN = 4;
+  // 引用のある回答では、文書は根拠の列に出ている。札は探している間と、引用の無い回答だけに出す（specs/053 R11）
+  const showFiles = story.files.length > 0 && (running || story.cited === 0);
   const check = (
     <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
       <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden>
@@ -149,7 +151,7 @@ export function AgentActivity({
           </span>
         </span>
       </button>
-      {story.files.length > 0 && (
+      {showFiles && (
         <div className="flex flex-wrap gap-1.5">
           {story.files.slice(0, SHOWN).map((f, i) => {
             const meta = systemTitles.has(f.title) ? SYSTEM_META : getFileMeta(f.title);

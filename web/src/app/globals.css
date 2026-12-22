@@ -369,6 +369,11 @@
   }
 }
 /* 線を始点から描く（横の線は左から、縦の線は上から。specs/029 の流れ） */
+@keyframes ar-marker {
+  from {
+    background-size: 0 100%;
+  }
+}
 @keyframes ar-draw {
   from {
     clip-path: inset(0 100% 100% 0);
@@ -656,6 +661,16 @@
 .stream-tok {
   animation: ar-tok-in 0.28s var(--ease-out) both;
 }
+/* 原本の窓（specs/053）: 回答の文に対応する行と、その中の数字・型番。蛍光ペンのように左から引く */
+.source-line {
+  background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.source-mark {
+  border-radius: 2px;
+  color: inherit;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 0 0) no-repeat left / 100% 100%;
+  animation: ar-marker 0.38s var(--ease-out) 0.22s backwards;
+}
 /* 選択欄の矢印（ui/input の Select）。線の色は両テーマで読める灰にする */
 .select-chevron {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8d93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5l4 4 4-4'/%3E%3C/svg%3E");
@@ -673,7 +688,8 @@
   animation: ar-shimmer 1.6s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .stream-tok {
+  .stream-tok,
+  .source-mark {
     animation: none;
   }
   .text-shimmer {

@@ -149,6 +149,13 @@ class ChunkOut(BaseModel):
     """embedding に送った本文（文脈 + チャンクの文。specs/030 R10）"""
 
 
+class PassageOut(BaseModel):
+    """引用した箇所の、原本の上の位置（specs/053 R8）"""
+
+    page: int | None
+    boxes: list[dict[str, Any]]
+
+
 class ParseWarningOut(BaseModel):
     code: str
     severity: Literal["info", "warn"]
@@ -689,6 +696,27 @@ async def chunks(
         )
         for c in rows
     ]
+
+
+@router.get("/v1/documents/{doc_id}/passages/{item_id}", response_model=PassageOut)
+async def passage(doc_id: uuid.UUID, item_id: uuid.UUID, ctx: CtxDep) -> PassageOut:
+    """引用した箇所（出典の section_id = チャンクか章の id）の位置。章は中のチャンクの枠をまとめる。"""
+    doc, _ = await _readable_doc(ctx, doc_id)
+    rows = (
+        await ctx.session.execute(
+            select(Chunk.page_start, Chunk.boxes)
+            .where(
+                Chunk.content_hash == doc.content_hash,
+                or_(Chunk.id == item_id, Chunk.section_id == item_id),
+            )
+            .order_by(Chunk.ordinal)
+        )
+    ).all()
+    if not rows:
+        raise not_found()
+    boxes = [b for _, bs in rows for b in bs]
+    page = boxes[0]["page"] if boxes else rows[0][0]
+    return PassageOut(page=page, boxes=boxes)
 
 
 _ASSET = re.compile(r"^[A-Za-z0-9._-]{1,128}$")

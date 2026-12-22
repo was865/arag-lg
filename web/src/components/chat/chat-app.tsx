@@ -696,7 +696,6 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
               running={running}
               scope={scope}
               focusKey={composerFocus}
-              quiet={home}
               image={queryImage}
               imageBusy={imageBusy}
               onPickImage={imageInput ? (f) => void pickImage(f) : undefined}

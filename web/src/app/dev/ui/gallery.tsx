@@ -234,7 +234,7 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
           <p className="m-0 max-w-[46ch] text-callout leading-[1.8] text-fg-2">
             9 月に PM-04 が保守で止まった時間は、合計 <strong className="font-semibold text-fg">135 分</strong>です
             <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />。いちばん長かったのは 9 月 19 日の軸受交換でした
-            <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />
+            <Seal n={1} tone="quiet" className="mx-0.5 align-[2px]" />
             <Seal n={2} tone="soft" data-on="" className="align-[2px]" />。
           </p>
           <p className="m-0 text-caption text-muted">

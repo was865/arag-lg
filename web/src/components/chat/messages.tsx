@@ -334,7 +334,7 @@ export function StreamingAnswer({
   citationStyle: CitationStyle;
 }) {
   return (
-    <div className="text-callout text-fg-2">
+    <div data-answer className="min-w-0 text-callout text-fg-2">
       <AnswerMarkdown text={text} onCite={onCite} citationStyle={citationStyle} streaming={streaming} />
       {streaming && (
         <span className="ml-px inline-block h-4 w-2 animate-breathe rounded-[2px] bg-accent align-[-3px] motion-reduce:animate-none" />
@@ -419,6 +419,48 @@ export function Transcript({
         const prev = turns[idx - 1];
         const showSeparator = !!turn.createdAt &&
           (idx === 0 || !prev?.createdAt || !sameLocalDay(new Date(prev.createdAt), new Date(turn.createdAt)));
+        const answered = turn.answer.length > 0 || turn.streaming;
+        // 回答の後ろに続くもの（図・知らせ・操作・続けて聞く候補）
+        const after = (
+          <>
+          {/* 引用した節の原図（確定した出典にだけ付く。specs/044 R6） */}
+          {turn.answer.length > 0 && <AnswerFigures items={answerFigures(turn.citationMap, turn.sources)} />}
+          {/* 取消でも途中までの回答は残す（runner が保存する） */}
+          {turn.status === "cancelled" && <CancelledNotice onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
+          {turn.status === "done" && turn.noAnswerReason === "no_relevant_sources" && turn.answer.trim() && (
+            <UncitedNotice />
+          )}
+          {turn.status === "done" && (
+            <TimeCompare answer={turn.answer} citationMap={turn.citationMap} sources={turn.sources} onCite={(n) => onCite(n, idx)} />
+          )}
+          {turn.status === "done" && <UnverifiedNumbersNotice numbers={unverifiedNumbers(turn.steps)} answer={turn.answer} />}
+          {turn.status === "error" && <ErrorNotice message={turn.error} onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
+          {/* 回答なし（資料が無い・上限など）も「問題を報告」から過程ごと届ける（specs/028 R12） */}
+          {turn.status === "done" && turn.noAnswerReason && canReport(turn) && (
+            <div className="-mb-1 flex">{report(turn, idx)}</div>
+          )}
+          {offer === "fallback" && <DeepOffer kind="fallback" onDeep={() => onDeep?.(idx)} />}
+          {/* 各 done 回答が自分の指標・操作を持つ（複数ターン対応）。 */}
+          {turn.status === "done" && (
+            <AnswerFooter
+              tokens={turn.tokens} durationMs={turn.durationMs}
+              onCopy={() => onCopy(idx)} onDownload={() => onDownload(idx)} onDownloadHtml={() => onDownloadHtml(idx)} onRegenerate={() => onRegenerate(idx)}
+              onFeedback={(v) => onFeedback(v, idx)}
+              onFeedbackDetail={(v) => onFeedbackDetail(v, idx)}
+              feedback={feedback[idx] ?? turn.feedback ?? null}
+              feedbackDisabled={!turn.messageId}
+            />
+          )}
+          {onFollowup && (
+            <Followups
+              items={followupsFor(turn, isLast, running)}
+              pending={followupsPending(turn, isLast, running)}
+              clarify={isClarify(turn)}
+              onSend={onFollowup}
+            />
+          )}
+          </>
+        );
         return (
           <m.div
             key={idx}
@@ -461,10 +503,11 @@ export function Transcript({
               />
               {progress && <DeepProgressPanel progress={progress} running={running} />}
               {offer === "suggest" && <DeepOffer kind="suggest" onDeep={() => onDeep?.(idx)} />}
-              {(turn.answer.length > 0 || turn.streaming) && (
-                // 回答と根拠カード。幅が足りれば横に、足りなければ下に並べる（specs/025 R45）
+              {answered && (
+                // 回答と根拠。幅が足りれば根拠を横に（回答の下の操作までを 1 つの列にし、窓の横に空きを作らない）、
+                // 足りなければ回答のすぐ下に並べる（specs/025 R45・053）
                 <div className="@container">
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-3.5 @[760px]:grid-cols-[minmax(0,1fr)_248px]">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-x-7 gap-y-3.5 @[760px]:grid-cols-[minmax(0,1fr)_264px] @[760px]:grid-rows-[auto_1fr] @[900px]:grid-cols-[minmax(0,1fr)_312px]">
                     {turn.streaming && turn.answer.length === 0 && turn.staleAnswer ? (
                       // 差し戻された下書き: 書き直しが届くまで薄く残す（急に消えて行が跳ねないように）
                       <div className="flex flex-col gap-2" aria-live="polite">
@@ -479,46 +522,18 @@ export function Transcript({
                     ) : (
                       <StreamingAnswer text={turn.answer} streaming={turn.streaming} onCite={(n) => onCite(n, idx)} citationStyle={citationStyle} />
                     )}
-                    <EvidenceRail items={evidenceList(turn.citationMap, turn.sources)} onOpen={(n) => onCite(n, idx)} />
+                    <EvidenceRail
+                      items={evidenceList(turn.citationMap, turn.sources)}
+                      question={turn.query}
+                      answer={turn.answer}
+                      onOpen={(n) => onCite(n, idx)}
+                      className="@[760px]:col-start-2 @[760px]:row-span-2 @[760px]:row-start-1"
+                    />
+                    <div className="flex min-w-0 flex-col gap-3.5 empty:hidden max-md:gap-3 @[760px]:col-start-1">{after}</div>
                   </div>
                 </div>
               )}
-              {/* 引用した節の原図（確定した出典にだけ付く。specs/044 R6） */}
-              {turn.answer.length > 0 && <AnswerFigures items={answerFigures(turn.citationMap, turn.sources)} />}
-              {/* 取消でも途中までの回答は残す（runner が保存する） */}
-              {turn.status === "cancelled" && <CancelledNotice onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
-              {turn.status === "done" && turn.noAnswerReason === "no_relevant_sources" && turn.answer.trim() && (
-                <UncitedNotice />
-              )}
-              {turn.status === "done" && (
-                <TimeCompare answer={turn.answer} citationMap={turn.citationMap} sources={turn.sources} onCite={(n) => onCite(n, idx)} />
-              )}
-              {turn.status === "done" && <UnverifiedNumbersNotice numbers={unverifiedNumbers(turn.steps)} answer={turn.answer} />}
-              {turn.status === "error" && <ErrorNotice message={turn.error} onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
-              {/* 回答なし（資料が無い・上限など）も「問題を報告」から過程ごと届ける（specs/028 R12） */}
-              {turn.status === "done" && turn.noAnswerReason && canReport(turn) && (
-                <div className="-mb-1 flex">{report(turn, idx)}</div>
-              )}
-              {offer === "fallback" && <DeepOffer kind="fallback" onDeep={() => onDeep?.(idx)} />}
-              {/* 各 done 回答が自分の指標・操作を持つ（複数ターン対応）。 */}
-              {turn.status === "done" && (
-                <AnswerFooter
-                  tokens={turn.tokens} durationMs={turn.durationMs}
-                  onCopy={() => onCopy(idx)} onDownload={() => onDownload(idx)} onDownloadHtml={() => onDownloadHtml(idx)} onRegenerate={() => onRegenerate(idx)}
-                  onFeedback={(v) => onFeedback(v, idx)}
-                  onFeedbackDetail={(v) => onFeedbackDetail(v, idx)}
-                  feedback={feedback[idx] ?? turn.feedback ?? null}
-                  feedbackDisabled={!turn.messageId}
-                />
-              )}
-              {onFollowup && (
-                <Followups
-                  items={followupsFor(turn, isLast, running)}
-                  pending={followupsPending(turn, isLast, running)}
-                  clarify={isClarify(turn)}
-                  onSend={onFollowup}
-                />
-              )}
+              {!answered && after}
             </AssistantMessage>
           </m.div>
         );

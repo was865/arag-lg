@@ -17,10 +17,12 @@ export const sealClass = cva(
        * solid: 朱の塗りに白い数字（ブランドの印・見本）。
        * soft: 本文・根拠カードの番号（specs/042 R2・R3）。ふだんは淡い朱の地に朱の数字で、
        * 印とカードが連動して光るとき（`data-on`、ui/link-marks）だけ朱の塗りになる。並んでも画面が赤くならない。
+       * quiet: 直前と同じ番号（specs/053 R12）。色を付けない。光るときは soft と同じ。
        */
       tone: {
         solid: "bg-accent-fill text-white",
         soft: "bg-accent-soft text-accent transition-colors duration-(--duration-fast) data-[on]:bg-accent-fill data-[on]:text-white",
+        quiet: "bg-transparent text-muted transition-colors duration-(--duration-fast) data-[on]:bg-accent-fill data-[on]:text-white",
       },
     },
     defaultVariants: { size: "sm", tone: "solid" },

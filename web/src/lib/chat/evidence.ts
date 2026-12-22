@@ -9,15 +9,11 @@ export interface Evidence {
   title: string;
   heading: string;
   page?: number;
-  /** 抜粋（長ければ切り詰める） */
-  excerpt: string;
-  /** 関連度（0〜1）。取れていなければ undefined */
-  score?: number;
+  /** 引用した箇所の本文（原本の窓が紙面の形で見せる。specs/053） */
+  body: string;
   /** 社内システムの結果（specs/032） */
   system?: boolean;
 }
-
-const EXCERPT_MAX = 160;
 
 /** 引用番号 → 出典の対応から、回答の横に並べる根拠を作る。同じ箇所を指す番号は 1 枚にまとめる。 */
 export function evidenceList(citationMap: CitationMap, sources: Source[]): Evidence[] {
@@ -33,7 +29,6 @@ export function evidenceList(citationMap: CitationMap, sources: Source[]): Evide
     const source = sources.find((s) => s.id === sourceId);
     if (!source) continue;
     const section = source.sections.find((s) => s.id === sectionId) ?? source.sections[0];
-    const body = plainExcerpt(section?.body ?? "");
     byKey.set(key, {
       numbers: [n],
       sourceId,
@@ -41,24 +36,17 @@ export function evidenceList(citationMap: CitationMap, sources: Source[]): Evide
       title: source.title,
       heading: section?.heading ?? "",
       page: section?.page,
-      excerpt: body.length > EXCERPT_MAX ? `${body.slice(0, EXCERPT_MAX)}…` : body,
-      score: source.score,
+      body: section?.body ?? "",
       ...(source.type === "system" ? { system: true } : {}),
     });
   }
   return [...byKey.values()];
 }
 
-/** 抜粋用に Markdown の記号を落とす（表の罫線の行を捨て、縦線は区切りの点に、見出し・強調の記号は消す）。 */
-export function plainExcerpt(body: string): string {
-  return body
-    .split("\n")
-    .filter((line) => !/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/.test(line))
-    .map((line) => line.replace(/^\s*\|/, "").replace(/\|\s*$/, "").replace(/\s*\|\s*/g, " · "))
-    .join(" ")
-    .replace(/[#*`>]+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/** 箇所の場所の言い方。表計算はシート、スライドは枚数で数える（どれも「ページ」と呼ばない） */
+export function placeUnit(title: string): "page" | "sheet" | "slide" {
+  if (/\.(xlsx|xls|csv)$/i.test(title)) return "sheet";
+  return /\.(pptx|ppt)$/i.test(title) ? "slide" : "page";
 }
 
 export interface RetrieveHit {

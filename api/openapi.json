@@ -3336,6 +3336,36 @@
         "title": "ParseWarningOut",
         "type": "object"
       },
+      "PassageOut": {
+        "description": "引用した箇所の、原本の上の位置（specs/053 R8）",
+        "properties": {
+          "boxes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "page",
+          "boxes"
+        ],
+        "title": "PassageOut",
+        "type": "object"
+      },
       "PathHit": {
         "properties": {
           "chunk_id": {
@@ -7889,6 +7919,60 @@
           }
         },
         "summary": "Parse Report",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{doc_id}/passages/{item_id}": {
+      "get": {
+        "description": "引用した箇所（出典の section_id = チャンクか章の id）の位置。章は中のチャンクの枠をまとめる。",
+        "operationId": "passage_v1_documents__doc_id__passages__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Passage",
         "tags": [
           "documents"
         ]

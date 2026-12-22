@@ -5,9 +5,10 @@ from collections.abc import Awaitable, Callable
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from arag.db.models import Chunk
 from arag.ingest.index import QdrantIndex
 from arag.ingest.pipeline import run_ingest
 
@@ -207,6 +208,23 @@ async def test_previews(
     assert (await client.get(f"/v1/documents/{doc}/sections", headers=BOB)).status_code == 404
     chunks = (await client.get(f"/v1/documents/{doc}/chunks", headers=ALICE)).json()
     assert chunks[0]["context"].startswith("規程 >") and chunks[0]["section_id"] == outline[0]["id"]
+    # 引用した箇所の位置（specs/053 R8）。チャンクの id でも章の id でも引ける。md には枠が無い
+    for item in (chunks[0]["id"], outline[1]["id"]):
+        res = await client.get(f"/v1/documents/{doc}/passages/{item}", headers=ALICE)
+        assert res.status_code == 200 and res.json() == {"page": None, "boxes": []}
+        assert (await client.get(f"/v1/documents/{doc}/passages/{item}", headers=BOB)).status_code == 404
+    missing = await client.get(f"/v1/documents/{doc}/passages/{uuid.uuid4()}", headers=ALICE)
+    assert missing.status_code == 404
+    box = {"page": 3, "bbox": [1.0, 2.0, 3.0, 4.0], "origin": "BOTTOMLEFT"}
+    async with sessionmaker() as s:
+        first = update(Chunk).where(Chunk.id == uuid.UUID(chunks[0]["id"]))
+        await s.execute(first.values(boxes=[box], page_start=3))
+        await s.commit()
+    for item in (chunks[0]["id"], chunks[0]["section_id"]):
+        assert (await client.get(f"/v1/documents/{doc}/passages/{item}", headers=ALICE)).json() == {
+            "page": 3,
+            "boxes": [box],
+        }
     for bad in ["..%2Fdocling.json", ".hidden", "x"]:
         assert (await client.get(f"/v1/documents/{doc}/assets/{bad}", headers=ALICE)).status_code == 404
     # 他人は参照できない

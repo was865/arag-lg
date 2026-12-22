@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { createContext, useContext, useMemo, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -11,9 +11,10 @@ import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { remarkCitations } from "@/components/chat/remark-citations";
 import { remarkBr } from "@/components/chat/remark-br";
+import { remarkLead } from "@/components/chat/remark-lead";
 import { remarkStrong } from "@/components/chat/remark-strong";
 import { sealClass } from "@/components/ui/seal";
-import { linkEvidence } from "@/components/chat/evidence-rail";
+import { linkEvidence, showEvidence } from "@/components/chat/evidence-link";
 import { splitForFade } from "@/lib/chat/evidence";
 
 export interface AnswerMarkdownProps {
@@ -25,7 +26,7 @@ export interface AnswerMarkdownProps {
   className?: string;
 }
 
-function citeBtnClass(style: CitationStyle) {
+function citeBtnClass(style: CitationStyle, quiet: boolean) {
   const base =
     "inline-flex cursor-pointer items-center justify-center border-0 font-mono leading-none transition-[background,transform] duration-100 hover:-translate-y-px";
   if (style === "chip")
@@ -33,8 +34,12 @@ function citeBtnClass(style: CitationStyle) {
   if (style === "pill")
     return cn(base, "mx-0.5 h-[18px] rounded-full bg-accent-fill px-[7px] text-mini font-semibold text-white");
   // numbered: 朱の印（specs/025 R43）。ふだんは淡く、ホバー・連動（data-on）で朱の塗りになる（specs/042 R2）。
-  // 並ぶと本文より目立つので、大きさ・位置は動かさない
-  return cn(sealClass({ size: "sm", tone: "soft" }), "mx-0.5 cursor-pointer border-0 align-[2px] hover:bg-accent-fill hover:text-white");
+  // 並ぶと本文より目立つので、大きさ・位置は動かさない。直前と同じ番号は色も付けない（specs/053 R12）。
+  // 原本の窓が見せている箇所の印（data-active）は、窓が出ている幅でだけ塗りにする
+  return cn(
+    sealClass({ size: "sm", tone: quiet ? "quiet" : "soft" }),
+    "mx-0.5 cursor-pointer border-0 align-[2px] outline-none hover:bg-accent-fill hover:text-white focus-visible:ring-2 focus-visible:ring-accent/50 @[760px]:data-[active]:bg-accent-fill @[760px]:data-[active]:text-white",
+  );
 }
 
 /** 連動（data-on）の見え方。番号の印は塗りに変わるだけ（Seal の soft）、ほかの形は今までどおり少し浮く */
@@ -42,14 +47,25 @@ function citeOnClass(style: CitationStyle) {
   return style === "numbered" ? "" : "data-[on]:-translate-y-px data-[on]:scale-110 data-[on]:shadow-[0_0_0_4px_var(--accent-soft)]";
 }
 
-/** 引用番号ボタン。クリックで該当出典を開く（onCite）。ホバー・フォーカスで同じ番号の根拠カードを光らせる。 */
-function CitationButton({ n, style, onCite }: { n: number; style: CitationStyle; onCite: (n: number) => void }) {
+/** 引用番号ボタン。クリックで該当出典を開く（onCite）。ホバー・フォーカスで同じ番号の根拠を光らせ、原本の窓をその箇所へ移す。 */
+function CitationButton({ n, occ, quiet, style, onCite }: {
+  n: number;
+  /** 同じ番号の何度目の印か（どの文の根拠かを見分ける。specs/053） */
+  occ: number;
+  quiet: boolean;
+  style: CitationStyle;
+  onCite: (n: number) => void;
+}) {
   const { t } = useT();
-  const link = (on: boolean) => (e: { currentTarget: Element }) => linkEvidence(e.currentTarget, n, on);
+  const link = (on: boolean) => (e: { currentTarget: Element }) => {
+    linkEvidence(e.currentTarget, n, on);
+    if (on) showEvidence(e.currentTarget, { n, occ });
+  };
   return (
     <button
       data-cite={n}
-      className={cn(citeBtnClass(style), citeOnClass(style))}
+      data-occ={occ}
+      className={cn(citeBtnClass(style, quiet), citeOnClass(style))}
       title={interpolate(t.chat.openCitation, { n: String(n) })}
       onClick={() => onCite(n)}
       onPointerEnter={link(true)}
@@ -136,6 +152,8 @@ const ANSWER_PROSE = [
   "[&_h3]:mt-3.5 [&_h3]:mb-1.5 [&_h3]:text-callout [&_h3]:font-semibold [&_h3]:text-fg",
   "[&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:text-body [&_h4]:font-semibold [&_h4]:text-fg",
   "[&_p]:my-2",
+  // 結論（最初の短い段落。remark-lead が付ける。specs/053 R13）
+  "[&>p.lead]:mb-3 [&>p.lead]:text-headline [&>p.lead]:leading-[1.7] [&>p.lead]:text-fg",
   "[&_strong]:font-semibold [&_strong]:text-fg",
   "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5",
   "[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5",
@@ -151,6 +169,29 @@ const ANSWER_PROSE = [
   "[&_a]:text-accent [&_a]:underline",
 ].join(" ");
 
+const CiteContext = createContext<{ onCite: (n: number) => void; style: CitationStyle }>({ onCite: () => {}, style: "numbered" });
+
+function AnswerLink({ href, children, ...rest }: React.ComponentProps<"a">) {
+  const { onCite, style } = useContext(CiteContext);
+  if (typeof href === "string" && href.startsWith("#cite-")) {
+    const n = Number(href.slice("#cite-".length));
+    // remark-citations が付けた印の並び
+    const mark = rest as { "data-occ"?: number | string; "data-quiet"?: unknown };
+    if (Number.isFinite(n)) {
+      return <CitationButton n={n} occ={Number(mark["data-occ"] ?? 0)} quiet={Boolean(mark["data-quiet"])} style={style} onCite={onCite} />;
+    }
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+  );
+}
+
+// 描画のたびに関数を作ると、印のボタンが毎回作り直される（原本の窓が付けた印とフォーカスが消える）ので、外に置く
+const COMPONENTS: Components = {
+  a: ({ href, children, ...rest }) => <AnswerLink href={href} {...rest}>{children}</AnswerLink>,
+  img: ({ src, alt }) => <AnswerImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
+};
+
 /**
  * チャット回答を完全な Markdown(GFM: 見出し・表・区切り・コード・タスクリスト、
  * および数式)として整形描画する。markdown-lite だった旧 CitedText を置き換える。
@@ -158,26 +199,18 @@ const ANSWER_PROSE = [
  * セキュリティ上、生 HTML は描画しない(rehype-raw 不使用)。
  */
 export function AnswerMarkdown({ text, onCite, citationStyle, streaming, className }: AnswerMarkdownProps) {
+  const cite = useMemo(() => ({ onCite, style: citationStyle }), [onCite, citationStyle]);
   return (
+    <CiteContext.Provider value={cite}>
     <div className={cn(ANSWER_PROSE, className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkCitations, remarkBr]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkCitations, remarkLead, remarkBr]}
         rehypePlugins={streaming ? [rehypeKatex, rehypeStreamFade] : [rehypeKatex]}
-        components={{
-          a: ({ href, children }) => {
-            if (typeof href === "string" && href.startsWith("#cite-")) {
-              const n = Number(href.slice("#cite-".length));
-              if (Number.isFinite(n)) return <CitationButton n={n} style={citationStyle} onCite={onCite} />;
-            }
-            return (
-              <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
-            );
-          },
-          img: ({ src, alt }) => <AnswerImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
-        }}
+        components={COMPONENTS}
       >
         {text}
       </ReactMarkdown>
     </div>
+    </CiteContext.Provider>
   );
 }
