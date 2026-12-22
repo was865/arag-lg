@@ -7,7 +7,7 @@
  * 作った動きは出さない。使えるシステムが無ければ何も出さない。
  */
 import { useEffect, useState } from "react";
-import { composerToolBtn } from "@/components/chat/composer-classes";
+import { composerFold, composerToolBtn } from "@/components/chat/composer-classes";
 import { Icon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/context";
@@ -80,15 +80,15 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
           aria-label={interpolate(t.chat.systemsTitle, { n: String(systems.length), summary })}
           data-testid="systems-chip"
         >
-          <Icon name="database" size={13} />
-          <span className="max-md:hidden">{t.chat.systemsLabel}</span>
+          <Icon name="database" size={13} className={composerFold.narrow} />
+          <span className={composerFold.systems}>{t.chat.systemsLabel}</span>
           <Dot state={worst} halo={false} />
-          <span className="tabular-nums">{systems.length}</span>
+          <span className={cn("tabular-nums", down.length > 0 && composerFold.narrow)}>{systems.length}</span>
           {/* 札には数だけ（名前を並べると欄の釣り合いが崩れる。specs/042 R4）。名前は title と開いた一覧に */}
           {down.length > 0 ? (
             <span className="whitespace-nowrap text-danger">{interpolate(t.chat.systemsDownCount, { n: String(down.length) })}</span>
           ) : slow.length > 0 ? (
-            <span className="whitespace-nowrap max-md:hidden">{interpolate(t.chat.systemsSlowCount, { n: String(slow.length) })}</span>
+            <span className={cn("whitespace-nowrap", composerFold.systems)}>{interpolate(t.chat.systemsSlowCount, { n: String(slow.length) })}</span>
           ) : null}
         </button>
       </PopoverTrigger>

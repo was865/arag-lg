@@ -22,6 +22,12 @@ describe("clampPanelWidth", () => {
     expect(clampPanelWidth(500, 600)).toBe(300);
   });
 
+  it("並べて出す幅（1181px 以上）では、サイドバーを開いていても会話に 400px 残す", () => {
+    expect(clampPanelWidth(720, 1181)).toBe(521);
+    expect(clampPanelWidth(720, 1280)).toBe(620);
+    expect(clampPanelWidth(720, 1440)).toBe(720);
+  });
+
   it("既定値は 420", () => {
     expect(RP_WIDTH_DEFAULT).toBe(420);
   });

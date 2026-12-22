@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { composerFold } from "@/components/chat/composer-classes";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import type { DeepBudgetView, DeepProgress, PlanItem } from "@/lib/chat/deep";
@@ -27,18 +28,19 @@ export function DeepToggle({
     <button
       type="button"
       aria-pressed={on}
-      title={t.chat.deepToggleTitle}
+      title={`${t.chat.deepToggle}: ${t.chat.deepToggleTitle}`}
+      aria-label={t.chat.deepToggle}
       disabled={disabled}
       onClick={() => onChange(!on)}
       data-testid="deep-toggle"
       className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border-0 px-2 text-footnote font-medium transition-colors max-md:h-8 max-md:px-1.5 disabled:opacity-45",
+        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border-0 px-2 text-footnote font-medium transition-colors max-md:h-8 max-md:px-1.5 @max-[360px]/composer:px-1.5 disabled:opacity-45",
         on ? "bg-accent-soft text-accent" : "bg-transparent text-muted hover:bg-divider hover:text-fg",
         className,
       )}
     >
       <DeepGlyph />
-      <span className="max-md:hidden">{t.chat.deepToggle}</span>
+      <span className={composerFold.deep}>{t.chat.deepToggle}</span>
     </button>
   );
 }

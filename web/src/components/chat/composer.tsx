@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { ScopePicker } from "@/components/chat/scope-picker";
-import { ComposerCaret, composerToolBtn } from "@/components/chat/composer-classes";
+import { ComposerCaret, composerFold, composerToolBtn } from "@/components/chat/composer-classes";
 import { SystemsChip, SystemsChipView } from "@/components/chat/systems-chip";
 import type { SystemStatus } from "@/lib/chat/api";
 import { DeepToggle } from "@/components/chat/deep";
@@ -140,14 +140,18 @@ export function Composer({
   const { t } = useT();
   // 内蔵 ModelPicker を使うか（agents）／外部経路に委ねるか（chat=設定モーダル）
   const hasInlineModelPicker = Boolean(models && onSelectModel);
+  // 検索範囲を絞っているか（既定の「すべて」なら、狭いときに文字を畳んでよい）
+  const scoped = Boolean(scope?.kbId || scope?.documentIds?.length);
+
   const modelButton = (
     <button
       type="button"
       onClick={hasInlineModelPicker ? undefined : onChangeModel}
       disabled={running}
+      title={model.label}
       className={cn(
         composerToolBtn,
-        "min-w-0 shrink data-[state=open]:bg-divider data-[state=open]:text-fg max-md:max-w-[36vw] max-md:text-caption",
+        "min-w-[72px] shrink @max-[360px]/composer:min-w-[64px] data-[state=open]:bg-divider data-[state=open]:text-fg max-md:text-caption",
       )}
     >
       <span className="min-w-0 truncate">{model.label}</span>
@@ -224,7 +228,7 @@ export function Composer({
       <div
         data-tour="composer"
         className={cn(
-          "rounded-[16px] border border-divider-strong bg-surface shadow-e2 transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--shadow-2)] max-md:rounded-sheet",
+          "@container/composer rounded-[16px] border border-divider-strong bg-surface shadow-e2 transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--shadow-2)] max-md:rounded-sheet",
           // 回答を作っている間は、ふちを光が回る
           running && "composer-glow",
         )}
@@ -310,7 +314,7 @@ export function Composer({
           }}
           className="max-h-[180px] min-h-[24px] w-full resize-none border-0 bg-transparent px-4 pb-1 pt-3.5 text-callout leading-[1.5] text-fg outline-none placeholder:text-muted-2 max-md:px-3.5 max-md:text-[16px]"
         />
-        <div className="flex items-center gap-1 px-2 pb-2 pt-1 max-md:gap-0.5 max-md:px-1.5">
+        <div className="flex items-center gap-1 px-2 pb-2 pt-1 max-md:gap-0.5 max-md:px-1.5 @max-[360px]/composer:gap-0.5 @max-[360px]/composer:px-1.5">
           {onAttachFiles && (
             <button type="button" className={toolBtn} title={t.chat.attachTitle} aria-label={t.chat.attachTitle} disabled={running} onClick={() => fileRef.current?.click()}>
               <Icon name="paperclip" size={13} />
@@ -340,14 +344,15 @@ export function Composer({
                 <button
                   type="button"
                   data-tour="scope"
-                  className={cn(toolBtn, "data-[state=open]:bg-divider data-[state=open]:text-fg")}
-                  title={t.chat.scopeTitle}
+                  className={cn(toolBtn, "shrink data-[state=open]:bg-divider data-[state=open]:text-fg", scoped && "min-w-[84px] shrink-[99] @max-[360px]/composer:min-w-[78px] @max-[330px]/composer:min-w-[46px]")}
+                  title={`${t.chat.scopeTitle}: ${scope.label}`}
+                  aria-label={`${t.chat.scopeTitle}: ${scope.label}`}
                   disabled={running}
                 >
-                  <span className="inline-flex items-center">
+                  <span className={cn("inline-flex items-center", scoped && composerFold.tiny)}>
                     <Icon name={scope.iconName} size={13} />
                   </span>
-                  <span className="max-md:max-w-[80px] max-md:truncate">{scope.label}</span>
+                  <span className={cn("min-w-0 truncate", scoped ? "max-w-[180px] @max-[620px]/composer:max-w-[88px]" : composerFold.scope)}>{scope.label}</span>
                   <ComposerCaret />
                 </button>
               </ScopePicker>

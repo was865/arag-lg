@@ -30,3 +30,4 @@
   - [x] 模擬の社内システムが SQL ごとの件数・時間を返す（`traced` が接続を包み、execute ごとに測る）
 - [x] T14 読んだものを名前で書く（R15）・表のセルの `<br>` を改行にする（R16）
   - テスト: `test_read_document_marks_truncation_as_omitted`・`test_read_section_outside_scope_is_not_found`・`test_artifact_round_trip`・`remark-br.test.ts`
+- [x] T15 入力欄の道具を欄の幅で畳む（R17、`composerFold`）。幅 340〜1020px と 375px の画面で、送信ボタンがはみ出さないことをブラウザで測る

@@ -40,3 +40,4 @@
 | `right-panel.tsx` 文書の形式の印（見出しの横） | `text-accent` | `text-muted` |
 
 出典パネルの番号 `[n]`・引用した節の強調は引用の印なので朱のまま。
+- R17: `composer-classes.tsx` の `composerFold` に畳む順と幅を集める（容器は入力欄の面の `@container/composer`）。2 行にする案は欄の高さが変わって本文が動くため、「⋯」に入れる案は回答に効く検索範囲・モデルが隠れるため採らない。
