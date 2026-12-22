@@ -35,6 +35,7 @@ import { Composer } from "@/components/chat/composer";
 import { HomeHero, HomeSuggestions } from "@/components/chat/empty-state";
 import { Transcript } from "@/components/chat/messages";
 import { RightPanel, type RightPanelAction } from "@/components/sources/right-panel";
+import { lookAt, type EvidenceRef, type Look } from "@/lib/chat/passage";
 import { originalUrl } from "@/components/documents/original-preview";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useConversations, NEW_THREAD } from "@/hooks/use-conversations";
@@ -156,6 +157,8 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
   const [activeCiteTurn, setActiveCiteTurn] = useState(0);
   const [activeSourceId, setActiveSourceId] = useState("");
   const [highlightSectionId, setHighlightSectionId] = useState<string | null>(null);
+  // 出典パネルの引用箇所の中で、印を付ける回答の文（specs/053 R16）
+  const [look, setLook] = useState<Look | null>(null);
   const [stats, setStats] = useState<WorkspaceStats | null>(null);
   const [scope, setScope] = useState<ScopeValue>({
     id: "kb:all",
@@ -415,12 +418,13 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
     cancel(runId).catch(() => push(t.feedback.runFailed, "error"));
   };
 
-  const openCitation = (n: number, idx: number) => {
+  const openCitation = (n: number, idx: number, ref?: EvidenceRef) => {
     const c = turns[idx]?.citationMap[n];
     if (!c) return;
     setActiveCiteTurn(idx);
     setActiveSourceId(c.sourceId);
     setHighlightSectionId(c.sectionId);
+    setLook(ref ? lookAt(turns[idx].answer, turns[idx].query, ref) : null);
     setRightPanelOpen(true);
   };
 
@@ -561,6 +565,7 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
               messageId={citeTurn?.status === "done" ? citeTurn.messageId : undefined}
               activeSourceId={activeSourceId}
               highlightSectionId={highlightSectionId}
+              look={look}
               onSetActive={(id) => {
                 setActiveSourceId(id);
                 setHighlightSectionId(null);

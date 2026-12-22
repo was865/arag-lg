@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PanelResizer } from "@/components/sources/panel-resizer";
 import { PlainSectionBody, RenderedSectionBody } from "@/components/sources/rendered-section-body";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { OriginalPreview, originalTabLabel } from "@/components/documents/original-preview";
+import { usePassageMarks } from "@/components/sources/passage-marks";
+import type { Look } from "@/lib/chat/passage";
 import type { CitationMap, Source, SourceType } from "@/lib/types";
 import { IconButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +24,8 @@ interface Props {
   citationMap: CitationMap;
   activeSourceId: string;
   highlightSectionId: string | null;
+  /** 引用箇所の中で探す、回答の文（specs/053 R16） */
+  look?: Look | null;
   onSetActive: (id: string) => void;
   onClose: () => void;
   /** inspect のときは、引用された章（あれば）を第 3 引数で渡す */
@@ -68,16 +72,13 @@ function SourceIcon({ type }: { type: SourceType }) {
 
 type ViewMode = "html" | "text" | "original";
 
-export function RightPanel({ sources, citationMap, contextQuery, activeSourceId, highlightSectionId, onSetActive, onClose, onAction, resizable, panelWidth = 420, onResizeWidth, canShare = false, messageId }: Props) {
+export function RightPanel({ sources, citationMap, contextQuery, activeSourceId, highlightSectionId, look = null, onSetActive, onClose, onAction, resizable, panelWidth = 420, onResizeWidth, canShare = false, messageId }: Props) {
   const { t } = useT();
   const bodyRef = useRef<HTMLDivElement>(null);
   const hlRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("html");
 
-  useEffect(() => {
-    if (!highlightSectionId || !hlRef.current || !bodyRef.current) return;
-    bodyRef.current.scrollTo({ top: Math.max(0, hlRef.current.offsetTop - 80), behavior: "smooth" });
-  }, [highlightSectionId, activeSourceId]);
+  usePassageMarks(bodyRef, hlRef, look, `${activeSourceId}|${highlightSectionId}|${viewMode}`);
 
   const active = sources.find((s) => s.id === activeSourceId) || sources[0];
   // ハイライト中セクション → 先頭セクションの順でページを決定。
@@ -222,7 +223,8 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
               ref={isHl ? hlRef : null}
               className={cn(
                 "relative mb-2.5 min-w-0 rounded-card border-[0.5px] border-transparent px-3.5 py-3 transition-[background,box-shadow]",
-                isHl && "animate-hl-pulse border-accent bg-accent-soft",
+                // 地は白のまま（中の行と値の印を読めるようにする）
+                isHl && "animate-hl-pulse border-accent/50 bg-surface",
               )}
             >
               {isHl && (

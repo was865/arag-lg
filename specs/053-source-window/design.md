@@ -24,3 +24,9 @@
 ## 置き場所
 
 `components/chat/source-window.tsx`（窓）、`evidence-rail.tsx`（窓 + 一覧）。幅が足りない（`@container` < 760px）ときは、これまでどおり横に滑る一列（文書名と見出しだけ）にし、窓は出さない。
+
+## 出典パネルの印（R16）
+
+本文は表・数式・画像の部品が描くので、React の木には手を入れず、描かれた後の DOM に付ける（`components/sources/passage-marks.ts`）。文字の印は CSS Custom Highlight（`::highlight(source-line)`・`::highlight(source-mark)`）、表の行は `data-hit`。描き直しで消えず、選択やコピーにも影響しない。使えないブラウザでは文字の印だけが出ない（表の行の地と、そこへ送る動きは残る）。
+
+行の決め方は窓と同じ `findPassages`。DOM の `tr` と `data-prose` の文字から同じ形の行（`PassageRow`）を作って渡す。

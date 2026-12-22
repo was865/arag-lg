@@ -3,14 +3,7 @@
  * どちらも DOM だけで伝え、回答の Markdown を描き直さない。
  */
 import { linkMarks } from "@/components/ui/link-marks";
-
-/** 本文の 1 つの印: 番号と、同じ番号の何度目か */
-export interface EvidenceRef {
-  n: number;
-  occ: number;
-  /** 印の無い表の行を見ているとき、その行の文（根拠は直前の印の箇所で探す） */
-  claim?: string;
-}
+import type { EvidenceRef } from "@/lib/chat/passage";
 
 /** 同じターンの中で、番号 n の印と根拠を光らせる（消す）。 */
 export function linkEvidence(from: Element, n: number, on: boolean): void {
@@ -26,22 +19,45 @@ export function showEvidence(from: Element, ref: EvidenceRef): void {
 
 const toRef = (cite: HTMLElement): EvidenceRef => ({ n: Number(cite.dataset.cite), occ: Number(cite.dataset.occ) });
 
+/** 「以下の通りです [1]」のように、後ろの箇条書きに掛かる段落 */
+const LEAD_IN = /以下|次の|下記|following|below|[:：]\s*$/i;
+
+/** 印のほかに文字の無い段落（まとまりの後ろの「[1]」） */
+const onlyMarks = (el: Element | null): el is Element =>
+  el?.tagName === "P" && el.querySelector("[data-cite]") != null && [...el.childNodes].every((c) => (c instanceof Element ? c.matches("[data-cite]") : !c.textContent?.trim()));
+
+/** 項目・表の行の文。項目には親の項目の名前を添え、中の項目は含めない（lib/chat/passage の claimsAt と同じ形） */
+function textOfBlock(block: Element): string {
+  if (block.tagName === "TR") return [...block.children].map((c) => c.textContent?.trim()).join(" ");
+  const own = (li: Element) => [...li.childNodes].filter((c) => !(c instanceof Element && c.matches("ul, ol"))).map((c) => c.textContent).join("").trim();
+  const names: string[] = [];
+  for (let li: Element | null | undefined = block; li; li = li.parentElement?.closest("[data-answer] li")) names.unshift(own(li));
+  return names.join(" ");
+}
+
 /**
- * 段落・項目・表の行が指す箇所。中の最初の印。表の行に印が無いとき（「以下の通りです [1]」の後の表）だけは、
- * 直前の印の箇所から行の文で探す。文章には広げない（根拠の無い文を、根拠があるように見せない）。
+ * 段落・項目・表の行が指す箇所。中の最初の印。
+ * 印の無い項目・表の行は、まとまりに掛かる印（すぐ後ろの印だけの段落・「以下の通りです [1]」の段落）の箇所から、その文で探す。
+ * ほかの文章には広げない（根拠の無い文を、根拠があるように見せない）。
  */
 function refOf(block: Element): EvidenceRef | null {
   const own = block.querySelector<HTMLElement>("[data-cite]");
   if (own) return toRef(own);
-  if (block.tagName !== "TR" || block.closest("thead")) return null;
-  const table = block.closest("table")!;
-  if (table.querySelector("[data-cite]")) return null;
+  if (!block.matches("li, tr") || block.closest("thead")) return null;
+  let group = block.closest("ul, ol, table")!;
+  for (let up = group.parentElement?.closest("ul, ol"); up; up = up.parentElement?.closest("ul, ol")) group = up;
+  const claim = textOfBlock(block);
+  const after = group.nextElementSibling;
+  if (onlyMarks(after)) return { ...toRef(after.querySelector<HTMLElement>("[data-cite]")!), claim };
+  if (group.querySelector("[data-cite]")) return null;
   const before = [...block.closest("[data-answer]")!.querySelectorAll<HTMLElement>("[data-cite]")].filter(
-    (c) => c.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+    (c) => c.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
   const last = before.at(-1);
-  const claim = [...block.children].map((c) => c.textContent?.trim()).join(" ");
-  return last ? { ...toRef(last), claim } : null;
+  if (!last) return null;
+  const lead = group.previousElementSibling;
+  if (group.tagName !== "TABLE" && !(lead?.contains(last) && LEAD_IN.test(lead.textContent ?? ""))) return null;
+  return { ...toRef(last), claim };
 }
 
 /** ポインタが通り過ぎただけでは窓を動かさない時間 */

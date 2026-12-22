@@ -37,7 +37,7 @@ export function SectionImage({ src, alt }: { src: string; alt: string }) {
 }
 
 export function PlainSectionBody({ body, className }: { body: string; className?: string }) {
-  return <div className={cn(proseCls, className)}>{body}</div>;
+  return <div data-prose className={cn(proseCls, className)}>{body}</div>;
 }
 
 /** 文書本文を HTML整形ビューとして描画する。
@@ -57,7 +57,7 @@ export function RenderedSectionBody({ body, blockType, className }: { body: stri
         if (s.kind === "image") return <SectionImage key={i} src={s.src} alt={s.alt} />;
         if (s.kind === "mermaid") return <MermaidDiagram key={i} code={s.code} />;
         return (
-          <div key={i} className={proseCls}>
+          <div key={i} data-prose className={proseCls}>
             <TeXText text={s.text} />
           </div>
         );

@@ -7,12 +7,12 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
-import { linkEvidence, markActive, onShowEvidence, type EvidenceRef } from "@/components/chat/evidence-link";
+import { linkEvidence, markActive, onShowEvidence } from "@/components/chat/evidence-link";
 import { SourceWindow, placeLabel } from "@/components/chat/source-window";
 import { Seal } from "@/components/ui/seal";
 import { overflowData, useOverflow } from "@/components/ui/use-overflow";
 import { sectionLabel, type Evidence } from "@/lib/chat/evidence";
-import { claimAt, contextAt } from "@/lib/chat/passage";
+import { lookAt, type EvidenceRef } from "@/lib/chat/passage";
 import { SYSTEM_META, getFileMeta } from "@/lib/file-types";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
@@ -28,7 +28,7 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
   question: string;
   /** 回答の Markdown（印の付いた文を取り出す） */
   answer: string;
-  onOpen: (n: number) => void;
+  onOpen: (ref: EvidenceRef) => void;
   className?: string;
 }) {
   const { t } = useT();
@@ -41,9 +41,8 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
   const n = active?.n;
   const occ = active?.occ;
 
-  const row = active?.claim;
-  const claim = useMemo(() => row ?? (n == null || occ == null ? "" : claimAt(answer, n, occ)), [answer, n, occ, row]);
-  const context = useMemo(() => (n == null || occ == null ? [] : contextAt(answer, n, occ, question)), [answer, n, occ, question]);
+  const claim = active?.claim;
+  const look = useMemo(() => (n == null || occ == null ? null : lookAt(answer, question, { n, occ, claim })), [answer, question, n, occ, claim]);
 
   const any = items.length > 0;
   useEffect(() => {
@@ -65,7 +64,7 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
     if (b.top < a.top || b.bottom > a.bottom) list.scrollBy({ top: b.top < a.top ? b.top - a.top : b.bottom - a.bottom, behavior: "smooth" });
   }, [n]);
 
-  if (!shown || !active) return null;
+  if (!shown || !active || !look) return null;
   return (
     // 横並びのときは、この外枠の高さを回答の側に合わせる（contain:size で中身の高さを行の高さに数えない）。
     // 一覧が多ければ一覧だけが内側でスクロールし、窓は残る。
@@ -81,9 +80,8 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
         <SourceWindow
           evidence={shown}
           n={active.n}
-          claim={claim}
-          context={context}
-          onOpen={() => onOpen(active.n)}
+          look={look}
+          onOpen={() => onOpen(active)}
           className="hidden h-[264px] @[760px]:flex"
         />
         {/* 狭いときは横に滑らせる一列（縦に積むと画面を占めるため） */}
@@ -109,7 +107,7 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
                 key={`${e.sourceId}|${e.sectionId}`}
                 type="button"
                 data-evidence={e.numbers.join(" ")}
-                onClick={() => onOpen(e.numbers[0])}
+                onClick={() => onOpen(e === shown ? active : { n: e.numbers[0], occ: 0 })}
                 onPointerEnter={link(true)}
                 onPointerLeave={link(false)}
                 onFocus={link(true)}

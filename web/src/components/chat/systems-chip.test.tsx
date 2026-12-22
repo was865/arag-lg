@@ -27,6 +27,11 @@ describe("入力欄の社内システムの札（specs/042 R4）", () => {
     // 名前は title・読み上げに残す
     expect(html).toContain('title="社内システム 3 件: 保全システム 停止"');
   });
+  it("全部が止まっているときは、同じ数を 2 度書かない", () => {
+    const html = render(<SystemsChipView systems={[sys("erp", "ERP", "down"), sys("maint", "保全システム", "down")]} />);
+    expect(html).toContain("2 件停止");
+    expect(html).not.toMatch(/tabular-nums[^>]*>2</);
+  });
   it("遅いだけのときは「N 件遅い」", () => {
     const html = render(<SystemsChipView systems={[...ok, sys("maint", "保全システム", "slow"), sys("issues", "課題", "slow")]} />);
     expect(html).toContain("2 件遅い");

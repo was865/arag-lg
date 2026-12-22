@@ -19,7 +19,8 @@ import { splitForFade } from "@/lib/chat/evidence";
 
 export interface AnswerMarkdownProps {
   text: string;
-  onCite: (n: number) => void;
+  /** occ: 同じ番号の何度目の印か（どの文の根拠か） */
+  onCite: (n: number, occ: number) => void;
   citationStyle: CitationStyle;
   /** 生成中（届いた文字を淡く出す） */
   streaming?: boolean;
@@ -54,7 +55,7 @@ function CitationButton({ n, occ, quiet, style, onCite }: {
   occ: number;
   quiet: boolean;
   style: CitationStyle;
-  onCite: (n: number) => void;
+  onCite: (n: number, occ: number) => void;
 }) {
   const { t } = useT();
   const link = (on: boolean) => (e: { currentTarget: Element }) => {
@@ -67,7 +68,7 @@ function CitationButton({ n, occ, quiet, style, onCite }: {
       data-occ={occ}
       className={cn(citeBtnClass(style, quiet), citeOnClass(style))}
       title={interpolate(t.chat.openCitation, { n: String(n) })}
-      onClick={() => onCite(n)}
+      onClick={() => onCite(n, occ)}
       onPointerEnter={link(true)}
       onPointerLeave={link(false)}
       onFocus={link(true)}
@@ -169,7 +170,7 @@ const ANSWER_PROSE = [
   "[&_a]:text-accent [&_a]:underline",
 ].join(" ");
 
-const CiteContext = createContext<{ onCite: (n: number) => void; style: CitationStyle }>({ onCite: () => {}, style: "numbered" });
+const CiteContext = createContext<{ onCite: (n: number, occ: number) => void; style: CitationStyle }>({ onCite: () => {}, style: "numbered" });
 
 function AnswerLink({ href, children, ...rest }: React.ComponentProps<"a">) {
   const { onCite, style } = useContext(CiteContext);

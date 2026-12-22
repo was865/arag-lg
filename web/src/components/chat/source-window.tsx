@@ -14,7 +14,7 @@ import { TeXText } from "@/components/sources/tex-text";
 import { cardClass } from "@/components/ui/card";
 import { Seal } from "@/components/ui/seal";
 import { placeUnit, sectionLabel, type Evidence } from "@/lib/chat/evidence";
-import { findPassage, foldTable, markRanges, passageRows, type PassageRow } from "@/lib/chat/passage";
+import { findPassages, foldTable, markRanges, passageRows, type Look, type PassageRow } from "@/lib/chat/passage";
 import { panTo, pdfLines, rangeRects, type PdfLine, type PdfTextItem } from "@/lib/chat/source-window";
 import { SYSTEM_META, getFileMeta, isPdf } from "@/lib/file-types";
 import { libraryApi } from "@/lib/library/api";
@@ -26,12 +26,9 @@ import { interpolate } from "@/i18n/interpolate";
 import { cn } from "@/lib/utils";
 
 /** 何を、どの文のために見せるか */
-interface Look {
+interface Shown {
   evidence: Evidence;
-  /** 印の付いた回答の文 */
-  claim: string;
-  /** その文が何についてのものか（lib/chat/passage の contextAt） */
-  context: string[];
+  look: Look;
 }
 
 const SHEET = "absolute left-0 top-0 transition-transform duration-(--duration-glide) ease-(--ease-glide) motion-reduce:transition-none";
@@ -91,9 +88,9 @@ function groupRows(rows: PassageRow[]): { table: boolean; from: number; rows: Pa
   return out;
 }
 
-function PaperView({ evidence, claim, context }: Look) {
+function PaperView({ evidence, look }: Shown) {
   const rows = useMemo(() => passageRows(evidence.body), [evidence.body]);
-  const { index: target, indexes, terms } = useMemo(() => findPassage(rows, claim, context), [rows, claim, context]);
+  const { index: target, hits } = useMemo(() => findPassages(rows, look.claims, look.context), [rows, look]);
   const heading = sectionLabel(evidence.heading);
   const { viewRef, sheetRef } = useSheet(
     useCallback(
@@ -118,7 +115,7 @@ function PaperView({ evidence, claim, context }: Look) {
       [target],
     ),
   );
-  const lineCls = (i: number) => (indexes.includes(i) ? "source-line" : undefined);
+  const lineCls = (i: number) => (hits.has(i) ? "source-line" : undefined);
   return (
     <div ref={viewRef} className="absolute inset-0 overflow-hidden bg-surface">
       <div ref={sheetRef} className={cn(SHEET, "flex w-max min-w-full flex-col gap-1.5 px-3.5 py-3 text-caption leading-[1.7] text-fg-2")}>
@@ -141,7 +138,7 @@ function PaperView({ evidence, claim, context }: Look) {
                         <tr key={i} data-row={i} className={cn(r.header && "bg-surface-2 text-muted", lineCls(i))}>
                           {r.cells.map((c, j) => (
                             <td key={j} className="max-w-[150px] truncate border-[0.5px] border-divider-strong px-2 py-[3px]">
-                              {indexes.includes(i) ? <Marked text={c} terms={terms} /> : c}
+                              {hits.has(i) ? <Marked text={c} terms={hits.get(i)!} /> : c}
                             </td>
                           ))}
                         </tr>
@@ -158,7 +155,7 @@ function PaperView({ evidence, claim, context }: Look) {
                 <img key={g.from} data-row={g.from} src={r.src} alt={r.alt} loading="lazy" className="max-h-[180px] max-w-[270px] self-start object-contain" />
               ) : r.kind === "text" ? (
                 <div key={g.from} data-row={g.from} className={cn("-mx-1 w-[280px] rounded-[3px] px-1 [overflow-wrap:anywhere]", lineCls(g.from))}>
-                  {indexes.includes(g.from) ? <Marked text={r.text} terms={terms} /> : <TeXText text={r.text} />}
+                  {hits.has(g.from) ? <Marked text={r.text} terms={hits.get(g.from)!} /> : <TeXText text={r.text} />}
                 </div>
               ) : null,
             )
@@ -202,7 +199,7 @@ async function loadSpots(docId: string, itemId: string): Promise<PdfSpot[]> {
 
 const zoom = (r: Rect, s: number): Rect => ({ left: r.left * s, top: r.top * s, width: r.width * s, height: r.height * s });
 
-function PdfView({ evidence, claim, context, onFail, onPage }: Look & { onFail: () => void; onPage: (page: number) => void }) {
+function PdfView({ evidence, look, onFail, onPage }: Shown & { onFail: () => void; onPage: (page: number) => void }) {
   // 同じ文書の別の箇所へ移るときは、次が読めるまで前の箇所を見せておく
   const [spots, setSpots] = useState<PdfSpot[]>([]);
   useEffect(() => {
@@ -218,10 +215,10 @@ function PdfView({ evidence, claim, context, onFail, onPage }: Look & { onFail: 
 
   const found = useMemo(() => {
     const flat = spots.flatMap((spot) => spot.lines.map((line) => ({ spot, line })));
-    const { index: i, indexes, terms } = findPassage(
+    const { index: i, hits } = findPassages(
       flat.map(({ line: l }): PassageRow => (l.cells ? { kind: "row", table: 0, header: false, cells: [l.text] } : { kind: "text", text: l.text })),
-      claim,
-      context,
+      look.claims,
+      look.context,
     );
     const spot = i < 0 ? spots[0] : flat[i].spot;
     if (!spot) return null;
@@ -236,12 +233,12 @@ function PdfView({ evidence, claim, context, onFail, onPage }: Look & { onFail: 
       line: line && zoom(line, s),
       cells: Boolean(line?.cells),
       // 同じページにある、対応する行のすべて（始めの行が見せる行）
-      lines: indexes.filter((k) => flat[k].spot === spot).map((k) => zoom(flat[k].line, s)),
-      marks: indexes
-        .filter((k) => flat[k].spot === spot)
-        .flatMap((k) => rangeRects(flat[k].line, markRanges(flat[k].line.text, terms)).map((r) => ({ ...zoom(r, s), of: k === i }))),
+      lines: [...hits.keys()].filter((k) => flat[k].spot === spot).map((k) => zoom(flat[k].line, s)),
+      marks: [...hits]
+        .filter(([k]) => flat[k].spot === spot)
+        .flatMap(([k, terms]) => rangeRects(flat[k].line, markRanges(flat[k].line.text, terms)).map((r) => ({ ...zoom(r, s), of: k === i }))),
     };
-  }, [spots, claim, context]);
+  }, [spots, look]);
   const { viewRef, sheetRef } = useSheet(
     useCallback(
       (view) => {
@@ -272,7 +269,7 @@ function PdfView({ evidence, claim, context, onFail, onPage }: Look & { onFail: 
           <>
             <PageCanvas key={found.spot.page} proxy={found.spot.proxy} scale={found.scale} onFail={onFail} />
             {found.line ? (
-              <div key={claim} className="mix-blend-multiply">
+              <div key={look.claims.join()} className="mix-blend-multiply">
                 {found.lines.map((r, i) => (
                   <span key={i} className="source-line absolute rounded-[2px]" style={grow(r, 3)} />
                 ))}
@@ -336,7 +333,7 @@ export function placeLabel(t: Dictionary, title: string, page: number): string {
   return interpolate(unit, { n: String(page) });
 }
 
-export function SourceWindow({ evidence, n, claim, context, onOpen, className }: Look & {
+export function SourceWindow({ evidence, n, look, onOpen, className }: Shown & {
   /** 見せている印の番号 */
   n: number;
   onOpen: () => void;
@@ -372,9 +369,9 @@ export function SourceWindow({ evidence, n, claim, context, onOpen, className }:
       <span aria-hidden className="relative block min-h-0 w-full flex-1">
         {near &&
           (pdf ? (
-            <PdfView key={evidence.sourceId} evidence={evidence} claim={claim} context={context} onFail={onFail} onPage={setPdfPage} />
+            <PdfView key={evidence.sourceId} evidence={evidence} look={look} onFail={onFail} onPage={setPdfPage} />
           ) : (
-            <PaperView key={place} evidence={evidence} claim={claim} context={context} />
+            <PaperView key={place} evidence={evidence} look={look} />
           ))}
       </span>
     </button>

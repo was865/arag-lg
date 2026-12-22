@@ -10,6 +10,7 @@ import { AgentActivity } from "@/components/chat/agent-activity";
 import { DeepOffer, DeepProgressPanel } from "@/components/chat/deep";
 import { deepProgress, isDeepTurn } from "@/lib/chat/deep";
 import { EvidenceRail } from "@/components/chat/evidence-rail";
+import type { EvidenceRef } from "@/lib/chat/passage";
 import { evidenceList } from "@/lib/chat/evidence";
 import { AnswerFigures } from "@/components/chat/answer-figures";
 import { answerFigures } from "@/lib/chat/figures";
@@ -330,7 +331,7 @@ export function StreamingAnswer({
 }: {
   text: string;
   streaming: boolean;
-  onCite: (n: number) => void;
+  onCite: (n: number, occ: number) => void;
   citationStyle: CitationStyle;
 }) {
   return (
@@ -349,7 +350,7 @@ export function StaticAnswer({
   citationStyle,
 }: {
   text: string;
-  onCite: (n: number) => void;
+  onCite: (n: number, occ: number) => void;
   citationStyle: CitationStyle;
 }) {
   return (
@@ -369,7 +370,8 @@ export function Transcript({
   expandedSteps: Record<string, boolean>;
   onToggleStep: (id: string) => void;
   // どのターンの引用かを特定するため turn index を渡す。
-  onCite: (n: number, turnIdx: number) => void;
+  // ref: どの文の根拠か（無ければ箇所だけを開く）
+  onCite: (n: number, turnIdx: number, ref?: EvidenceRef) => void;
   citationStyle: CitationStyle;
   onCopy: (turnIdx: number) => Promise<boolean>;
   onDownload: (turnIdx: number) => void;
@@ -520,13 +522,13 @@ export function Transcript({
                         </div>
                       </div>
                     ) : (
-                      <StreamingAnswer text={turn.answer} streaming={turn.streaming} onCite={(n) => onCite(n, idx)} citationStyle={citationStyle} />
+                      <StreamingAnswer text={turn.answer} streaming={turn.streaming} onCite={(n, occ) => onCite(n, idx, { n, occ })} citationStyle={citationStyle} />
                     )}
                     <EvidenceRail
                       items={evidenceList(turn.citationMap, turn.sources)}
                       question={turn.query}
                       answer={turn.answer}
-                      onOpen={(n) => onCite(n, idx)}
+                      onOpen={(ref) => onCite(ref.n, idx, ref)}
                       className="@[760px]:col-start-2 @[760px]:row-span-2 @[760px]:row-start-1"
                     />
                     <div className="flex min-w-0 flex-col gap-3.5 empty:hidden max-md:gap-3 @[760px]:col-start-1">{after}</div>

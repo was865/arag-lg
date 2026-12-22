@@ -49,15 +49,95 @@ export function claimAt(text: string, n: number, occ: number): string {
   return sentences.at(-1) ?? "";
 }
 
+const LIST_ITEM = /^(\s*)(?:[-*+]|\d+[.)])\s+/;
+const TABLE_LINE = /^\s*\|/;
+/** 表の罫線（|---|---|） */
+const TABLE_RULE = /^[\s|:-]+$/;
+
+/**
+ * 印だけの行（箇条書きや表の後ろに「[1]」だけがある）なら、その印が指す前のまとまり。
+ * start は、まとまりの始まる位置。文に付いた印なら null。
+ */
+function blockBefore(text: string, index: number): { start: number; lines: string[] } | null {
+  const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+  const lineEnd = text.indexOf("\n", index);
+  const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd);
+  if (/[\p{L}\p{N}]/u.test(line.replace(citationMarkerPattern(), ""))) return null;
+  const before = text.slice(0, lineStart).split("\n");
+  before.pop(); // 印の行の直前の改行の後ろ（空）
+  while (before.length && !before.at(-1)!.trim()) before.pop();
+  const last = before.at(-1);
+  if (last == null) return { start: 0, lines: [] };
+  const inBlock = TABLE_LINE.test(last)
+    ? (l: string) => TABLE_LINE.test(l)
+    : LIST_ITEM.test(last) || /^\s+\S/.test(last)
+      ? (l: string) => LIST_ITEM.test(l) || /^\s+\S/.test(l) || !l.trim()
+      : (l: string) => l.trim() !== "";
+  const lines: string[] = [];
+  while (before.length && inBlock(before.at(-1)!)) lines.unshift(before.pop()!);
+  return { start: before.length ? before.join("\n").length + 1 : 0, lines: lines.filter((l) => l.trim()) };
+}
+
+/** まとまりの中の文。項目には親の項目の名前を添える。自分の印を持つ行は含めない（その印の根拠なので） */
+function blockClaims(lines: string[]): string[] {
+  const marked = (l: string) => citationMarkerPattern().test(l);
+  if (lines.some((l) => TABLE_LINE.test(l))) {
+    const rule = lines.findIndex((l) => TABLE_RULE.test(l));
+    return lines.slice(rule + 1).filter((l) => !marked(l)).map((l) => plain(l.replace(/\|/g, " ")));
+  }
+  if (!lines.some((l) => LIST_ITEM.test(l))) {
+    return lines.filter((l) => !marked(l)).flatMap((l) => plain(l).split(/(?<=[。！？])/)).map((x) => x.trim()).filter((x) => x.length > 1);
+  }
+  const out: string[] = [];
+  const parents: { indent: number; text: string }[] = [];
+  lines.forEach((l, i) => {
+    const indent = /^\s*/.exec(l)![0].length;
+    while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
+    const next = lines[i + 1];
+    const own = plain(l);
+    if (next && LIST_ITEM.test(next) && /^\s*/.exec(next)![0].length > indent) parents.push({ indent, text: own });
+    else if (!marked(l)) out.push([...parents.map((p) => p.text), own].join(" "));
+  });
+  return out;
+}
+
+/** 印が指す文。印だけの行なら、その前の箇条書き・表・段落の、それぞれの文。 */
+export function claimsAt(text: string, n: number, occ: number): string[] {
+  const index = markIndex(text, n, occ);
+  if (index < 0) return [];
+  const block = blockBefore(text, index);
+  return block ? blockClaims(block.lines) : [claimAt(text, n, occ)].filter(Boolean);
+}
+
 /**
  * その文が何についてのものか（文に主語が無いときの手がかり）。
  * 前に出た、型番を含むいちばん近い行 → 質問 の順に返す。
  */
 export function contextAt(text: string, n: number, occ: number, question: string): string[] {
   const index = markIndex(text, n, occ);
-  const start = index < 0 ? 0 : text.lastIndexOf("\n", index - 1) + 1;
+  const start = index < 0 ? 0 : (blockBefore(text, index)?.start ?? text.lastIndexOf("\n", index - 1) + 1);
   const near = text.slice(0, start).split("\n").reverse().find((line) => codes(line).length > 0);
   return near ? [near, question] : [question];
+}
+
+/** 本文の 1 つの印: 番号と、同じ番号の何度目か */
+export interface EvidenceRef {
+  n: number;
+  occ: number;
+  /** 印の無い表の行・項目を見ているとき、その文（根拠は、まとまりに付いた印の箇所で探す） */
+  claim?: string;
+}
+
+/** 原本で探すもの */
+export interface Look {
+  /** 印が指す回答の文 */
+  claims: string[];
+  /** その文が何についてのものか（contextAt） */
+  context: string[];
+}
+
+export function lookAt(answer: string, question: string, ref: EvidenceRef): Look {
+  return { claims: ref.claim ? [ref.claim] : claimsAt(answer, ref.n, ref.occ), context: contextAt(answer, ref.n, ref.occ, question) };
 }
 
 // ── 数字・型番 ───────────────────────────────────────────────────────────
@@ -180,7 +260,23 @@ export type PassageRow =
 const LONG_LINE = 60;
 
 /** 表の罫線だけの行（解析のときに 2 つの表がつながると、本文の行として残る） */
-const isRule = (cells: string[]): boolean => cells.some((c) => c.includes("--")) && cells.every((c) => /^[-:\s]*$/.test(c));
+export const isRule = (cells: string[]): boolean => cells.some((c) => c.includes("--")) && cells.every((c) => /^[-:\s]*$/.test(c));
+
+/** 文の行と、元の文字の位置。長い行は文ごとに分け、表の文字（| 区切り）は表の行として読む */
+export function proseLines(text: string): { from: number; to: number; cells?: string[] }[] {
+  const out: { from: number; to: number; cells?: string[] }[] = [];
+  let at = 0;
+  for (const line of text.split("\n")) {
+    const cells = TABLE_LINE.test(line) ? line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()) : undefined;
+    let from = at;
+    for (const part of !cells && line.length > LONG_LINE ? line.split(/(?<=。)/) : [line]) {
+      if (part.trim() && !(cells && isRule(cells))) out.push({ from, to: from + part.length, ...(cells ? { cells } : {}) });
+      from += part.length;
+    }
+    at += line.length + 1;
+  }
+  return out;
+}
 
 /** 1 件だけの表は、これだけ列があれば項目と値の縦の並びにする（社内システムの記録など。窓は狭い） */
 const WIDE = 4;
@@ -191,9 +287,9 @@ export function passageRows(body: string): PassageRow[] {
   let table = -1;
   for (const seg of parseSectionBody(body)) {
     if (seg.kind === "text") {
-      for (const line of seg.text.split(/\r?\n/)) {
-        const parts = line.length > LONG_LINE ? line.split(/(?<=。)/) : [line];
-        for (const p of parts) if (plain(p)) out.push({ kind: "text", text: plain(p) });
+      for (const { from, to } of proseLines(seg.text)) {
+        const text = plain(seg.text.slice(from, to));
+        if (text) out.push({ kind: "text", text });
       }
     } else if (seg.kind === "table") {
       table++;
@@ -204,14 +300,17 @@ export function passageRows(body: string): PassageRow[] {
           ...Array<string>(c.colspan - 1).fill(""),
         ]),
       })).filter((row) => !isRule(row.cells));
-      const [head, only] = rows;
-      if (rows.length === 2 && head.header && head.cells.length >= WIDE) {
-        head.cells.forEach((name, k) => out.push({ kind: "row", table, header: false, field: true, cells: [name, only.cells[k] ?? ""] }));
+      if (singleRecord(rows)) {
+        rows[0].cells.forEach((name, k) => out.push({ kind: "row", table, header: false, field: true, cells: [name, rows[1].cells[k] ?? ""] }));
       } else for (const row of rows) out.push({ kind: "row", table, ...row });
     } else if (seg.kind === "image") out.push({ kind: "image", src: seg.src, alt: seg.alt });
   }
   return out;
 }
+
+/** 1 件の記録だけの横長の表か（行ではなく、項目を選ぶ） */
+export const singleRecord = (rows: { header: boolean; cells: string[] }[]): boolean =>
+  rows.length === 2 && rows[0].header && !rows[1].header && rows[0].cells.length >= WIDE;
 
 /**
  * 長い表のうち、窓に見せる行の範囲（[始め, 終わり)）。target は表の中の行（無ければ -1）。
@@ -308,4 +407,21 @@ export function findPassage(rows: PassageRow[], claim: string, context: string[]
   if (index < 0) return { index, indexes, terms };
   if (fields.has(index)) return { index, indexes, terms: fields.get(index)!.terms };
   return { index, indexes, terms: rows[index].kind === "row" ? [...new Set([...terms, ...subject])] : terms };
+}
+
+export interface Passages {
+  /** まず見せる行（無ければ -1） */
+  index: number;
+  /** 対応する行と、その行の中で印を付ける目印 */
+  hits: Map<number, string[]>;
+}
+
+/** いくつもの文（印だけの行が指す、箇条書きの項目など）に対応する行。目印は、その文の行にだけ付ける */
+export function findPassages(rows: PassageRow[], claims: string[], context: string[] = []): Passages {
+  const hits = new Map<number, string[]>();
+  for (const claim of claims) {
+    const { indexes, terms } = findPassage(rows, claim, context);
+    for (const i of indexes) hits.set(i, [...new Set([...(hits.get(i) ?? []), ...terms])]);
+  }
+  return { index: hits.size ? Math.min(...hits.keys()) : -1, hits };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimAt, contextAt, foldTable, findPassage as find, keyTerms, markRanges, passageRows } from "@/lib/chat/passage";
+import { claimAt, claimsAt, contextAt, foldTable, findPassage as find, findPassages, keyTerms, lookAt, markRanges, passageRows, proseLines } from "@/lib/chat/passage";
 
 const findPassage = (rows: Parameters<typeof find>[0], claim: string, context?: string[]) => find(rows, claim, context).index;
 
@@ -21,6 +21,65 @@ describe("claimAt（印の付いた文）", () => {
   });
   it("見つからなければ空", () => {
     expect(claimAt(text, 9, 0)).toBe("");
+  });
+});
+
+describe("claimsAt（印だけの行は、その前のまとまりを指す）", () => {
+  const list = "着用の規定は以下の通りです。\n\n- **安全靴**\n  - JIS T 8101 適合品を常に着用\n- **保護めがね**\n  - 機械加工エリアで着用\n\n[1]";
+  it("箇条書きの後ろに印だけがあれば、項目のそれぞれを、親の項目の名前を添えて返す", () => {
+    expect(claimsAt(list, 1, 0)).toEqual(["安全靴 JIS T 8101 適合品を常に着用", "保護めがね 機械加工エリアで着用"]);
+  });
+  it("表の後ろなら、見出しと罫線を除いた行", () => {
+    expect(claimsAt("| 機種 | 価格 |\n|---|---|\n| HP-300 | 128 |\n| HP-320 | 149 |\n\n[1][2]", 2, 0)).toEqual(["HP-300 128", "HP-320 149"]);
+  });
+  it("自分の印を持つ項目は含めない", () => {
+    expect(claimsAt("- 甲は 10 日 [2]\n- 乙は 20 日\n\n[1]", 1, 0)).toEqual(["乙は 20 日"]);
+  });
+  it("段落の後ろなら、その段落の文", () => {
+    expect(claimsAt("甲は 10 日です。乙は 20 日です。\n\n[1]", 1, 0)).toEqual(["甲は 10 日です。", "乙は 20 日です。"]);
+  });
+  it("文に付いた印は、今までどおりその文だけ", () => {
+    expect(claimsAt("- 甲は 10 日 [2]\n- 乙は 20 日 [1]", 1, 0)).toEqual(["乙は 20 日"]);
+    expect(claimsAt("[1]", 1, 0)).toEqual([]);
+    expect(claimsAt("甲", 1, 0)).toEqual([]);
+  });
+  it("何についてかの手がかりは、まとまりより前の行から取る", () => {
+    expect(contextAt("**HP-320**\n\n- 質量は 94 kg\n- シールは SK-300\n\n[1]", 1, 0, "質問")).toEqual(["**HP-320**", "質問"]);
+  });
+});
+
+describe("lookAt（印から、原本で探すもの）", () => {
+  const text = "HP-300 は 86 kg です [1]";
+  it("印の文と手がかりを返す。文が渡されていれば、それを使う", () => {
+    expect(lookAt(text, "質量は？", { n: 1, occ: 0 })).toEqual({ claims: ["HP-300 は 86 kg です"], context: ["質量は？"] });
+    expect(lookAt(text, "質量は？", { n: 1, occ: 0, claim: "HP-300 86 kg" }).claims).toEqual(["HP-300 86 kg"]);
+  });
+});
+
+describe("proseLines（出典パネルの文の行と、元の文字の位置）", () => {
+  it("改行で分け、長い行は文ごとに分ける。空の行は捨てる", () => {
+    const long = "あ".repeat(40) + "。" + "い".repeat(40) + "。";
+    const text = `一行目\n\n${long}`;
+    const lines = proseLines(text);
+    expect(lines.map((l) => text.slice(l.from, l.to))).toEqual(["一行目", "あ".repeat(40) + "。", "い".repeat(40) + "。"]);
+  });
+  it("表の文字（| 区切り）は表の行として返し、罫線は捨てる", () => {
+    const lines = proseLines("| 機種 | 価格 |\n|---|---|\n| HP-320 | 149 |");
+    expect(lines.map((l) => l.cells)).toEqual([["機種", "価格"], ["HP-320", "149"]]);
+  });
+});
+
+describe("findPassages（いくつもの文に対応する行）", () => {
+  it("文ごとに行を選んでまとめる。目印は、その文の行にだけ付ける", () => {
+    const rows = passageRows("- 安全靴（JIS T 8101 適合品）は工場内で常に着用\n- 保護めがねは機械加工エリアで着用\n- 8101 号室に保管");
+    const r = findPassages(rows, ["保護めがね 機械加工エリアで着用", "安全靴 JIS T 8101 適合品を工場内で常に着用"]);
+    expect(r.index).toBe(0);
+    expect([...r.hits.keys()].sort()).toEqual([0, 1]);
+    expect(r.hits.get(0)).toContain("8101");
+    expect(r.hits.get(1)).toEqual([]);
+  });
+  it("対応が無ければ空", () => {
+    expect(findPassages(passageRows("関係の無い文"), ["HP-300 は 86 kg"])).toEqual({ index: -1, hits: new Map() });
   });
 });
 

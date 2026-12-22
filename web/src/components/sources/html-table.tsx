@@ -8,6 +8,7 @@ import { useOverflow } from "@/components/ui/use-overflow";
 import { TableSheet } from "@/components/sources/table-sheet";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/context";
+import { isRule } from "@/lib/chat/passage";
 import { cellFit, numericColumns } from "@/components/sources/table-layout";
 
 function Seg({ s, renderMath }: { s: InlineSegment; renderMath?: boolean }) {
@@ -39,7 +40,9 @@ function Lines({ lines, renderMath }: { lines: InlineSegment[][]; renderMath?: b
  *  renderMath=true でセル内の TeX 数式を KaTeX 描画する（既定は無効＝引用パネルの通貨 $ 誤爆を避ける）。 */
 export function HtmlTable({ html, className, renderMath }: { html: string; className?: string; renderMath?: boolean }) {
   const { t } = useT();
-  const model = parseTableHtml(html);
+  const parsed = parseTableHtml(html);
+  // 解析で本文に残った罫線だけの行は見せない（元の形は「解析テキスト」にある）
+  const model = parsed && { ...parsed, rows: parsed.rows.filter((r) => !isRule(r.cells.map((c) => c.lines.flat().map((x) => x.text).join("")))) };
   const { ref, overflow } = useOverflow<HTMLDivElement>();
   const [sheetOpen, setSheetOpen] = useState(false);
 

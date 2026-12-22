@@ -671,6 +671,17 @@
   background: linear-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 0 0) no-repeat left / 100% 100%;
   animation: ar-marker 0.38s var(--ease-out) 0.22s backwards;
 }
+/* 出典パネルの印（specs/053 R16。components/sources/passage-marks）。表の行は地を敷くので data-hit で塗る */
+::highlight(source-line) {
+  background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+::highlight(source-mark) {
+  background-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+tr[data-hit] > *,
+td[data-hit] {
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
 /* 選択欄の矢印（ui/input の Select）。線の色は両テーマで読める灰にする */
 .select-chevron {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8d93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5l4 4 4-4'/%3E%3C/svg%3E");

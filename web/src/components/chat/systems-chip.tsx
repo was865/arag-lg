@@ -67,7 +67,9 @@ export function SystemsChipView({ systems, className }: { systems: SystemStatus[
           <Icon name="database" size={13} className={composerFold.narrow} />
           <span className={composerFold.systems}>{t.chat.systemsLabel}</span>
           <StateDot state={worst} halo={false} />
-          <span className={cn("tabular-nums", down.length > 0 && composerFold.narrow)}>{systems.length}</span>
+          {down.length < systems.length && (
+            <span className={cn("tabular-nums", down.length > 0 && composerFold.narrow)}>{systems.length}</span>
+          )}
           {/* 札には数だけ（名前を並べると欄の釣り合いが崩れる。specs/042 R4）。名前は title と開いた一覧に */}
           {down.length > 0 ? (
             <span className="whitespace-nowrap text-danger">{interpolate(t.chat.systemsDownCount, { n: String(down.length) })}</span>
