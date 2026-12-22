@@ -356,6 +356,54 @@ async def test_gc_removes_rows_points_and_files(
         )
 
 
+async def test_gc_audit_names_what_was_removed(
+    client: httpx.AsyncClient,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    qdrant_index: QdrantIndex,
+    storage_root: str,
+) -> None:
+    """消したものの名前を、公開の範囲によらず残す（specs/011 R6・R7）。"""
+    open_kb = (await client.post("/v1/kbs", json={"name": "公開の規程"}, headers=ADMIN)).json()["id"]
+    closed_kb = (await client.post("/v1/kbs", json={"name": "人事"}, headers=ADMIN)).json()["id"]
+    personal = await _personal(client, ALICE)
+    await _upload(client, open_kb, [("規程.md", MD.encode())], headers=ADMIN)
+    await _upload(client, closed_kb, [("評価表.md", b"# secret\n")], headers=ADMIN)
+    await _upload(client, personal, [("日記.md", b"# diary\n")])
+    async with sessionmaker() as s:
+        await s.execute(
+            text("DELETE FROM app.kb_shares WHERE kb_id = :k AND subject_type = 'everyone'"), {"k": closed_kb}
+        )
+        await s.execute(text("UPDATE app.documents SET deleted_at = now()"))
+        await s.execute(
+            text("UPDATE app.knowledge_bases SET deleted_at = now() WHERE id = :k"), {"k": open_kb}
+        )
+        await s.commit()
+    deps = make_deps(sessionmaker, storage_root, qdrant_index)
+    async with sessionmaker() as s:
+        await run_gc(
+            s,
+            deps.storage,
+            qdrant_index,
+            now=datetime.now(UTC) + timedelta(seconds=1),
+            retention=timedelta(0),
+        )
+    async with sessionmaker() as s:
+        detail = await s.scalar(
+            text("SELECT detail FROM app.audit_logs WHERE action = 'gc.purge' ORDER BY ts DESC LIMIT 1")
+        )
+    items = {i["kb"]: i for i in detail["items"]}
+    assert detail["documents"] == 3 and detail["kbs"] == 1
+    assert items["公開の規程"] == {
+        "kb": "公開の規程",
+        "kb_deleted": True,
+        "documents": 1,
+        "files": ["規程.md"],
+    }
+    assert items["人事"] == {"kb": "人事", "kb_deleted": False, "documents": 1, "files": ["評価表.md"]}
+    assert len(items) == 3
+    assert sorted(f for i in detail["items"] for f in i["files"]) == ["日記.md", "規程.md", "評価表.md"]
+
+
 async def test_parse_report_saved_and_served(
     client: httpx.AsyncClient,
     sessionmaker: async_sessionmaker[AsyncSession],

@@ -74,12 +74,56 @@ const role = (r: unknown) => ROLE_LABEL[r as Role] ?? String(r);
 const DEPT_ROLE_LABEL: Record<string, string> = { member: "メンバー", manager: "部門管理者" };
 const SUBJECT_LABEL: Record<string, string> = { everyone: "全員", department: "部門", user: "人" };
 
+interface PurgeItem {
+  kb: string;
+  kb_deleted: boolean;
+  documents: number;
+  /** 100 件まで。超えた分は documents との差で分かる（specs/011 R6）。 */
+  files: string[];
+}
+
+const purgeItems = (d: Record<string, unknown>) => (Array.isArray(d.items) ? (d.items as PurgeItem[]) : null);
+
+function purgeCounts(d: Record<string, unknown>): string {
+  const n = (k: string) => Number(d[k] ?? 0);
+  const parts = (
+    [
+      ["kbs", "ナレッジベース"],
+      ["folders", "フォルダ"],
+      ["documents", "文書"],
+    ] as const
+  )
+    .filter(([k]) => n(k) > 0)
+    .map(([k, label]) => `${label} ${n(k)} 件`);
+  return parts.length ? parts.join("、") : `使われていない内容 ${n("contents")} 件`;
+}
+
+/** 期限切れの完全削除（gc.purge）で何が消えたか。1 行に 1 つ（specs/011 R8）。 */
+export function purgeLines(d: Record<string, unknown>): string[] {
+  const items = purgeItems(d);
+  const named = Number(d.kbs ?? 0) + Number(d.documents ?? 0) > 0;
+  if (!items?.length) return [purgeCounts(d) + (named ? "（この記録には名前が残っていません）" : "")];
+  const lines = items.map((i) => {
+    if (i.kb_deleted && i.documents === 0) return `ナレッジベース「${i.kb}」を削除（文書なし）`;
+    const head = i.kb_deleted ? `ナレッジベース「${i.kb}」を中の文書ごと削除` : `「${i.kb}」の文書`;
+    const rest = i.documents - i.files.length;
+    return `${head}: ${[...i.files, ...(rest > 0 ? [`ほか ${rest} 件`] : [])].join("、")}`;
+  });
+  if (Number(d.folders ?? 0) > 0) lines.push(`フォルダ ${Number(d.folders)} 件`);
+  return lines;
+}
+
 export function describeTarget(row: {
+  action?: string;
   resource_type: string | null;
   resource_id: string | null;
   detail: Record<string, unknown> | null | undefined;
 }): string {
   const d = row.detail ?? {};
+  if (row.action === "gc.purge" && row.detail) {
+    const names = (purgeItems(d) ?? []).map((i) => i.kb).join("・");
+    return names ? `${names}（${purgeCounts(d)}）` : purgeCounts(d);
+  }
   const base =
     typeof d.email === "string"
       ? d.email
