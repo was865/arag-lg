@@ -6,6 +6,7 @@ import { ja } from "@/i18n/locales/ja";
 import type { FlowRoute } from "@/lib/chat/flow";
 import type { ToolCall } from "@/lib/types";
 import { CardSteps } from "./staged";
+import { SlowestContext } from "./shared";
 import { SystemCallView } from "./system-call";
 
 function r(node: React.ReactNode) {
@@ -83,6 +84,58 @@ describe("カードの見方の行（specs/042 R8〜R10）", () => {
   it("予算などのシステムの処理は段階の末尾に「システムの処理 1 件」でまとめる", () => {
     expect(html).toContain("システムの処理");
     expect(html).not.toContain("予算の 25% を超えた");
+  });
+});
+
+describe("行の印（specs/042 R18〜R20）", () => {
+  const down = (system: string) =>
+    step({ name: "system", label: "社内システムが応答しない", input: { kind: "mcp_unavailable", server: system, system }, output: { reason: `${system}に接続できません` }, durationMs: 0 });
+  const steps = [down("保全システム"), down("ERP"), decide("回答を書いた")];
+  const render = (open: Record<string, boolean>) => r(<CardSteps route={route(steps)} steps={steps} expandedMap={open} onToggleStep={() => {}} t={ja} />);
+
+  it("済みの ✓ を出さず、できなかった行だけに注意の印を付ける", () => {
+    const html = render({});
+    expect(html).not.toContain(`aria-label="${ja.chat.statusDone}"`);
+    expect(html.match(new RegExp(`aria-label="${ja.chat.statusAttention}"`, "g"))).toHaveLength(1);
+  });
+  it("畳んだ「システムの処理」にも、中の実行中・注意の印を出す", () => {
+    const tool = step({ name: "retrieve", label: "検索" });
+    const html = (sys: ToolCall) => r(<CardSteps route={route([tool, sys])} steps={[tool, sys]} expandedMap={{}} onToggleStep={() => {}} t={ja} />);
+    expect(html(down("ERP"))).toContain(`aria-label="${ja.chat.statusAttention}"`);
+    expect(html(step({ name: "system", label: "モデルの読み込み", input: { kind: "model_load" }, durationMs: 18400 }))).toContain("18.40s");
+    expect(html(step({ name: "system", label: "モデルの読み込み", input: { kind: "model_load" }, status: "running" }))).toContain(`aria-label="${ja.chat.statusRunning}"`);
+  });
+  it("相手だけが違う記録は 1 行にまとめ、開くとシステムごとの理由を出す", () => {
+    const closed = render({});
+    expect(closed.match(/社内システムが応答しない/g)).toHaveLength(1);
+    expect(closed).toContain("保全システム・ERP");
+    expect(closed).not.toContain("に接続できません");
+    const open = render({ [`t:${steps[0]!.id}`]: true });
+    expect(open).toContain("保全システムに接続できません");
+    expect(open).toContain("ERPに接続できません");
+  });
+});
+
+describe("いちばん長い処理の印（specs/042 R25）", () => {
+  const render = (steps: ToolCall[], id: string, open: Record<string, boolean> = {}) =>
+    r(
+      <SlowestContext.Provider value={{ id, totalMs: 10000 }}>
+        <CardSteps route={route(steps)} steps={steps} expandedMap={open} onToggleStep={() => {}} t={ja} />
+      </SlowestContext.Provider>,
+    );
+  const marks = (html: string) => html.match(/最長 \d+%/g) ?? [];
+
+  it("その行だけに割合を添える", () => {
+    const a = step({ label: "検索", durationMs: 1000 });
+    const b = step({ label: "読む", durationMs: 6200 });
+    expect(marks(render([a, b], b.id))).toEqual(["最長 62%"]);
+  });
+  it("動作を選んだモデルの応答が最長なら「判断」に、畳んだシステムの処理の中ならその行に添える", () => {
+    const d = { ...decide("ツールを選んだ: 検索"), durationMs: 5000 };
+    const a = step({ label: "検索", durationMs: 20 });
+    expect(render([d, a], d.id)).toMatch(/最長 50%<\/span>判断 5\.00s/);
+    const load = step({ name: "system", label: "モデルの読み込み", input: { kind: "model_load" }, durationMs: 7900 });
+    expect(render([a, load], load.id)).toMatch(/最長 79%<\/span>7\.90s/);
   });
 });
 

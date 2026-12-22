@@ -1,6 +1,10 @@
 /** ツールの段階の表示で共通に使うもの（アイコン・状態・見出し・表の部品・判定）。 */
 import { ActivityGlyph, activityOf } from "@/components/chat/activity-glyph";
-import { formatMs } from "@/lib/utils";
+import { cn, formatMs } from "@/lib/utils";
+import { createContext, useContext } from "react";
+import { interpolate } from "@/i18n/interpolate";
+import type { Slowest } from "@/lib/chat/flow";
+import { needsAttention } from "@/lib/chat/step-rows";
 import type { ToolCall, ToolName, ToolStatus } from "@/lib/types";
 import type { Dictionary } from "@/i18n/dictionary";
 
@@ -164,6 +168,29 @@ export const TOOL_ICONS: Partial<Record<ToolName, React.ReactNode>> = {
       <circle cx="8" cy="9.2" r=".6" fill="currentColor" />
     </>
   ),
+  // 深く調べる（specs/039）: 計画は印つきの項目、メモは付箋、任せるは枝分かれ、比べるは 2 枚、章を探すは行と虫眼鏡
+  update_plan: (
+    <>
+      <path d="M2.2 4.2l1.1 1.1 2-2.2M2.2 10.7l1.1 1.1 2-2.2" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 4.5h5.5M8 11h5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
+  read_note: <path d="M3 2.5h10v7l-3.5 4H3v-11zM13 9.5H9.5v4M5.5 5.5h5M5.5 8h2.5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />,
+  delegate: (
+    <>
+      <path d="M4 5.3v2.2a2 2 0 002 2h4.2M4 5.3v7" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+      <circle cx="4" cy="3.6" r="1.6" stroke="currentColor" strokeWidth="1.3" fill="none" />
+      <circle cx="12" cy="9.5" r="1.6" stroke="currentColor" strokeWidth="1.3" fill="none" />
+    </>
+  ),
+  compare_documents: <path d="M2 3h5v10H2zM9 3h5v10H9zM3.8 6h1.5M10.8 6h1.5M3.8 8.5h1.5M10.8 8.5h1.5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />,
+  grep_sections: (
+    <>
+      <path d="M2.5 4h11M2.5 7.5h4M2.5 11h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="10" cy="10" r="2.6" stroke="currentColor" strokeWidth="1.3" fill="none" />
+      <path d="M12 12l1.8 1.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
   // システムの処理（後ろで行った整形・制御）: 歯車
   system: (
     <>
@@ -212,6 +239,58 @@ export function StatusIcon({ status, t, name }: { status: ToolStatus; t: Diction
   return (
     <span className="grid h-[14px] w-[14px] place-items-center rounded-full bg-danger text-mini font-bold text-white" aria-label={t.chat.statusError}>
       !
+    </span>
+  );
+}
+
+/**
+ * 行の先頭の印（specs/042 R18・R19）。1 つだけ出す: 実行中・待ち・失敗はその状態、できなかった記録は注意、
+ * それ以外（済み）はステップの種類の絵。済みの ✓ は付けない（ほとんどが済みで、並ぶと何も伝えない）。
+ */
+export function LeadIcon({ step, status = step.status, t }: { step: ToolCall; status?: ToolStatus; t: Dictionary }) {
+  if (status !== "done") return <StatusIcon status={status} t={t} name={step.name} />;
+  if (needsAttention(step))
+    return (
+      <span role="img" aria-label={t.chat.statusAttention} title={t.chat.statusAttention} className="grid h-4 w-4 place-items-center text-warn">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
+          <path d="M8 2.2l6.2 11H1.8z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M8 6.4v3.1M8 11.4v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  const system = step.name === "system";
+  return (
+    <span className={cn("grid h-4 w-4 place-items-center", system ? "text-muted-2" : "text-muted")}>
+      <svg viewBox="0 0 16 16" width={system ? 11 : 13} height={system ? 11 : 13} aria-hidden>
+        {/* 絵の無い種類は点（先頭の印の欄を空けない） */}
+        {TOOL_ICONS[step.name] ?? <circle cx="8" cy="8" r="2" fill="currentColor" />}
+      </svg>
+    </span>
+  );
+}
+
+/** この回答でいちばん長くかかった処理（AgentActivity・管理画面が渡す。specs/042 R25） */
+export const SlowestContext = createContext<Slowest | null>(null);
+
+/**
+ * 行の時間。steps（この時間に含まれるステップ）にいちばん長い処理があれば、割合を添えて文字を濃くする。
+ * 色は使わない（朱は送信・選択・実行中、黄は注意に使う。遅いことは失敗ではない）。
+ */
+export function StepTime({ steps, ms, children, className, t }: { steps: ToolCall[]; ms: number; children: React.ReactNode; className?: string; t: Dictionary }) {
+  const slowest = useContext(SlowestContext);
+  const hit = slowest && children != null && steps.some((s) => s.id === slowest.id) ? slowest : null;
+  return (
+    <span
+      data-slowest={hit ? "" : undefined}
+      title={hit ? interpolate(t.chat.slowestHint, { total: formatMs(hit.totalMs) }) : undefined}
+      className={cn("whitespace-nowrap font-mono tabular-nums", className, hit && "font-semibold text-fg")}
+    >
+      {hit && (
+        <span className="mr-1.5 rounded-full border-[0.5px] border-divider-strong bg-surface px-1.5 py-px font-sans text-mini font-medium text-fg-2">
+          {interpolate(t.chat.slowestMark, { n: String(Math.min(100, Math.round((ms / hit.totalMs) * 100))) })}
+        </span>
+      )}
+      {children}
     </span>
   );
 }

@@ -12,8 +12,9 @@ import { SYSTEM_META, getFileMeta } from "@/lib/file-types";
 import { interpolate } from "@/i18n/interpolate";
 import { useT } from "@/i18n/context";
 import { useTweaks } from "@/hooks/use-tweaks";
-import { answerTimeMs, flowOf, routeOf } from "@/lib/chat/flow";
+import { answerTimeMs, flowOf, routeOf, slowestStep } from "@/lib/chat/flow";
 import { FlowRail, RunFlow, stopPicked } from "@/components/chat/run-flow";
+import { SlowestContext } from "@/components/chat/tool-steps/shared";
 import { Elapsed } from "@/components/chat/tool-steps/elapsed";
 
 /** ターンのツール活動。検索の過程を 1 行と文書名で見せ、段階の明細は「詳細」で開く（実行中は開いておく）。 */
@@ -180,6 +181,7 @@ export function AgentActivity({
       {isOpen && (
         <div className="animate-fade-up overflow-hidden card-sunken motion-reduce:animate-none">
           <CitedTitlesContext.Provider value={new Set((sources ?? []).map((x) => x.title))}>
+          <SlowestContext.Provider value={running ? null : slowestStep(visibleSteps, totalMs)}>
             {/* 系統が導く流れのターンは、経路とステップを 1 つに（specs/029 T37）。生の記録（log）は時刻順の一覧を下に */}
             {guided && (
               <RunFlow
@@ -203,6 +205,7 @@ export function AgentActivity({
                 onToggleStep={onToggleStep}
               />
             )}
+          </SlowestContext.Provider>
           </CitedTitlesContext.Provider>
         </div>
       )}

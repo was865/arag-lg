@@ -137,6 +137,8 @@ export const chat = {
   statusDone: "完了",
   statusPending: "待機中",
   statusError: "エラー",
+  // できなかったことを記録したシステムの処理（specs/042 R19）
+  statusAttention: "注意",
   sourceLabel: "出典: ",
   documentLabel: "文書: ",
   inputTokens: "入力トークン",
@@ -172,6 +174,8 @@ export const chat = {
   flowSentHint: "ここで回答を送った（所要時間はここまで）。この後のノードは利用者を待たせない",
   flowFollowupsOff: "設定でオフ",
   flowNotPassed: "通らず",
+  // 経路のどの段階にも入らない記録（回答の後の「最新にする」など）
+  flowRest: "そのほか",
   flowRound: "{n} 周目",
   flowSummaryChat: "雑談として回答（資料は検索しない）",
   flowSummarySentBack: "確認で {n} 回差し戻し、書き直して通過",
@@ -190,6 +194,8 @@ export const chat = {
   flowFailed: "回答を生成できず",
   flowFinalize: "引用を整えて確定",
   flowFollowups: "候補 {n} 件",
+  flowFollowupsNone: "候補なし",
+  flowFollowupsFailed: "作れなかった",
   flowFiltered: "{node}のステップだけを表示中",
   flowClear: "解除",
   flowInferred: "古い記録のため一部は推定です",
@@ -269,6 +275,9 @@ export const chat = {
   decideNote: "判断 {ms}",
   decideTitle: "モデルの応答: {summary}",
   decideHeading: "この動作を選んだモデルの応答",
+  // いちばん長い処理の印（specs/042 R25）
+  slowestMark: "最長 {n}%",
+  slowestHint: "回答までの時間 {total} の中で、いちばん長くかかった処理",
   groupSummary: "{tool} ×{n}",
   groupCalls: "呼び出し {n} 回",
   groupDecides: "モデルの応答 {n} 回",

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FLOW_GRAPH, answerTimeMs, flowOf, inferNode, nodesOfSteps, routeOf, stepsOfNode, type FlowNodeId, type FlowStep } from "@/lib/chat/flow";
+import { FLOW_GRAPH, answerTimeMs, flowOf, inferNode, nodesOfSteps, routeOf, slowestStep, stepsOfNode, type FlowNodeId, type FlowStep } from "@/lib/chat/flow";
 
 /** api の偽モデルのテストが記録した、分岐ごとのイベントの列（specs/029 T2。ノードの名前は除いてある = 古い記録と同じ形） */
 const SNAPSHOTS = JSON.parse(
@@ -334,5 +334,44 @@ describe("深く調べる（specs/039。explore のノード）", () => {
     const r = routeOf(deep.slice(0, 5), { running: true });
     expect(r.stops.map((s) => s.node)).toEqual(["understand", "explore"]);
     expect(r.stops[1]!.current).toBe(true);
+  });
+});
+
+describe("経路に入らない記録を残さない（specs/042 R23）", () => {
+  const sys = (id: string, kind: string, node: string): FlowStep => ({ id, name: "system", status: "done", durationMs: 0, input: { kind }, node });
+  const base = [sys("m1", "model_call", "investigate"), sys("slots", "slots_filled", "guard")];
+
+  it("見張りの前の値の差し込みは、続く見張りの停留所に起きた順で入る", () => {
+    const { stops } = routeOf([...base, sys("g1", "guard_passed", "guard"), sys("rv", "review_passed", "review"), sys("n", "number_check", "finalize")]);
+    expect(stops.find((s) => s.node === "guard")).toMatchObject({ stepIds: ["slots", "g1"], outcome: "passed" });
+    expect(stops.find((s) => s.node === "investigate")!.stepIds).toEqual(["m1"]);
+  });
+  it("続く見張りがまだ無い（実行中）ときは調査に入れ、落とさない", () => {
+    const { stops } = routeOf(base, { running: true });
+    expect(stops.flatMap((s) => s.stepIds)).toEqual(["m1", "slots"]);
+  });
+});
+
+describe("いちばん長い処理（specs/042 R25）", () => {
+  const st = (id: string, durationMs: number, extra: Partial<FlowStep> = {}): FlowStep => ({ id, name: "retrieve", status: "done", durationMs, input: {}, node: "investigate", ...extra });
+
+  it("回答までの時間の 30% 以上を占める、いちばん長い 1 つを選ぶ", () => {
+    expect(slowestStep([st("a", 800), st("b", 3300)], 4910)).toEqual({ id: "b", totalMs: 4910 });
+  });
+  it("短い・割合が小さい・全体の時間が無いときは選ばない", () => {
+    expect(slowestStep([st("a", 900)], 1000)).toBeNull();
+    expect(slowestStep([st("a", 2000), st("b", 1900)], 10000)).toBeNull();
+    expect(slowestStep([st("a", 2000)], 0)).toBeNull();
+  });
+  it("回答を送った後の処理・並行の検索・子のステップは数えない", () => {
+    const steps = [
+      st("fu", 9000, { node: "followups" }),
+      st("old-fu", 9000, { name: "system", node: undefined, input: { kind: "followups" } }),
+      st("re", 9000, { node: "refresh" }),
+      st("par", 9000, { node: "understand", input: { by: "system" } }),
+      st("kid", 9000, { parentId: "a" }),
+      st("a", 4000),
+    ];
+    expect(slowestStep(steps, 9500)?.id).toBe("a");
   });
 });

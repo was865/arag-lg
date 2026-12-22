@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { FlowStop } from "@/lib/chat/flow";
 import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
+import { followupsError } from "@/lib/chat/step-rows";
 
 /** 停留所の短い説明（何をしたか）。 */
 export function detailOf(s: FlowStop, t: Dictionary): string {
@@ -22,14 +23,15 @@ export function detailOf(s: FlowStop, t: Dictionary): string {
       const counts = new Map<string, number>();
       for (const x of s.steps) {
         if (x.name === "reasoning" || x.name === "system") continue;
-        const label = x.label || x.name;
+        const label = (x.label || x.name).replace(/^社内システム[:：]\s*/, "");
         counts.set(label, (counts.get(label) ?? 0) + 1);
       }
       if (!counts.size) return s.round > 1 ? c.flowRewrite : c.flowCompose;
       return [...counts].map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join("・");
     }
     case "guard": {
-      const kind = s.steps[0]?.input?.kind;
+      // 決めた記録は最後（前に値の差し込みなどが入ることがある）
+      const kind = s.steps.at(-1)?.input?.kind;
       if (s.outcome === "passed") return c.flowPassed;
       if (s.outcome === "clarify") return c.flowClarified;
       if (s.outcome === "retried") return c.flowRetried;
@@ -50,8 +52,10 @@ export function detailOf(s: FlowStop, t: Dictionary): string {
     }
     case "followups": {
       if (s.notRun) return c.flowFollowupsOff;
-      const q = (s.steps.at(-1)?.output as Record<string, unknown> | null | undefined)?.questions;
-      return Array.isArray(q) ? interpolate(c.flowFollowups, { n: String(q.length) }) : (s.steps.at(-1)?.summary ?? "");
+      // 理由は下の行に出るので、停留所には結果だけを短く（specs/042 R22）
+      const last = s.steps.at(-1);
+      const q = (last?.output as Record<string, unknown> | null | undefined)?.questions;
+      return Array.isArray(q) ? interpolate(c.flowFollowups, { n: String(q.length) }) : last && followupsError(last) ? c.flowFollowupsFailed : c.flowFollowupsNone;
     }
     default:
       return s.steps.at(-1)?.summary ?? "";

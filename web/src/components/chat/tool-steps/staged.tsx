@@ -14,14 +14,14 @@ import type { ToolCall } from "@/lib/types";
 import type { FlowRoute, FlowStop } from "@/lib/chat/flow";
 import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
-import { AutoBadge, StatusIcon, TOOL_ICONS, hasInputData, inputSectionLabel, isBySystem, isExpandable, outputSectionLabel, sectionLabelCls, stepDurationLabel } from "./shared";
+import { AutoBadge, LeadIcon, StepTime, hasInputData, inputSectionLabel, isBySystem, isExpandable, outputSectionLabel, sectionLabelCls, stepDurationLabel } from "./shared";
 import { ToolInputBlock } from "./step-input";
 import { ToolOutputBlock } from "./step-output";
 import { SystemCallView } from "./system-call";
-import { PurposeNote, SubStepRow, SubSteps, SystemGroup, groupSteps } from "./index";
+import { PurposeNote, SubSteps, SystemGroup, SystemRows, TargetsBody, TargetsSubRow, groupSteps, targetsKey } from "./index";
 import { GroupBody, GroupCard, groupStatus, groupSummary, type GroupRow } from "./group-row";
-import { compactRows, groupMs, rowText } from "@/lib/chat/step-rows";
-import { DecideBlock, ToolStepCard } from "./step-views";
+import { compactRows, groupMs, mergeTargets, rowText, type StepRow, type TargetsRow } from "@/lib/chat/step-rows";
+import { DecideBlock, DecideNote, ToolStepCard, kidsBodyCls } from "./step-views";
 import { FLOW_GRAPH } from "@/lib/chat/flow";
 import { SentMark, StopMark, detailOf } from "@/components/chat/flow-parts";
 
@@ -57,6 +57,7 @@ function StageRow({
   hideTime = false,
   decide,
   group,
+  targets,
   t,
 }: {
   step: ToolCall;
@@ -65,6 +66,8 @@ function StageRow({
   decide?: ToolCall;
   /** 同じツールの連続をまとめた行（specs/042 R9）。step はその先頭 */
   group?: GroupRow;
+  /** 相手の社内システムだけが違う同じ記録をまとめた行（specs/042 R20）。step はその先頭 */
+  targets?: TargetsRow;
   /** 段階の見出しが同じ時間を出しているとき（段階に時間のある行が 1 つだけ） */
   hideTime?: boolean;
   expanded: boolean;
@@ -75,13 +78,16 @@ function StageRow({
 }) {
   const system = step.name === "system";
   const hasKids = Boolean(kids?.length);
-  const expandable = !!group || !!decide || hasKids || isExpandable(step);
+  const expandable = !!group || !!targets || !!decide || hasKids || isExpandable(step);
   const hits = !hasKids && !group ? searchHits(step) : null;
   const time = hideTime ? null : group ? formatMs(groupMs(group.steps)) : stepDurationLabel(step);
   const status = group ? groupStatus(group) : step.status;
-  const mark = status === "running" || status === "error" || status === "pending";
-  const text = group ? { label: group.system, summary: groupSummary(group, t) } : rowText(step);
-  const decideMs = group ? group.decides.reduce((a, d) => a + (d.durationMs || 0), 0) : decide?.durationMs || 0;
+  const text = group
+    ? { label: group.system, summary: groupSummary(group, t) }
+    : targets
+      ? { label: step.label, summary: [interpolate(t.chat.systemCount, { n: String(targets.steps.length) }), ...targets.names].join("・") }
+      : rowText(step);
+  const timeSteps = group ? group.steps : [step];
   return (
     <div data-step={step.id} data-system={system ? "1" : undefined} data-group={group ? group.steps.length : undefined}>
       <button
@@ -97,24 +103,14 @@ function StageRow({
           expanded && "bg-surface",
         )}
       >
-        {mark ? (
-          <StatusIcon status={status} t={t} name={step.name} />
-        ) : (
-          <span className={cn("grid place-items-center", system ? "text-muted-2" : "text-muted")}>
-            <svg viewBox="0 0 16 16" width={system ? 11 : 12} height={system ? 11 : 12} aria-hidden>
-              {TOOL_ICONS[step.name]}
-            </svg>
-          </span>
-        )}
+        <LeadIcon step={step} status={status} t={t} />
         <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-caption", system ? "text-muted" : "font-medium text-fg-2")}>
           <span className="truncate">{text.label}</span>
           {isBySystem(step) && <AutoBadge t={t} />}
         </span>
         <span className="min-w-0 truncate text-caption text-muted max-md:hidden">{text.summary}</span>
-        <span className="nums whitespace-nowrap font-mono text-mini tabular-nums text-muted-2 max-md:hidden">
-          {decideMs > 0 ? interpolate(t.chat.decideNote, { ms: formatMs(decideMs) }) : null}
-        </span>
-        <span className="nums font-mono text-mini tabular-nums text-muted-2">{time}</span>
+        <DecideNote decides={group ? group.decides : decide ? [decide] : []} t={t} />
+        <StepTime steps={timeSteps} ms={groupMs(timeSteps)} className="text-mini text-muted-2" t={t}>{time}</StepTime>
         {expandable ? (
           <span className={cn("text-muted-2 transition-transform duration-(--duration-fast)", expanded && "rotate-180")}>
             <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden>
@@ -132,6 +128,8 @@ function StageRow({
           {decide && <DecideBlock decide={decide} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />}
           {group ? (
             <GroupBody row={group} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />
+          ) : targets ? (
+            <TargetsBody row={targets} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} className="-ml-2" />
           ) : hasKids ? (
             <div>
               <PurposeNote step={step} />
@@ -173,8 +171,8 @@ function stageRows(
   t: Dictionary,
   hideTime = false,
 ) {
-  const one = (step: ToolCall, extra: { decide?: ToolCall; group?: GroupRow } = {}) => {
-    const key = extra.group ? `g:${step.id}` : step.id;
+  const one = (step: ToolCall, extra: { decide?: ToolCall; group?: GroupRow; targets?: TargetsRow } = {}) => {
+    const key = extra.group ? `g:${step.id}` : extra.targets ? targetsKey(extra.targets) : step.id;
     return (
       <StageRow
         key={key}
@@ -190,9 +188,11 @@ function stageRows(
       />
     );
   };
-  return compactRows(list).flatMap((r) =>
-    r.kind === "group" ? [one(r.steps[0]!, { group: r })] : r.kind === "system" ? r.steps.map((x) => one(x)) : [one(r.step, { decide: r.decide })],
-  );
+  return compactRows(list)
+    .flatMap((r): StepRow[] => (r.kind === "system" ? mergeTargets(r.steps) : [r]))
+    .map((r) =>
+      r.kind === "group" ? one(r.steps[0]!, { group: r }) : r.kind === "targets" ? one(r.steps[0]!, { targets: r }) : r.kind === "step" ? one(r.step, { decide: r.decide }) : null,
+    );
 }
 
 export function StagedSteps({
@@ -215,7 +215,7 @@ export function StagedSteps({
   const { stages, rest } = stagesOf(route, steps);
   const name = (s: FlowStop) => (s.round > 1 ? `${s.label}（${interpolate(t.chat.flowRound, { n: String(s.round) })}）` : s.label);
   const rows = (list: ToolCall[]) => stageRows(list, childrenOf, expandedMap, onToggleStep, t);
-  const stage = (key: string, label: string | null, list: ToolCall[], current = false) => (
+  const stage = (key: string, label: string, list: ToolCall[], current = false) => (
     <section
       key={key}
       data-stage={key}
@@ -253,7 +253,7 @@ export function StagedSteps({
           ) : null}
         </Fragment>
       ))}
-      {rest.length > 0 && stage("rest", null, rest)}
+      {rest.length > 0 && stage("rest", t.chat.flowRest, rest)}
     </div>
   );
 }
@@ -354,7 +354,10 @@ export function StageTimeline({
                 {detail}
               </span>
               <span className={time}>
-                {st.durationMs > 0 && formatMs(st.durationMs)}
+                {/* 段階の行が時間を出さないとき（時間のある行が 1 つだけ）は、いちばん長い印も見出しに付ける */}
+                {st.durationMs > 0 && (
+                  <StepTime steps={timed < 2 ? it.rows : []} ms={st.durationMs} t={t}>{formatMs(st.durationMs)}</StepTime>
+                )}
                 {st.parallelMs ? ` ${interpolate(t.chat.flowParallelShort, { ms: formatMs(st.parallelMs) })}` : ""}
               </span>
             </div>
@@ -369,6 +372,7 @@ export function StageTimeline({
       })}
       {rest.length > 0 && (
         <li className="ml-[18px] flex flex-col">
+          <span className="py-1 pl-2 text-caption text-muted">{t.chat.flowRest}</span>
           {stageRows(rest, childrenOf, expandedMap, onToggleStep, t)}
         </li>
       )}
@@ -378,7 +382,8 @@ export function StageTimeline({
 
 /**
  * カードの見方（specs/029 T38）。上の経路が地図なので、段階の見出しは出さず、経路の順にカードを並べる。
- * 各段階のシステムの処理（モデルの応答・確認の通過など）は、その段階のカードのすぐ後に淡い行で。
+ * 各段階のシステムの処理（モデルの応答・確認の通過など）は、その段階のカードのすぐ後に小さい淡い行で。
+ * 2 種類の行は位置で分けず、印・名前・時間・開く印を同じ縦の線に揃える（specs/042 R21）。
  * 確定の後に「回答を送信」の区切り。時間はカードごと（段階の時間は上の経路）。
  */
 export function CardSteps({
@@ -404,6 +409,7 @@ export function CardSteps({
       <ToolStepCard
         step={s}
         decide={decide}
+        inset
         expanded={!!expandedMap[s.id]}
         onToggle={() => onToggleStep(s.id)}
         expandedMap={expandedMap}
@@ -412,21 +418,19 @@ export function CardSteps({
         hasChildren={childrenOf.has(s.id)}
       />
       {childrenOf.has(s.id) && expandedMap[s.id] && (
-        <div className="animate-fade-up border-b-[0.5px] border-divider bg-surface px-3.5 py-2 pl-10 motion-reduce:animate-none max-md:pl-6">
-          <PurposeNote step={s} />
-          <SubSteps steps={childrenOf.get(s.id)} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />
+        <div className={cn("animate-fade-up motion-reduce:animate-none", kidsBodyCls)}>
+          <PurposeNote step={s} className="pl-2" />
+          <SubSteps line={false} steps={childrenOf.get(s.id)} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />
         </div>
       )}
     </div>
   );
-  const faint = (list: ToolCall[], key: string) =>
-    list.length > 0 && (
-      <div key={key} data-system className="flex flex-col gap-px px-3.5 py-1 pl-[38px] first:pt-[7px] max-md:px-3 max-md:pl-[30px]">
-        {list.map((s) => (
-          <SubStepRow key={s.id} step={s} expanded={!!expandedMap[s.id]} onToggle={() => onToggleStep(s.id)} t={t} />
-        ))}
-      </div>
-    );
+  // 段階の頭に来たときの上の余白は、段階の名前と行の高さを合わせるため
+  const faint = (key: string, body: React.ReactNode) => (
+    <div key={key} data-system className="py-px first:pt-[7px] last:pb-[7px]">
+      {body}
+    </div>
+  );
   // 行に組み直す（specs/042 R8・R9）: モデルの応答は選んだ動作に添え、同じツールの連続は 1 行に、予算などは末尾の 1 組に
   const rowsOf = (list: ToolCall[]) =>
     compactRows(list).map((r) => {
@@ -445,8 +449,12 @@ export function CardSteps({
         );
       }
       if (r.kind === "system")
-        return <SystemGroup key={`s:${r.steps[0]!.id}`} steps={r.steps} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />;
-      return r.step.name === "system" ? faint([r.step], r.step.id) : card(r.step, r.decide);
+        return faint(`s:${r.steps[0]!.id}`, <SystemGroup inset steps={r.steps} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />);
+      if (r.kind === "targets")
+        return faint(targetsKey(r), <TargetsSubRow row={r} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />);
+      return r.step.name === "system"
+        ? faint(r.step.id, <SystemRows steps={[r.step]} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />)
+        : card(r.step, r.decide);
     });
   return (
     <div className="flex flex-col [&>*:last-child]:border-b-0">
@@ -459,14 +467,14 @@ export function CardSteps({
           >
             <div
               title={DESCRIPTION.get(stop.node)}
-              className="flex items-start gap-2 py-[9px] pl-3.5 pr-1 max-md:pb-0 max-md:pl-3"
+              className="flex items-start gap-2 pb-[9px] pt-[10px] pl-3.5 pr-1 max-md:gap-2.5 max-md:pb-0"
             >
               <span className="mt-px scale-[0.85]">
                 <StopMark s={{ ...stop, current: false }} />
               </span>
               <span className={cn("text-caption leading-snug", stop.current ? "text-accent" : "text-muted")}>{name(stop)}</span>
             </div>
-            <div className="flex min-w-0 flex-col [&_[data-system]]:border-b-0 [&>[data-step]>div]:border-b-0">
+            <div className="flex min-w-0 flex-col px-1.5 [&>[data-step]>div]:border-b-0">
               {rowsOf(own)}
             </div>
           </div>
@@ -482,8 +490,9 @@ export function CardSteps({
         </Fragment>
       ))}
       {rest.length > 0 && (
-        <div className="flex flex-col">
-          {rowsOf(rest)}
+        <div data-stage="rest" className="grid grid-cols-[9.5rem_minmax(0,1fr)] max-md:grid-cols-1">
+          <div className="pb-[9px] pl-[38px] pr-1 pt-[10px] text-caption leading-snug text-muted max-md:pb-0 max-md:pl-10">{t.chat.flowRest}</div>
+          <div className="flex min-w-0 flex-col px-1.5">{rowsOf(rest)}</div>
         </div>
       )}
     </div>
