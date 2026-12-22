@@ -11,6 +11,7 @@ const DEFAULTS: Tweaks = {
   accent: DEFAULT_ACCENT,
   toolView: "card",
   density: "comfy",
+  glass: true,
   citationStyle: "numbered",
   showReasoning: false,
 };
@@ -35,6 +36,7 @@ function applyToRoot(t: Tweaks) {
   const el = document.documentElement;
   el.classList.toggle("theme-dark", t.dark);
   el.classList.toggle("theme-light", !t.dark);
+  el.classList.toggle("glass-off", !t.glass);
   for (const [name, value] of Object.entries(accentVars(t.accent))) {
     if (value) el.style.setProperty(name, value);
     else el.style.removeProperty(name);

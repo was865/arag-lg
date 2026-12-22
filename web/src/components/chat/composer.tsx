@@ -228,7 +228,7 @@ export function Composer({
       <div
         data-tour="composer"
         className={cn(
-          "@container/composer rounded-[16px] border border-divider-strong bg-surface shadow-e2 transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--shadow-2)] max-md:rounded-sheet",
+          "@container/composer pointer-events-auto rounded-[22px] glass transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--glass-rim),var(--shadow-2)]",
           // 回答を作っている間は、ふちを光が回る
           running && "composer-glow",
         )}
@@ -430,7 +430,7 @@ export function Composer({
             title={running ? t.chat.stopTitle : pending ? t.chat.pendingSubmitTitle : undefined}
             aria-label={running ? t.chat.stopTitle : t.chat.sendTitle}
             className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-control border-0 outline-none transition-[background-color,color,filter,scale] duration-(--duration-mid) active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:h-[34px] max-md:w-[34px]",
+              "grid h-8 w-8 shrink-0 place-items-center rounded-full border-0 outline-none transition-[background-color,color,filter,scale] duration-(--duration-mid) active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:h-[34px] max-md:w-[34px]",
               running || canSubmit ? "bg-accent-fill text-white hover:brightness-105" : "cursor-not-allowed bg-divider text-muted-2",
             )}
           >

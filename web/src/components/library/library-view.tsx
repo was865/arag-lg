@@ -338,11 +338,11 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
 
   return (
     <main
-      className="relative grid min-h-0 min-w-0 animate-fade-in grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden bg-bg motion-reduce:animate-none"
+      className="relative grid min-h-0 min-w-0 animate-fade-in grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden motion-reduce:animate-none"
       {...dropZone}
     >
       <DropOverlay visible={dragging && Boolean(target)} />
-      <header className="sticky top-0 z-[5] flex h-[52px] items-center gap-2 border-b-[0.5px] border-divider bg-bg px-[18px] max-md:px-2.5">
+      <header className="sticky top-0 z-[5] flex h-[52px] items-center gap-2 border-b-[0.5px] border-divider px-[18px] max-md:px-2.5">
         <IconButton
           label={t.common.openMenu}
           tooltip={false}

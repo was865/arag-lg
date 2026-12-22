@@ -150,7 +150,7 @@ export function BulkBar({
       <div
         role="toolbar"
         aria-label={t.library.bulkToolbar}
-        className="pointer-events-auto flex max-w-full animate-pop-in items-center gap-1 rounded-sheet border-[0.5px] border-divider-strong bg-surface p-1.5 pl-3.5 shadow-e3"
+        className="pointer-events-auto flex max-w-full animate-pop-in items-center gap-1 rounded-[18px] glass p-1.5 pl-3.5"
       >
         <span className="mr-1 shrink-0 whitespace-nowrap text-footnote font-semibold text-fg">
           {interpolate(t.library.selectedCount, { count })}

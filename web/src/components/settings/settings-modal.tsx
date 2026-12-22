@@ -125,6 +125,9 @@ function AppearancePanel() {
             })}
           </div>
         </ListField>
+        <ListField label="ガラスの質感" hint="入力欄・メニュー・サイドバーを半透明にします">
+          <Switch label="ガラスの質感" checked={tweaks.glass} onChange={(v) => setTweak("glass", v)} />
+        </ListField>
         <ListField label="表示の密度">
           <Segmented<Density>
             label="表示の密度"

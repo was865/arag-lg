@@ -50,10 +50,10 @@ export function ChatHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-[5] flex h-[52px] items-center gap-2 border-b-[0.5px] px-[18px] max-md:gap-1 max-md:px-2.5",
-        // 区切り線は中身が下へ流れたときだけ淡く出す（上端にいる間は線を引かない）
-        "transition-[border-color] duration-(--duration-mid)",
-        home ? "border-transparent bg-transparent" : scrolled ? "border-divider bg-bg" : "border-transparent bg-bg",
+        "relative z-[5] col-start-1 row-start-1 flex h-[52px] items-center gap-2 px-[18px] max-md:gap-1 max-md:px-2.5",
+        // 帯の面や線は持たない。会話が後ろへ入ったときだけ、上端をぼかして地に溶かす（specs/052 R6）
+        "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[76px] before:scroll-edge-top before:opacity-0 before:transition-opacity before:duration-(--duration-mid)",
+        !home && scrolled && "before:opacity-100",
       )}
     >
       <IconButton
@@ -87,10 +87,10 @@ export function ChatHeader({
           </>
         )}
       </div>
-      <div className="flex items-center gap-1.5 max-md:gap-0.5">
+      <div className="flex items-center gap-0.5 rounded-full glass [--glass-blur:10px] p-[3px] [&>button]:rounded-full">
         {phase !== "empty" && sourceCount > 0 && (
           <button
-            className="inline-flex h-[30px] items-center gap-1.5 rounded-control border border-divider-strong bg-transparent px-2.5 text-footnote font-medium text-fg-2 hover:bg-divider hover:text-fg max-md:h-8 max-md:px-2.5 max-md:text-caption"
+            className="inline-flex h-[30px] items-center gap-1.5 rounded-control border-0 bg-transparent px-2.5 text-footnote font-medium text-fg-2 hover:bg-divider hover:text-fg max-md:h-8 max-md:px-2.5 max-md:text-caption"
             onClick={onOpenSources}
           >
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>

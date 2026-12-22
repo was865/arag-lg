@@ -69,7 +69,7 @@ export function PopoverOption({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left outline-none transition-colors",
+        "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left outline-none transition-colors",
         "focus-visible:bg-divider disabled:cursor-not-allowed disabled:opacity-50",
         selected ? "bg-accent-soft" : "enabled:hover:bg-divider",
         className,

@@ -56,6 +56,8 @@ export function AppShell({
         // isolate で重なりの単位を作り、首ページの漂う光（-z-10 の canvas）をこの地のすぐ上に挟む。
         // 光は半透明のサイドバー越しにも見える（specs/025 R44）
         "group/shell relative isolate grid h-dvh overflow-hidden bg-bg text-callout",
+        // 淡い色はサイドバーの後ろに置くもの。畳んだら読む所に出てしまうので、一緒に消す
+        "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-wash before:transition-opacity before:duration-(--duration-glide) data-[sb=collapsed]:before:opacity-0",
         compact && "text-body",
         "grid-cols-[1fr]",
         "tablet:grid-cols-[auto_minmax(0,1fr)] wide:data-[rp=open]:grid-cols-[auto_minmax(0,1fr)_var(--rp-width)]",
@@ -84,7 +86,7 @@ export function AppShell({
 
       {/* Drawer backdrop (mobile + tablet) */}
       <div
-        className="hidden fixed inset-0 z-[55] bg-[rgba(15,13,10,0.42)] opacity-0 backdrop-blur-[2px] transition-opacity duration-(--duration-mid) [pointer-events:none] data-[visible=true]:opacity-100 data-[visible=true]:[pointer-events:auto] max-wide:block"
+        className="hidden fixed inset-0 z-[55] bg-[rgba(15,13,10,0.42)] opacity-0 transition-opacity duration-(--duration-mid) [pointer-events:none] data-[visible=true]:opacity-100 data-[visible=true]:[pointer-events:auto] max-wide:block"
         data-visible={backdropVisible ? "true" : "false"}
         onClick={onBackdropClick}
         aria-hidden

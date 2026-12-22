@@ -34,7 +34,7 @@ export function EvidenceRail({ items, onOpen }: { items: Evidence[]; onOpen: (n:
     // カードが多ければカードの列だけが内側で縦にスクロールし（見出しは残す）、回答の終わりと一回分の下端（操作の行）がそろう。
     // 続きのある端は薄くして、カードが途中で切れて見えないようにする（scroll-fade-*）。
     <div className="min-w-0 @[760px]:relative @[760px]:min-h-[200px] @[760px]:[contain:size]">
-    <aside aria-label={t.chat.evidenceHeading} className="flex min-w-0 flex-col gap-2 @[760px]:sticky @[760px]:top-0 @[760px]:max-h-[min(100%,calc(100dvh-230px))]">
+    <aside aria-label={t.chat.evidenceHeading} className="flex min-w-0 flex-col gap-2 @[760px]:sticky @[760px]:top-[60px] @[760px]:max-h-[min(100%,calc(100dvh-230px))]">
       <h3 className="eyebrow m-0 flex shrink-0 items-center justify-between">
         <span>{t.chat.evidenceHeading}</span>
         <span className="nums">{interpolate(t.chat.evidenceCount, { n: String(items.length) })}</span>

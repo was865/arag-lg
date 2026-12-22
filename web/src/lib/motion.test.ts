@@ -13,13 +13,14 @@ function cssVar(name: string): string {
 }
 
 describe("動きの値", () => {
-  it("時間は 3 段で、CSS と同じ値", () => {
+  it("時間は 3 段と骨組みの動きで、CSS と同じ値", () => {
     expect(cssVar("duration-fast")).toBe(`${DURATION.fast * 1000}ms`);
     expect(cssVar("duration-mid")).toBe(`${DURATION.mid * 1000}ms`);
     expect(cssVar("duration-slow")).toBe(`${DURATION.slow * 1000}ms`);
+    expect(cssVar("duration-glide")).toBe(`${DURATION.glide * 1000}ms`);
   });
   it("曲線は CSS と同じ値", () => {
-    for (const k of ["spring", "out", "in"] as const) {
+    for (const k of ["spring", "out", "in", "glide"] as const) {
       expect(cssVar(`ease-${k}`)).toBe(`cubic-bezier(${EASE[k].join(", ")})`);
     }
   });

@@ -41,6 +41,36 @@ import { SYSTEM_META } from "@/lib/file-types";
 import { useT } from "@/i18n/context";
 import type { SystemRecord, ToolCall } from "@/lib/types";
 
+/** 会話の上に浮くガラスと、後ろで何も動かないガラス。 */
+function GlassSample() {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className="relative h-[260px] overflow-hidden card">
+        <div className="h-full overflow-y-auto px-4 pb-24 pt-4 text-callout text-fg">
+          {Array.from({ length: 12 }, (_, i) => (
+            <div key={i} className="mb-4 flex flex-col gap-2">
+              <span className="self-end rounded-[14px] bg-bubble-user px-3.5 py-2 text-bubble-user-fg">HP-300 の締付トルクは？</span>
+              <span>
+                ケーシングボルトは <b>52 N·m</b> で、対角の順に 2 回に分けて締め付けます。旧規格の 45 N·m は使いません。
+              </span>
+              <span className="h-2 w-1/2 rounded-full bg-accent-fill" />
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-x-4 bottom-4 flex h-[64px] items-center rounded-[22px] glass px-4 text-callout text-muted">
+          glass（後ろを中身が通る）
+        </div>
+        <div className="absolute bottom-[96px] left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full glass [--glass-blur:8px] px-3.5 text-footnote font-medium text-fg">
+          最新へ
+        </div>
+      </div>
+      <div className="rounded-[18px] glass-still px-4 py-3 text-body text-fg">
+        glass-still <span className="text-muted">サイドバーなど、後ろで何も動かない所。ぼかしをかけない</span>
+      </div>
+    </div>
+  );
+}
+
 const SAMPLE_CALL: ToolCall = {
   id: "sample-call",
   name: "system_query",
@@ -248,6 +278,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </div>
       </Block>
 
+      <Block title="ガラス（中身の上に浮く操作の層だけ。中を送ると後ろが動く。specs/052）">
+        <GlassSample />
+      </Block>
       <Block title="ボタン">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
