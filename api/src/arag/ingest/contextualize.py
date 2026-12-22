@@ -1,7 +1,7 @@
-"""文脈付与（Contextual Retrieval。specs/003-ingestion/design.md §3.3、R20・R21）。
+"""contextualization（Contextual Retrieval。specs/003-ingestion/design.md §3.3、R20・R21）。
 
 子チャンクごとに「この塊は〈文書名〉の〈章〉で〜を述べている」という 1〜2 文を作る。
-失敗した子チャンクだけ見出しパスによる文脈にし、入庫自体は止めない。
+失敗した子チャンクだけ見出しパスによる文脈にし、ingest 自体は止めない。
 """
 
 import asyncio
@@ -177,7 +177,7 @@ class LlmContextualizer:
                         result.sources[i] = "llm"
                     else:
                         result.usage.failures += 1
-                except Exception as e:  # 1 件の失敗で入庫を止めない（R20）
+                except Exception as e:  # 1 件の失敗で ingest を止めない（R20）
                     result.usage.failures += 1
                     log.warning(
                         "contextualize_failed", ordinal=chunk.ordinal, error=f"{type(e).__name__}: {e}"

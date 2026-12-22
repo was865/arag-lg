@@ -146,7 +146,7 @@ class ChunkOut(BaseModel):
     token_len: int
     boxes: list[dict[str, Any]]
     body: str
-    """埋め込みに送った本文（文脈 + チャンクの文。specs/030 R10）"""
+    """embedding に送った本文（文脈 + チャンクの文。specs/030 R10）"""
 
 
 class ParseWarningOut(BaseModel):

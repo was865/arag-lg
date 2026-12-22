@@ -64,7 +64,7 @@ export function AgentActivity({
   const guided = steps.some((s) => s.name === "understand");
   // 確認が 1 度でも入ったら、そのあとの調べ直し・書き直しも「確認」の段階として見せる（段階が後ろへ戻らない）
   const reviewed = revising || steps.some((s) => s.name === "review");
-  // 回答の流れ（specs/029）。見出しの段階の列と「詳細」の流れは同じ計算から出す
+  // agent graph（specs/029）。見出しの段階の列と「詳細」の流れは同じ計算から出す
   // 実行中のステップが無いあいだはモデルが考えるか書いている（調査）。確認が入った後は、確認の段階のまま見せる
   const flow = flowOf(steps, { running, deep, idle: reviewed ? "review" : "investigate" });
   // 「詳細」の流れ（実際にたどった順）。停留所で一覧を絞る（R8）

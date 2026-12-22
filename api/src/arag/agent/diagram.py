@@ -1,4 +1,4 @@
-"""回答の流れの図を、グラフの定義から作る（specs/029 R5）。
+"""agent graph の図を、グラフの定義から作る（specs/029 R5）。
 
 `make graph`（= `uv run python -m arag.agent.diagram`）で次の 2 つを書き出す。手で直さない。
 - `docs/agent-graph.md`: Mermaid の図と、ノードごとの 1 行の説明
@@ -81,7 +81,7 @@ def flow_graph() -> dict[str, Any]:
 
 def markdown() -> str:
     rows = "\n".join(f"| `{n.id}` | {n.label} | {n.description} |" for n in NODES)
-    return f"""# 回答の流れ（生成物）
+    return f"""# agent graph（生成物）
 
 `make graph` が `api/src/arag/agent/flow.py` のグラフの定義から書き出す。手で直さない
 （CI の `graph-check` が一致を確かめる）。仕様は `specs/029-explicit-graph/`。

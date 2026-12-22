@@ -8,7 +8,7 @@
 | Python | Postgres スキーマ `app` | KB・文書・チャンク・ジョブ・スレッド・メッセージ・引用・フィードバック・run・監査・LLM 設定 | Alembic |
 | Python（LangGraph） | Postgres スキーマ `lg` | checkpoint（`checkpoints` / `checkpoint_blobs` / `checkpoint_writes` / `checkpoint_migrations`） | `PostgresSaver.setup()` |
 | Python | Qdrant | 子チャンクのベクトル（dense + BM25 sparse）と絞り込み用 payload | 起動時に collection を冪等作成 |
-| Python | Redis | run イベントストリーム・取消フラグ・入庫ジョブキュー・レート制限 | — |
+| Python | Redis | run イベントストリーム・取消フラグ・ingest ジョブキュー・レート制限 | — |
 | Python | ファイルストレージ（ローカルボリューム / S3 互換） | 原本・解析成果物（Markdown・画像・レイアウト JSON） | — |
 
 - 旧版は web（drizzle）が users / threads / messages / citations を持ち、rag（Alembic）が documents を持つ二重構造だった。新版は **Next は認証表のみ**、他はすべて Python（handoff 第 1 節）。
@@ -43,10 +43,10 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 |---|---|---|
 | `knowledge_bases` | id, **kind**（personal / org）, owner_user_id（personal のみ）, name, status（active / archived）, deleted_at, deleted_by, created_at | 個人 KB はユーザーごとに 1 つ（部分 UNIQUE）。後続で kind=team と `kb_grants` を追加 |
 | `folders` | id, kb_id, parent_id, name, deleted_at, deleted_by, created_at | 表示専用ツリー。生存行だけの兄弟名 UNIQUE（部分 index） |
-| `contents` | **content_hash**（PK, sha256）, mime, size, page_count, status, error, raw_path, parsed_path, ref_count, indexed_at, parser_version, chunker_version, embed_model, created_at | 同一バイトは 1 回だけ解析。`*_version` / `embed_model` は再索引判定用（新規） |
+| `contents` | **content_hash**（PK, sha256）, mime, size, page_count, status, error, raw_path, parsed_path, ref_count, indexed_at, parser_version, chunker_version, embed_model, created_at | 同一バイトは 1 回だけ解析。`*_version` / `embed_model` は reindex 判定用（新規） |
 | `documents` | id, kb_id, content_hash, folder_id, filename, uploaded_by, deleted_at, deleted_by, created_at | UNIQUE(kb_id, content_hash)。引用・URL の識別子 |
 | `sections` | id, content_hash, ordinal, heading_path, level, page_start, page_end, text, token_len | **新規**: 親チャンク（章・節）。`read_section` / `get_outline` / 引用表示に使う |
-| `chunks` | id, content_hash, section_id, ordinal, block_type（text / table / figure_caption …）, page_start, page_end, text, **context**（文脈付与文）, token_len | 子チャンク。ベクトル化する本文は `context + text` |
+| `chunks` | id, content_hash, section_id, ordinal, block_type（text / table / figure_caption …）, page_start, page_end, text, **context**（contextualization 文）, token_len | 子チャンク。ベクトル化する本文は `context + text` |
 | `ingest_jobs` | id, content_hash, status, stage, progress, stage_detail, error, attempts, created_at, updated_at | 段階: parsing → chunking → contextualizing → embedding → indexing → ready |
 
 削除と GC: 文書・フォルダ・KB は `deleted_at` で論理削除 → 30 日後にワーカーが物理削除し、`contents.ref_count` が 0 になった実体（ファイル・行・Qdrant 点）を GC。
@@ -74,7 +74,7 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 
 ## 4. Qdrant
 
-collection `chunks`（埋め込みモデルを切り替えるときは `chunks__<model>` を並行作成して alias で切替）:
+collection `chunks`（embedding モデルを切り替えるときは `chunks__<model>` を並行作成して alias で切替）:
 
 | 項目 | 内容 |
 |---|---|
@@ -93,7 +93,7 @@ collection `chunks`（埋め込みモデルを切り替えるときは `chunks__
 |---|---|---|---|
 | `run:{run_id}:events` | Stream | SSE 中継（entry id = `Last-Event-ID`） | 完了後 1 時間 |
 | `run:{run_id}:cancel` | String | 取消フラグ | 1 時間 |
-| `ingest:job:{id}` | Pub/Sub | 入庫進捗の通知（キュー本体は Postgres の `ingest_jobs`） | — |
+| `ingest:job:{id}` | Pub/Sub | ingest 進捗の通知（キュー本体は Postgres の `ingest_jobs`） | — |
 | `rl:{scope}:{key}` | String/ZSet | レート制限 | 窓長 |
 
 ## 6. ファイルストレージ
@@ -107,4 +107,4 @@ collection `chunks`（埋め込みモデルを切り替えるときは `chunks__
   assets/                抽出画像
 ```
 
-`docling.json` を保存しておくことで、チャンク戦略や文脈付与を変えたときに**再解析なしで再索引**できる。
+`docling.json` を保存しておくことで、チャンク戦略や contextualization を変えたときに**再解析なしで reindex**できる。

@@ -1,6 +1,6 @@
 """Qdrant の索引（specs/003-ingestion/design.md §3.6、R22・R23）。
 
-コレクション `{name}_v1` をエイリアス `{name}` で参照する（埋め込みモデル切替時に並行作成して付け替える）。
+コレクション `{name}_v1` をエイリアス `{name}` で参照する（embedding モデル切替時に並行作成して付け替える）。
 """
 
 import uuid
@@ -77,7 +77,7 @@ class QdrantIndex:
             size = vectors[DENSE].size if isinstance(vectors, dict) else None
             if size != dim:
                 raise RuntimeError(
-                    f"Qdrant の次元が一致しません: collection={size} embedder={dim}（再索引が必要）"
+                    f"Qdrant の次元が一致しません: collection={size} embedder={dim}（reindex が必要）"
                 )
         if not await self._alias_exists():
             await self.client.update_collection_aliases(
@@ -108,7 +108,7 @@ class QdrantIndex:
                 wait=True,
             )
 
-    # コレクション未作成（初回入庫前）なら消す・数える・更新する対象も無い
+    # コレクション未作成（初回 ingest 前）なら消す・数える・更新する対象も無い
     async def delete_content(self, content_hash: str) -> None:
         try:
             await self.client.delete(

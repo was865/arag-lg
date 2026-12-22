@@ -1,4 +1,4 @@
-"""入庫進捗の通知（Redis Pub/Sub `ingest:job:{id}`。R29）。
+"""ingest 進捗の通知（Redis Pub/Sub `ingest:job:{id}`。R29）。
 
 DB の ingest_jobs が正。通知は「変わった」ことを早く知らせるための補助。
 """

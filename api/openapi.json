@@ -3943,6 +3943,18 @@
           "query": {
             "title": "Query",
             "type": "string"
+          },
+          "redo_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redo Of"
           }
         },
         "required": [

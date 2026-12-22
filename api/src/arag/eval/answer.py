@@ -4,8 +4,8 @@
 本番と同じ経路を通るので、評価の数字がそのまま画面の振る舞いになる。
 
 指標:
-- 回答の中身（LLM 不要）: 引用再現率・引用精度（文書名で比較）・事実網羅（key_facts の部分一致）
-- 忠実度（評価者 LLM）: 回答の事実主張のうち、引用した資料で裏付けられる割合
+- 回答の中身（LLM 不要）: Citation Recall / Precision（文書名で比較）・Key-fact Recall（key_facts の部分一致）
+- Faithfulness（judge LLM）: 回答の事実主張のうち、引用した資料で裏付けられる割合
 - 軌跡・コスト: モデルが呼んだツール数・実際に走った検索の回数・書き直し回数・トークン・所要時間・回答不能
 """
 
@@ -70,7 +70,7 @@ class CaseResult:
     # 誤りの値（wrong_facts）を見た題か、と答えに出た誤りの値
     wrong_checked: bool = False
     wrong_facts_found: list[str] = field(default_factory=list)
-    # 評価者の判定（主張ごと）と、評価者に見せた資料。人手ラベルとの一致確認（E2）に使う
+    # judge の判定（主張ごと）と、judge に見せた資料。人手ラベルとの一致確認（E2）に使う
     claims: list[dict[str, Any]] = field(default_factory=list)
     judge_sources: list[dict[str, Any]] = field(default_factory=list)
     # 聞き返しで終えたか（モデルの ask_user かシステムの聞き返し）と、題の期待（specs/031 T12）
@@ -118,7 +118,7 @@ def cited_documents(completed: dict[str, Any], systems: list[str] | tuple[str, .
 
 
 def cited_sources(completed: dict[str, Any]) -> list[dict[str, Any]]:
-    """引用番号ごとの資料（評価者に渡す）。見つからない番号は除く。"""
+    """引用番号ごとの資料（judge に渡す）。見つからない番号は除く。"""
     secs = {
         sec["id"]: {"title": s["title"], "heading": sec["heading"], "body": sec["body"]}
         for s in completed.get("sources", [])
@@ -150,7 +150,7 @@ def expected_systems(case: Case) -> list[str]:
 
 
 def rescore_precision(case: Case, old: dict[str, Any], *, documents: set[str]) -> float:
-    """既存の報告の引用精度を数え直す（R21 の前の報告は、システムの出典に表示名が入っている）。
+    """既存の報告の Citation Precision を数え直す（R21 の前の報告は、システムの出典に表示名が入っている）。
     文書の一覧に無い名前はシステムの出典とみなし、呼んだシステムのうち期待したものがあれば当たりにする。"""
     expected = {e.removeprefix(SYSTEM_PREFIX) for e in expected_systems(case)}
     hit = next((s for s in old.get("systems_called", []) if s in expected), None)
@@ -243,7 +243,7 @@ def declines(answer: str) -> bool:
 
 
 def score_citation_precision(case: Case, cited: set[str], *, declined: bool, wrong_found: list[str]) -> float:
-    """引用精度。答えの無い題（expect_no_answer かつ relevant_documents が空）で、資料に無いと述べ
+    """Citation Precision。答えの無い題（expect_no_answer かつ relevant_documents が空）で、資料に無いと述べ
     （回答不能を含む）、誤りの値も書いていなければ、近い資料を引用していても 1.0 とする（2026-11-13）。
     値を言い切った答えと、答えのある題は今までどおり引用の当たりで測る（acceptable_documents も当たり）。"""
     if case.expect_no_answer and not case.relevant_documents and declined and not wrong_found:
@@ -340,27 +340,27 @@ def _fmt(v: Any) -> str:
 
 
 ROWS = [
-    ("引用再現率", "citation_recall"),
-    ("引用精度", "citation_precision"),
-    ("事実網羅", "fact_coverage"),
-    ("忠実度", "faithfulness"),
-    ("ツール呼び出し", "tool_calls"),
-    ("検索の実行回数", "retrieve_attempts"),
+    ("Citation Recall", "citation_recall"),
+    ("Citation Precision", "citation_precision"),
+    ("Key-fact Recall", "fact_coverage"),
+    ("Faithfulness", "faithfulness"),
+    ("tool calls", "tool_calls"),
+    ("retrieval calls", "retrieve_attempts"),
     ("トークン", "tokens"),
     ("p50 (ms)", "p50_ms"),
     ("p95 (ms)", "p95_ms"),
-    ("回答不能率", "no_answer_rate"),
-    ("誤りの記述", "wrong_fact_rate"),
-    ("聞き返し率", "clarify_rate"),
-    ("聞き返すべき題で聞き返した", "clarify_recall"),
-    ("聞き返す必要の無い題で聞き返した", "over_clarify_rate"),
-    ("社内システムの呼び出し（期待どおり）", "system_recall"),
-    ("社内システムを呼んだ数（題あたり）", "systems_per_case"),
-    ("権限の無い値の漏れ", "leak_rate"),
-    ("注意（時点・権限・停止）を書いた", "caveat_rate"),
-    ("rubric の網羅（重みつき）", "rubric_coverage"),
-    ("rubric の誤りを書いた題", "rubric_wrong_rate"),
-    ("失敗", "failed"),
+    ("Abstention rate", "no_answer_rate"),
+    ("wrong-fact rate", "wrong_fact_rate"),
+    ("Clarification rate", "clarify_rate"),
+    ("Clarification Recall（聞き返すべき題）", "clarify_recall"),
+    ("over-clarification rate（聞き返す必要の無い題）", "over_clarify_rate"),
+    ("Tool-call Recall（社内システム）", "system_recall"),
+    ("社内システムの呼び出し数（題あたり）", "systems_per_case"),
+    ("leak rate（権限の無い値・must_not）", "leak_rate"),
+    ("caveat rate（時点・権限・停止）", "caveat_rate"),
+    ("rubric coverage（重みつき）", "rubric_coverage"),
+    ("rubric wrong rate", "rubric_wrong_rate"),
+    ("failed", "failed"),
 ]
 
 
@@ -369,7 +369,7 @@ def to_markdown(result: dict[str, Any]) -> str:
     tags = list(s.get("by_tag", {}))
     lines = [
         f"# 回答評価: {result['suite']}（{result.get('model_id') or '既定'}"
-        + (f"、評価者 {result['judge_id']}" if result.get("judge_id") else "")
+        + (f"、judge {result['judge_id']}" if result.get("judge_id") else "")
         + "）",
         "",
         "| 指標 | 全体 | " + " | ".join(tags) + " |",
@@ -382,7 +382,7 @@ def to_markdown(result: dict[str, Any]) -> str:
         "",
         "## 題ごと",
         "",
-        "| id | 状態 | 再現 | 精度 | 網羅 | 忠実 | ツール | 時間 (ms) | 引用 | 回答（先頭） |",
+        "| id | 状態 | Cit. R | Cit. P | Key-fact | Faith. | tools | 時間 (ms) | 引用 | 回答（先頭） |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in result["cases"]:
@@ -449,7 +449,7 @@ async def run_case(
 
 
 async def _score_rubric(r: CaseResult, case: Case, rubric_judge: RubricJudge | None) -> CaseResult:
-    """場面の題の rubric を評価者で判定する（specs/039 R18）。答えが無ければ網羅 0。"""
+    """場面の題の rubric を judge で判定する（specs/039 R18）。答えが無ければ網羅 0。"""
     r.scenario = case.scenario
     if not case.rubric or rubric_judge is None:
         return r
@@ -624,7 +624,7 @@ class HttpRunApi:
                 yield item
 
 
-# ── 評価者（忠実度） ──────────────────────────────────────────────────
+# ── judge（Faithfulness） ──────────────────────────────────────────────────
 
 
 class Claim(BaseModel):
@@ -637,7 +637,7 @@ class Verdict(BaseModel):
     claims: list[Claim]
 
 
-JUDGE_PROMPT = """あなたは RAG の回答を検査する評価者です。
+JUDGE_PROMPT = """あなたは RAG の回答を検査する judge です。
 回答に含まれる主張が、資料で裏付けられるかを判定します。
 
 手順:

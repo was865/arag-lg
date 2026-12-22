@@ -1,4 +1,4 @@
-"""入庫の結合テスト用の偽依存。"""
+"""ingest の結合テスト用の偽依存。"""
 
 import hashlib
 from collections.abc import Sequence

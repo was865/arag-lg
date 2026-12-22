@@ -1960,6 +1960,66 @@
      }
     ],
     "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-language-left",
+     "input": {
+      "kind": "language_remaining",
+      "reviewed": 1
+     },
+     "label": "他の言語の語が残った",
+     "name": "system",
+     "output": {
+      "words": [
+       "总",
+       "结"
+      ]
+     },
+     "status": "done",
+     "summary": "送る回答に、資料・質問に無い他の言語の語 总・结 が残っている"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     },
+     "2": {
+      "section_id": "<uuid-3>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "HP-300 第3版",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       },
+       {
+        "block_type": "text",
+        "body": "SK-300 在庫",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-3>",
+        "n": 2,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
    }
   ],
   "messages": [
@@ -7216,6 +7276,53 @@
      },
      "status": "done",
      "summary": "当てはまる見直しが無いので通した（言語の確認 は済み）"
+    },
+    "type": "step"
+   },
+   {
+    "citation_map": {
+     "1": {
+      "section_id": "<uuid-1>",
+      "source_id": "<uuid-2>"
+     }
+    },
+    "sources": [
+     {
+      "id": "<uuid-2>",
+      "score": 0.9,
+      "sections": [
+       {
+        "block_type": "text",
+        "body": "本文",
+        "figures": [],
+        "heading": "第1章",
+        "id": "<uuid-1>",
+        "n": 1,
+        "page": 2
+       }
+      ],
+      "title": "規程.pdf"
+     }
+    ],
+    "type": "sources"
+   },
+   {
+    "step": {
+     "id": "system-language-left",
+     "input": {
+      "kind": "language_remaining",
+      "reviewed": 1
+     },
+     "label": "他の言語の語が残った",
+     "name": "system",
+     "output": {
+      "words": [
+       "总",
+       "结"
+      ]
+     },
+     "status": "done",
+     "summary": "送る回答に、資料・質問に無い他の言語の語 总・结 が残っている"
     },
     "type": "step"
    },

@@ -26,6 +26,8 @@ class ToolOutput:
     # 言われたとおりに呼べなかった（指定が正しくない・見つからない・実行できない。specs/042 R11）。
     # 0 件の検索（正しく呼べて、無いと分かった）は含めない
     failed: bool = False
+    # 何を読んだか（文書名・章の見出し）。モデルが ID で指しても、記録の要約は名前で書く（specs/042 R15）
+    target: str | None = None
 
     def artifact(self) -> dict[str, Any]:
         out = asdict(self)
@@ -48,6 +50,7 @@ class ToolOutput:
             fallback=fb if fb in ("codes", "semantic") else None,
             rows=(int(rows[0]), int(rows[1])) if isinstance(rows, list | tuple) and len(rows) == 2 else None,
             failed=bool(artifact.get("failed")),
+            target=str(artifact["target"]) if artifact.get("target") else None,
         )
 
     def prefixed(self, note: str) -> "ToolOutput":

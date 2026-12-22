@@ -1,4 +1,4 @@
-"""回答の流れを明示のグラフにする（specs/029 R1〜R4）。
+"""agent graph を明示のグラフにする（specs/029 R1〜R4）。
 
 外側の `StateGraph` にノードと辺を書き、調査（モデル ⇄ ツールの輪）は create_agent のサブグラフとして
 `investigate` の 1 ノードに入れる。要約・モデルの切り替え・ツールのステップの記録・回数の上限は、今の
@@ -40,6 +40,7 @@ from arag.agent.middleware import (
     pick_review,
     record_discarded,
     record_empty,
+    record_language_left,
     record_number_check,
     record_review_pass,
     review_skip,
@@ -119,7 +120,7 @@ EDGE_LABELS: dict[str, str] = {
 
 
 class FlowState(TypedDict):
-    """回答の流れの状態。`messages` は調査のサブグラフと共有する。
+    """agent graph の状態。`messages` は調査のサブグラフと共有する。
 
     流れの制御の鍵はターンの始め（read_image）で初期値に戻す（前のターンから持ち越さない）。
     """
@@ -466,6 +467,13 @@ async def finalize(state: FlowState, runtime: Runtime[RunContext]) -> dict[str, 
             # 資料として数える（specs/039 R8）
             extra = deep_sources(state, ctx) if state.get("mode") == "deep" else []
             record_number_check(ctx, emit, msgs[turn_start(msgs) :], answer, extra)
+        record_language_left(
+            ctx,
+            emit,
+            msgs[turn_start(msgs) :],
+            answer,
+            deep_sources(state, ctx) if state.get("mode") == "deep" else [],
+        )
         fixed = clean_answer(ctx, emit, last)
         if fixed is not None:
             update["messages"] = [fixed]

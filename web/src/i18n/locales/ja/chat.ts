@@ -161,7 +161,7 @@ export const chat = {
   reviewNext: "そのあと",
   reviewRewrote: "回答を書き直した",
   // 系統が導く流れ（specs/026）
-  // 回答の流れ（specs/029）。実際にたどった順に並べる。ノードの名前は flow-graph.json（グラフの定義）から
+  // agent graph（specs/029）。実際にたどった順に並べる。ノードの名前は flow-graph.json（グラフの定義）から
   flowTitle: "グラフの実行経路",
   flowSent: "回答を送信",
   flowSentShort: "送信",
@@ -303,6 +303,11 @@ export const chat = {
     call: "何回目の呼び出し",
     chose: "選んだツール",
     answer_chars: "書いた文字数",
+    draft_chars: "採らなかった回答の文字数",
+    history_dropped: "外した前のターンのメッセージ数",
+    redo_dropped: "外した元のターンのメッセージ数",
+    words: "残った他の言語の語",
+    reviewed: "書き直しを求めた回数",
     max_steps: "上限",
     note: "モデルへの指示",
     asked: "質問",
@@ -480,6 +485,9 @@ export const chat = {
       retried_ok: "やり直して回答できた",
       used_draft: "確認前の下書きを回答にした",
       failed: "回答を生成できなかった",
+      // 深く調べるで資料を調べずに書いた回答の差し戻し（specs/039 R31）
+      read: "資料を調べてから回答した",
+      answered_without_reading: "調べずにまた回答を書いた（それを採った）",
     },
     // 確認の種類。omitted・structure・reason・gap・system_gap・numbers は specs/048 で消したが、
     // 保存済みの回答の記録を読めるように名前は残す

@@ -108,11 +108,11 @@ async def search(
     if mode in ("hybrid", "dense"):
         try:
             if deps.embedder is None:
-                raise EmbedError("埋め込みサービスが設定されていません")
+                raise EmbedError("embedding サービスが設定されていません")
             dense = (await deps.embedder.embed_query([req.query]))[0]
         except EmbedError as e:
             if mode == "dense":
-                raise ApiError(503, "embed_unavailable", "埋め込みサービスに接続できません") from e
+                raise ApiError(503, "embed_unavailable", "embedding サービスに接続できません") from e
             log.warning("search_dense_degraded", error=str(e))
             degraded.append("dense")
             mode = "keyword"
@@ -127,7 +127,7 @@ async def search(
     try:
         points = await _query(deps, q, req, mode, dense, sparse, flt, trace)
     except UnexpectedResponse as e:
-        if e.status_code == 404:  # まだ何も入庫されていない
+        if e.status_code == 404:  # まだ何も ingest されていない
             points = []
         else:
             raise ApiError(503, "search_unavailable", "検索サービスに接続できません") from e
@@ -257,7 +257,7 @@ async def _hydrate(session: AsyncSession, scope: Scope, cands: list[_Cand]) -> l
     for c in cands:
         ch = chunks.get(c.chunk_id)
         if ch is None or ch.content_hash not in visible:
-            continue  # 同期の遅れ・再索引中の点は捨てる
+            continue  # 同期の遅れ・reindex 中の点は捨てる
         c.chunk = ch
         c.doc = visible[ch.content_hash]
         out.append(c)
@@ -307,13 +307,13 @@ async def _attach_sections(session: AsyncSession, hits: list[SearchHit]) -> None
 
 
 def build_search_deps(settings: Any, client: AsyncQdrantClient) -> SearchDeps:
-    """Settings から本番の依存を作る（埋め込み・rerank が未設定ならそれなしで縮退動作。specs/016）。"""
+    """Settings から本番の依存を作る（embedding・rerank が未設定ならそれなしで縮退動作。specs/016）。"""
     from arag.inference import build_embedder, build_reranker
 
     return SearchDeps(
         client=client,
         collection=settings.qdrant_collection,
-        # 検索は応答を待たせないので、文書の埋め込みより短い時間・少ない再試行にする
+        # 検索は応答を待たせないので、文書の embedding より短い時間・少ない再試行にする
         embedder=build_embedder(settings, timeout_sec=settings.rerank_timeout_sec, max_attempts=2),
         reranker=build_reranker(settings),
         sparse_factory=lambda: SparseEncoder(

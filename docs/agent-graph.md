@@ -1,4 +1,4 @@
-# 回答の流れ（生成物）
+# agent graph（生成物）
 
 `make graph` が `api/src/arag/agent/flow.py` のグラフの定義から書き出す。手で直さない
 （CI の `graph-check` が一致を確かめる）。仕様は `specs/029-explicit-graph/`。

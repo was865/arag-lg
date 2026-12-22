@@ -171,7 +171,7 @@ _MODE_NAME = {"hybrid": "ハイブリッド（dense + sparse）", "dense": "dens
 
 
 class StageEmitter:
-    """検索の内部の段（埋め込み → 候補 → 絞り込み → rerank）を、終わった順に子ステップとして送る。
+    """検索の内部の段（embedding → 候補 → 絞り込み → rerank）を、終わった順に子ステップとして送る。
 
     `search.service.stage_hook` に `on_stage` を掛けて使う。
     rerank は検索が終わってから、残った上位を足して送り直す。
@@ -219,7 +219,7 @@ class StageEmitter:
             if self.mode == "keyword":
                 self._put("embed", "検索語の解析", "語句検索のために語に分けた", st.ms, q)
             else:
-                self._put("embed", "クエリの埋め込み", "dense と sparse の両方のベクトルにした", st.ms, q)
+                self._put("embed", "クエリの embedding", "dense と sparse の両方のベクトルにした", st.ms, q)
         elif st.name == "query":
             self._candidates(st.ms)
         elif st.name == "hydrate":
@@ -228,7 +228,7 @@ class StageEmitter:
             self._put(
                 "rerank",
                 "再ランキング",
-                f"{st.count} 件を質問との関連で並べ替えた",
+                f"{st.count} 件を rerank した",
                 st.ms,
                 {"candidates": st.count},
             )
@@ -252,13 +252,13 @@ class StageEmitter:
         )
 
     def finish(self, res: SearchResult) -> None:
-        """縮退（埋め込み・rerank に接続できなかった）と、rerank の最終の上位を足して送り直す。"""
+        """縮退（embedding・rerank に接続できなかった）と、rerank の最終の上位を足して送り直す。"""
         if "dense" in res.degraded and "embed" in self.seen:
             st = self.seen["embed"]
             self._put(
                 "embed",
-                "クエリの埋め込み",
-                "埋め込みに接続できず、語句検索だけで続行",
+                "クエリの embedding",
+                "embedding に接続できず、語句検索だけで続行",
                 st.ms,
                 {"query": self.query},
                 {"degraded": True},
@@ -292,7 +292,7 @@ class StageEmitter:
             self._put(
                 "rerank",
                 "再ランキング",
-                f"{r.count} 件を質問との関連で並べ替え → 上位 {len(res.hits)} 件（最高 {_best(res):.2f}）",
+                f"{r.count} 件を rerank → 上位 {len(res.hits)} 件（最高 {_best(res):.2f}）",
                 r.ms,
                 {"candidates": r.count, "top_n": len(res.hits)},
                 {"selected": selected},
@@ -370,7 +370,7 @@ async def op_search(
         "must_contain": must_contain,
     }
     t0 = time.perf_counter()
-    # 内部の段（埋め込み → 候補 → rerank）を終わった順に送り、結果の行は最後に出す
+    # 内部の段（embedding → 候補 → rerank）を終わった順に送り、結果の行は最後に出す
     res = await _search_traced(ctx, emit, call_id, f"{sid}:search", SearchRequest(query=query, **base))
     clock = StepClock(
         emit,
@@ -690,10 +690,11 @@ async def op_get_outline(
         return ToolOutput(why, failed=True)
     secs = await ctx.docs.sections(doc.content_hash)
     if not secs:
-        return ToolOutput(f"「{doc.filename}」には章立てがありません。")
+        return ToolOutput(f"「{doc.filename}」には章立てがありません。", target=doc.filename)
     return ToolOutput(
         format_outline(doc.filename, secs, start, head=head, tail=tail, chapter=chapter),
         omitted=outline_omits(len(secs), start, head=head, tail=tail),
+        target=doc.filename,
     )
 
 
@@ -838,7 +839,7 @@ async def op_read_document(ctx: RunContext, document: str) -> ToolOutput:
     got = await read_document(ctx, document)
     if isinstance(got, str):
         return ToolOutput(got, failed=True)
-    return ToolOutput(got.text, materials=got.sections, omitted=got.truncated)
+    return ToolOutput(got.text, materials=got.sections, omitted=got.truncated, target=got.document)
 
 
 async def _visible_section(ctx: RunContext, ref: str) -> tuple[Section, Document] | None:
@@ -880,7 +881,8 @@ async def op_read_section(ctx: RunContext, section: str) -> ToolOutput:
     )
     c = ctx.registry.get(num)
     assert c is not None
-    return ToolOutput(format_material(num, c) + note, materials=1)
+    heading = sec.heading_path or ""
+    return ToolOutput(format_material(num, c) + note, materials=1, target=f"{doc.filename} {heading}".strip())
 
 
 class _Failure(NamedTuple):

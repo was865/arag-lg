@@ -244,7 +244,7 @@ function FeedbackDetailPane({
   const turn = useMemo(() => (d ? turnFromMessage(d.message, d.thread_id) : null), [d]);
   if (!d || !turn) return <ListSkeleton />;
   const reporter = names[d.user_id] ?? null;
-  // 回答の流れ（specs/029 R9・T34）。ノードで過程を絞る
+  // agent graph（specs/029 R9・T34）。ノードで過程を絞る
   const guided = turn.steps.some((x) => x.name === "understand");
   const route = guided ? routeOf(turn.steps) : null;
   const flow = guided ? flowOf(turn.steps) : null;

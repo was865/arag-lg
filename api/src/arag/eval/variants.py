@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from arag.db.models import Chunk, Document
-from arag.ingest.embedder import TeiEmbedder
+from arag.ingest.embedder import OpenAIEmbedder, TeiEmbedder
 from arag.ingest.index import IndexPoint, QdrantIndex, live_refs
 from arag.ingest.sparse import SparseEncoder
 from arag.search.config import SearchConfig
@@ -31,17 +31,27 @@ class ModelSpec:
     model: str
     query_prefix: str = ""
     document_prefix: str = ""
-    # rerank の口: tei（TEI の /rerank）か cohere（Cohere 互換。Mac の llama-server など、specs/041）
+    # 口: tei（TEI の /embed・/rerank）、cohere（Cohere 互換 /rerank）、openai（OpenAI 互換 /embeddings）。
+    # local-inference（specs/041・047）は embedding が openai、rerank が cohere
     provider: str = "tei"
 
     def __post_init__(self) -> None:
-        if self.provider not in ("tei", "cohere"):
-            raise ValueError(f"provider は tei か cohere: {self.provider}")
+        if self.provider not in ("tei", "cohere", "openai"):
+            raise ValueError(f"provider は tei・cohere・openai のどれか: {self.provider}")
+
+    def embedder(self, *, query: bool = True) -> TeiEmbedder:
+        cls = OpenAIEmbedder if self.provider == "openai" else TeiEmbedder
+        return cls(
+            self.url(),
+            model=self.model,
+            query_prefix=self.query_prefix if query else "",
+            document_prefix=self.document_prefix,
+        )
 
     def url(self) -> str:
         v = env(self.url_env)
         if not v:
-            raise SystemExit(f"{self.url_env} が設定されていません（.env に TEI の URL を書いてください）")
+            raise SystemExit(f"{self.url_env} が設定されていません（.env に URL を書いてください）")
         return v
 
 
@@ -63,7 +73,7 @@ class Variant:
 
     @property
     def own_collection(self) -> bool:
-        """本番の索引と違う埋め込み・文脈・sparse なら別コレクションが要る。"""
+        """本番の索引と違う embedding・文脈・sparse なら別コレクションが要る。"""
         return self.embed != DEFAULT_EMBED or not self.context or self.sparse_en_stem
 
     def collection(self, base: str) -> str:
@@ -130,9 +140,7 @@ def search_deps(
     return SearchDeps(
         client=client,
         collection=v.collection(settings.qdrant_collection),
-        embedder=TeiEmbedder(
-            em.url(), model=em.model, query_prefix=em.query_prefix, document_prefix=em.document_prefix
-        ),
+        embedder=em.embedder(),
         reranker=(CohereReranker if rm.provider == "cohere" else TeiReranker)(
             rm.url(), model=rm.model, timeout_sec=settings.rerank_timeout_sec
         )
@@ -154,11 +162,11 @@ async def build_collection(
     kb_id: str,
     batch: int = 64,
 ) -> int:
-    """Postgres の子チャンク（本文・文脈）から variant 用コレクションを作る。再解析・再文脈付与はしない。"""
+    """Postgres の子チャンク（本文・文脈）から variant 用コレクションを作る（解析し直さない）。"""
     if not v.own_collection:
         return 0
     em = models[v.embed]
-    embedder = TeiEmbedder(em.url(), model=em.model, document_prefix=em.document_prefix)
+    embedder = em.embedder(query=False)
     encoder = SparseEncoder(settings.sudachi_mode, avgdl=settings.bm25_avgdl, en_stem=v.sparse_en_stem)
     index = QdrantIndex(client, v.collection(settings.qdrant_collection))
     await index.ensure_collection(await embedder.dimension())

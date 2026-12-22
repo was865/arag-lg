@@ -1,4 +1,4 @@
-"""題集を検索関数で実行して指標を出す（specs/004-retrieval R20）。"""
+"""eval set を検索関数で実行して指標を出す（specs/004-retrieval R20）。"""
 
 import time
 from collections.abc import Awaitable, Callable, Sequence

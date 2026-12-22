@@ -1,7 +1,7 @@
 """推論の部品を設定から組み立てる（specs/016-inference-modules）。
 
-役割（埋め込み・並べ替え・図の説明・文脈の付与・解析）ごとに、自前のサービスか外部 API かを
-起動時の設定だけで選ぶ。入庫・検索・readiness はすべてここを通す。
+役割（embedding・rerank・図の説明・contextualization・解析）ごとに、自前のサービスか外部 API かを
+起動時の設定だけで選ぶ。ingest・検索・readiness はすべてここを通す。
 """
 
 import ipaddress
@@ -29,7 +29,7 @@ def rerank_endpoint(settings: Settings) -> str:
 
 
 def build_embedder(settings: Settings, **overrides: Any) -> TeiEmbedder | None:
-    """URL が無ければ None（検索は密ベクトルなしで縮退、入庫は起動しない）。"""
+    """URL が無ければ None（検索は密ベクトルなしで縮退、ingest は起動しない）。"""
     url = embed_endpoint(settings)
     if not url:
         return None

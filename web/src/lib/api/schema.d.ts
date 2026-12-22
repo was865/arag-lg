@@ -2856,6 +2856,8 @@ export interface components {
             model_id?: string | null;
             /** Query */
             query: string;
+            /** Redo Of */
+            redo_of?: string | null;
         };
         /** RunStarted */
         RunStarted: {

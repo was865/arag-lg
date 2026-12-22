@@ -57,7 +57,7 @@ class TeiEmbedder:
         return self._dim
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """文書側の埋め込み。"""
+        """文書側の embedding。"""
         return await self._embed([self.document_prefix + t for t in texts])
 
     async def embed_query(self, texts: Sequence[str]) -> list[list[float]]:
@@ -107,7 +107,7 @@ class TeiEmbedder:
             log.warning("embed_retry", attempt=attempt, error=last)
             if attempt < self.max_attempts:
                 await asyncio.sleep(self.backoff_sec * 2 ** (attempt - 1))
-        raise EmbedError(f"埋め込みに失敗しました: {last}")
+        raise EmbedError(f"embedding に失敗しました: {last}")
 
 
 class OpenAIEmbedder(TeiEmbedder):

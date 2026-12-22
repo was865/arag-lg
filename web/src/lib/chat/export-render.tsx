@@ -5,11 +5,12 @@ import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { remarkJa } from "@/lib/chat/remark-ja";
+import { remarkBr } from "@/components/chat/remark-br";
+import { remarkStrong } from "@/components/chat/remark-strong";
 
 export function renderMarkdown(md: string): string {
   return renderToStaticMarkup(
-    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkJa]} rehypePlugins={[rehypeKatex]}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkBr]} rehypePlugins={[rehypeKatex]}>
       {md}
     </ReactMarkdown>,
   );

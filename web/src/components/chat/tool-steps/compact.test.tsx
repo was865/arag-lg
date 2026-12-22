@@ -32,7 +32,7 @@ const stock = (part: string) =>
     rawName: "erp__get_stock",
     label: "社内システム: ERP（資材・購買）",
     input: { part },
-    summary: "ERP（資材・購買）・1 行・0.0 秒",
+    summary: "ERP（資材・購買）・1 行",
     durationMs: 27,
     output: {
       server: "erp",

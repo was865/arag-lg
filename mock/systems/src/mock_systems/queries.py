@@ -74,7 +74,7 @@ def find_parts(con: sqlite3.Connection, ident: Identity, term: str) -> dict[str,
     return table(
         ERP,
         "部品",
-        ["部品番号", "名称", "適用機種", "標準単価（円）", "発注点", "仕入先コード", "状態"],
+        ["部品番号", "名称", "適用機種", "標準単価（円）", "発注点（個）", "仕入先コード", "状態"],
         [
             [r["part_no"], r["name"], r["models"], r["std_price"], r["reorder_point"], r["supplier_code"], r["status"]]
             for r in rows
@@ -118,7 +118,7 @@ def get_stock(con: sqlite3.Connection, ident: Identity, part: str = "") -> dict[
     return table(
         ERP,
         "在庫",
-        ["部品番号", "名称", "現在庫", "発注点", "発注点との比較", "未入荷の発注数", "最後の入出庫"],
+        ["部品番号", "名称", "現在庫（個）", "発注点（個）", "発注点との比較", "未入荷の数量（個）", "最後の入出庫"],
         rows,
         basis=current_basis(ERP),
         note=None if rows else f"「{part}」に当たる部品はありません",
@@ -141,7 +141,7 @@ def list_stock_moves(
     return table(
         ERP,
         "入出庫",
-        ["日付", "部品番号", "名称", "種類", "数量", "参照", "備考"],
+        ["日付", "部品番号", "名称", "種類", "数量（個）", "参照", "備考"],
         [list(r) for r in rows],
         basis=current_basis(ERP),
     )
@@ -176,7 +176,7 @@ def list_purchase_orders(
         args.append(st)
     rows = list(con.execute(sql + " ORDER BY o.ordered_on", args))
     see_cost = ident.in_any(COST_DEPTS)
-    cols = ["発注番号", "部品番号", "名称", "仕入先", "数量", "発注日", "納期", "入荷日", "状態"]
+    cols = ["発注番号", "部品番号", "名称", "仕入先", "数量（個）", "発注日", "納期", "入荷日", "状態"]
     if see_cost:
         cols.insert(5, "仕入単価（円）")
     out = []

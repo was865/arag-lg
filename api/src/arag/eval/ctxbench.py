@@ -1,4 +1,4 @@
-"""文脈付与モデルの比較（所要時間・失敗率・出力の並べ表示）。DB は書き換えない。
+"""contextualization モデルの比較（所要時間・失敗率・出力の並べ表示）。DB は書き換えない。
 
 uv run python -m arag.eval.ctxbench --suite agentic_rag_demo beir_scifact jqara --docs 10 \\
     --model openai:gemma4-12b --base-url http://100.118.110.25:8093/v1 \\
@@ -89,7 +89,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 docs = await _sample(s, kb, args.docs)
                 loaded = [(name, *(await _load(s, h))) for name, h in docs]
                 t0 = time.perf_counter()
-                # 文書単位で並列（入庫ワーカーの並列に相当）。文書内は contextualizer の並列
+                # 文書単位で並列（ingest ワーカーの並列に相当）。文書内は contextualizer の並列
                 results = await asyncio.gather(
                     *(ctx.contextualize(Path(name).stem, sd, cd) for name, sd, cd, _ in loaded)
                 )
@@ -134,7 +134,7 @@ async def main_async(args: argparse.Namespace) -> int:
 def main() -> int:
     p = argparse.ArgumentParser(prog="arag.eval.ctxbench")
     p.add_argument("--suite", nargs="+", required=True)
-    p.add_argument("--docs", type=int, default=10, help="題集ごとの文書数")
+    p.add_argument("--docs", type=int, default=10, help="eval set ごとの文書数")
     p.add_argument("--model", required=True)
     p.add_argument("--base-url", default="")
     p.add_argument("--kwargs", default="{}")

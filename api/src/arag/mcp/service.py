@@ -104,7 +104,7 @@ ERP_SERVER = ("erp", "ERP（Odoo）", "部品・在庫・入出庫・発注・�
 async def register_erp(session: AsyncSession, settings: Settings, url: str) -> McpServer:
     """ERP（名前 erp）の接続先を ERP の MCP サーバに替える。模擬に戻すときは register_mock。
 
-    名前は模擬と同じ erp なので、ツール名（erp__get_stock など）と題集の expect_tools はそのまま使える。
+    名前は模擬と同じ erp なので、ツール名（erp__get_stock など）と eval set の expect_tools はそのまま使える。
     """
     name, label, desc = ERP_SERVER
     srv = await session.scalar(select(McpServer).where(McpServer.name == name))

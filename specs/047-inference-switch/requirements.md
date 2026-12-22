@@ -13,3 +13,4 @@
 - R6. `make infer` は今の向き先と、両方の機械の口の応答を示す。
 - R7. 管理画面で登録した接続の base_url も `http://inference:8090/v1` で書き、切り替えのたびに書き換えなくてよいようにする。
 - R8. 解析の口が local-inference の代理（使われないと backend を止め、要求で起こす）のとき、readiness は backend を起こさない。止めているなら ok、起きている途中なら loading（失敗に数えない）、動いているなら /health で確かめる。代理の無い docling-serve はこれまでどおり /health。
+- R9. 利用者が `make up`・`make up-prod` を実行したとき、システムは起動の前に今の向き先の口を R2 と同じように確かめ、揃っていなければ起動せず、足りないものと直し方を示す。Mac の local-inference は全部を出す `full` と会話のモデルだけの `code`（出先で opencode を使う型）を持つので、`code` のまま起動して回答の途中で失敗するのを防ぐ。`INFER_CHECK=0` で飛ばす。

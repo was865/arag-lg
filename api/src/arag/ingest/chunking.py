@@ -487,7 +487,7 @@ def page_unit_for(ext: str) -> PageUnit:
 
 
 def load_tokenizer(model_name: str, max_tokens: int) -> BaseTokenizer:
-    """埋め込みモデルのトークナイザ（tokenizer ファイルのみ取得。重みは読まない）。"""
+    """embedding モデルのトークナイザ（tokenizer ファイルのみ取得。重みは読まない）。"""
     from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 
     return HuggingFaceTokenizer.from_pretrained(model_name=model_name, max_tokens=max_tokens)

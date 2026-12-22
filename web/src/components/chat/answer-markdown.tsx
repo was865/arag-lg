@@ -10,9 +10,10 @@ import type { CitationStyle } from "@/lib/types";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { remarkCitations } from "@/components/chat/remark-citations";
+import { remarkBr } from "@/components/chat/remark-br";
+import { remarkStrong } from "@/components/chat/remark-strong";
 import { sealClass } from "@/components/ui/seal";
 import { linkEvidence } from "@/components/chat/evidence-rail";
-import { remarkJa } from "@/lib/chat/remark-ja";
 import { splitForFade } from "@/lib/chat/evidence";
 
 export interface AnswerMarkdownProps {
@@ -160,7 +161,7 @@ export function AnswerMarkdown({ text, onCite, citationStyle, streaming, classNa
   return (
     <div className={cn(ANSWER_PROSE, className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkJa, remarkCitations]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkCitations, remarkBr]}
         rehypePlugins={streaming ? [rehypeKatex, rehypeStreamFade] : [rehypeKatex]}
         components={{
           a: ({ href, children }) => {

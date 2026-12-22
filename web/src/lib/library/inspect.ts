@@ -76,6 +76,7 @@ export const WARNING_LABEL: Record<string, string> = {
   chunk_page_gap: t.inspect.warnChunkGap,
   docling_partial: t.inspect.warnPartial,
   docling_errors: t.inspect.warnErrors,
+  ocr_glyph_fixed: t.inspect.warnOcrGlyph,
 };
 
 export function warningLabel(code: string): string {

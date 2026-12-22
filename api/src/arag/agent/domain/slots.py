@@ -32,6 +32,9 @@ _UNIT_SUFFIX = re.compile(r"\s*[（(][^（）()]*[）)]$")
 # 値が無いとき、差し込みの直後の単位は消す（「確かめられなかった 円」にしない）
 _UNITS = "千円|万円|億円|円|個|台|件|本|枚|時間|日間|か月|ヶ月|分|秒|回|名|人|%|％|kg|mm|cm"
 _MISS = re.compile(rf"\x00(\w+)\x00[ \u3000]*(?:{_UNITS})?")
+# 列の単位（列の名前の末尾の「（個）」）を値と一緒に入れる印。
+# 直後にモデルが書いた助数詞は替える（単位も値の一部）
+_WITH_UNIT = re.compile(rf"\x01([^\x01]+)\x01[ \u3000]*(?:{_UNITS})?")
 
 
 @dataclass(frozen=True)
@@ -81,14 +84,25 @@ def _column(cols: list[str], col: str) -> int | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _unit(column: str) -> str | None:
+    """列の名前の末尾の単位（「数量（個）」の「個」）。"""
+    m = _UNIT_SUFFIX.search(column)
+    return m.group(0).strip().strip("（）()").strip() or None if m else None
+
+
 def _lookup(t: Table, row: str, col: str) -> tuple[bool, Any]:
+    ok, v, _ = _lookup_unit(t, row, col)
+    return ok, v
+
+
+def _lookup_unit(t: Table, row: str, col: str) -> tuple[bool, Any, str | None]:
     i = _column([_norm(c) for c in t.columns], col)
     if i is None:
-        return False, None
+        return False, None, None
     r = next((r for r in t.rows if r and _norm(r[0]) == row), None)
     if r is None:
-        return False, None
-    return True, (r[i] if i < len(r) else None)
+        return False, None, None
+    return True, (r[i] if i < len(r) else None), _unit(_norm(t.columns[i]))
 
 
 def _columns(tables: dict[int, Table], n: str) -> list[str]:
@@ -162,19 +176,26 @@ def fill(text: str, tables: dict[int, Table], blocked: list[dict[str, Any]] | No
         return out
     blocked = blocked or []
 
+    units: dict[str, str] = {}
+
     def resolve(n: str, row: str, col: str) -> tuple[Any, int | None, str | None]:
-        """(値, 出典の番号, 無い理由)。"""
+        """(値, 出典の番号, 無い理由)。列に単位があれば units に置く（差し込みの文字列ごと）。"""
+        key = f"{n}|{row}|{col}"
         row, col = _norm(row), _norm(col)
         t = tables.get(int(n))
         if t is not None:
-            ok, v = _lookup(t, row, col)
+            ok, v, unit = _lookup_unit(t, row, col)
             if ok:
+                if unit:
+                    units[key] = unit
                 return v, t.n, None
         # 番号の誤り: 同じ行・列を持つ別の資料で探す
         for other in tables.values():
-            ok, v = _lookup(other, row, col)
+            ok, v, unit = _lookup_unit(other, row, col)
             if ok:
                 out.redirected.append({"slot": f"{n}|{row}|{col}", "to": other.n})
+                if unit:
+                    units[key] = unit
                 return v, other.n, None
         if any(col in [_norm(c) for c in x.restricted] for x in tables.values()):
             return None, None, "restricted"
@@ -224,7 +245,9 @@ def fill(text: str, tables: dict[int, Table], blocked: list[dict[str, Any]] | No
         out.filled += 1
         if n is not None:
             marks.append(n)
-        return _cell(v)
+        cell = _cell(v)
+        unit = units.get(f"{m.group(1)}|{m.group(2)}|{m.group(3)}")
+        return f"{cell}\x01{unit}\x01" if unit and cell != EMPTY else cell
 
     def broken(m: re.Match[str]) -> str:
         # 形の崩れた差し込み（{{3|P-1043}} など）は残さない
@@ -238,6 +261,7 @@ def fill(text: str, tables: dict[int, Table], blocked: list[dict[str, Any]] | No
         line = SLOT.sub(slot, line)
         line = ANY.sub(broken, line)
         line = _MISS.sub(lambda x: MISSING[x.group(1)], line)
+        line = _WITH_UNIT.sub(lambda x: f" {x.group(1)}", line)
         lines.append(_place_marks(line, marks) if marks else line)
     out.text = "\n".join(lines)
     return out

@@ -1,4 +1,4 @@
-"""readiness の会話のモデル（chat）と、自前の埋め込み・rerank の疎通（specs/041 R11）。"""
+"""readiness の会話のモデル（chat）と、自前の embedding・rerank の疎通（specs/041 R11）。"""
 
 import asyncio
 from collections.abc import Iterator

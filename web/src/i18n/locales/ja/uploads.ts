@@ -2,8 +2,8 @@ export const uploads = {
   // IngestStepper stage labels
   stageParsing: "解析",
   stageChunking: "チャンク化",
-  stageEmbedding: "埋め込み",
-  stageIndexing: "索引化",
+  stageEmbedding: "embedding",
+  stageIndexing: "インデックス",
 
   // AttachmentChip — status text
   parsingFile: "{ext} 解析中",
@@ -11,7 +11,7 @@ export const uploads = {
   uploading: "アップロード中… {progress}%",
   queued: "待機中…",
   chunkSuffix: "{n}チャンク",
-  readyDetail: "{type} · {size} · {n}件のチャンクを索引化",
+  readyDetail: "{type} · {size} · {n} 件のチャンクをインデックス",
   // 能力パッケージ添付（ブラウザ内解析・KB 非投入）の就緒態：「索引チャンク」概念なし
   readyDetailPlain: "{type} · {size} · 準備完了",
   durationSuffix: "{n}秒",
@@ -28,7 +28,7 @@ export const uploads = {
 
   // DropOverlay
   dropTitle: "ファイルをここにドロップ",
-  dropSubtitle: "フォルダにも対応 · PDF · Word · Excel · PowerPoint · CSV · 画像 — 自動的に索引化されます",
+  dropSubtitle: "フォルダにも対応 · PDF · Word · Excel · PowerPoint · CSV · 画像 — 自動的にインデックスされます",
 
   // QueueGroup summary
   groupDone: "{done}/{target} 完了",

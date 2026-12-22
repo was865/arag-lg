@@ -12,12 +12,12 @@ def _col(res, name):  # type: ignore[no-untyped-def]
 
 def test_stock_now_differs_from_ledger(con) -> None:  # type: ignore[no-untyped-def]
     res = q.get_stock(con("erp"), who("製造課"), "SK-300")
-    assert _col(res, "現在庫") == [15]
+    assert _col(res, "現在庫（個）") == [15]
     assert _col(res, "発注点との比較") == ["発注点を満たしている"]
     assert "取得" in res["basis"]
     res = q.get_stock(con("erp"), who(), "6309ZZ")
-    assert _col(res, "現在庫") == [7]
-    assert _col(res, "未入荷の発注数") == [6]
+    assert _col(res, "現在庫（個）") == [7]
+    assert _col(res, "未入荷の数量（個）") == [6]
     assert _col(res, "発注点との比較") == ["発注点を下回っている"]
 
 
@@ -29,12 +29,12 @@ def test_stock_all_and_many_parts(con) -> None:  # type: ignore[no-untyped-def]
     # 複数の部品をカンマ・空白で
     res = q.get_stock(con("erp"), who(), "P-1043, P-2011 KG-2")
     assert _col(res, "部品番号") == ["P-1043", "P-2011", "P-4002"]
-    assert _col(res, "現在庫") == [3, 7, 0]
+    assert _col(res, "現在庫（個）") == [3, 7, 0]
 
 
 def test_obsolete_part(con) -> None:  # type: ignore[no-untyped-def]
     res = q.get_stock(con("erp"), who(), "KG-2")
-    assert _col(res, "現在庫") == [0]
+    assert _col(res, "現在庫（個）") == [0]
     assert _col(res, "発注点との比較") == ["廃止（発注しない）"]
 
 

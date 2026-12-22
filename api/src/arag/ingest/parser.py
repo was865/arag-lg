@@ -23,6 +23,8 @@ from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.items.table.table_data import TableCell, TableData
 from docling_core.types.doc.labels import DocItemLabel
 
+from arag.ingest.ja_glyphs import fix_ocr_glyphs
+
 ProgressFn = Callable[[int, int], Awaitable[None]]
 """(処理済みページ数, 総ページ数) を受け取る。"""
 
@@ -160,7 +162,7 @@ _DATA_URI = re.compile(r"^data:image/(?P<fmt>[a-z+]+);base64,(?P<data>.+)$", re.
 
 
 def extract_images(doc: DoclingDocument) -> dict[str, bytes]:
-    """埋め込み画像（data URI）を取り出して assets/ に置き、JSON には相対参照だけを残す。"""
+    """embedding 画像（data URI）を取り出して assets/ に置き、JSON には相対参照だけを残す。"""
     assets: dict[str, bytes] = {}
     for n, pic in enumerate(doc.pictures, start=1):
         if pic.image is None:
@@ -225,6 +227,8 @@ class DoclingServeParser:
                     await on_progress(w[1], total)
         doc = docs[0] if len(docs) == 1 else DoclingDocument.concatenate(docs)
         doc.name = Path(filename).stem
+        # 日本語の OCR の文の中国語の字形を直す。文だけを替え、表の構造・bbox は変えない（specs/050）
+        glyphs = await asyncio.to_thread(fix_ocr_glyphs, doc, path, ext, self.ocr_lang)
         assets = extract_images(doc)
         # Markdown は結合後の文書から作る（窓ごとの md を繋ぐと見出しの扱いがずれるため）
         md = doc.export_to_markdown()
@@ -246,6 +250,7 @@ class DoclingServeParser:
                     "ocr_lang": self.ocr_lang,
                     "page_window": self.page_window,
                 },
+                "ocr_glyphs": glyphs,
             },
         )
 

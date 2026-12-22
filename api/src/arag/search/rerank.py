@@ -94,7 +94,7 @@ class TeiReranker:
             log.warning("rerank_retry", attempt=attempt, error=last)
             if attempt < self.max_attempts:
                 await asyncio.sleep(self.backoff_sec * 2 ** (attempt - 1))
-        raise RerankError(f"再順位付けに失敗しました: {last}")
+        raise RerankError(f"rerank に失敗しました: {last}")
 
 
 class CohereReranker(TeiReranker):

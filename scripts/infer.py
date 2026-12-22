@@ -5,6 +5,7 @@
 （api・worker・runner・動いていれば api-eval）を作り直す。
 
   python3 scripts/infer.py status     今の向き先と、両方の口の応答
+  python3 scripts/infer.py check      今の向き先の口が揃っているかだけを確かめる（make up・up-prod が起動の前に呼ぶ。R9）
   python3 scripts/infer.py mac        この Mac（host-gateway）へ
   python3 scripts/infer.py win        GPU 機（.env の ARAG_INFERENCE_WIN_IP）へ
 
@@ -112,8 +113,21 @@ def main(argv: list[str]) -> int:
             print(f"  {name} ({host}): {'ok' if not miss else '足りない: ' + ', '.join(miss)}")
         return 0
 
+    if target == "check":
+        host = current or "127.0.0.1"
+        miss = probe(host)
+        if not miss:
+            print(f"推論（{'GPU 機 ' + current if current else 'この Mac'}）: ok")
+            return 0
+        print(f"推論（{'GPU 機 ' + current if current else 'この Mac'}）が揃っていないので起動しない: {', '.join(miss)}", file=sys.stderr)
+        if not current:
+            print("  Mac の推論は full の型で動かす: infer on（local-inference の make full）。code の型は会話のモデルだけ", file=sys.stderr)
+            print("  GPU 機を使うなら: make infer-win", file=sys.stderr)
+        print("  確かめずに起動する: make up INFER_CHECK=0", file=sys.stderr)
+        return 1
+
     if target not in ("mac", "win"):
-        print(f"使い方: {argv[0]} [status|mac|win]", file=sys.stderr)
+        print(f"使い方: {argv[0]} [status|check|mac|win]", file=sys.stderr)
         return 2
     if target == "win" and not win_ip:
         print(f"{WIN_KEY}（GPU 機の番地。Tailscale の IP）を .env に書いてから切り替える", file=sys.stderr)

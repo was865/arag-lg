@@ -1,4 +1,4 @@
-"""チャットモデルの生成（init_chat_model の薄い包み。入庫の文脈付与・エージェント・評価で共用）。"""
+"""チャットモデルの生成（init_chat_model の薄い包み。contextualization・エージェント・評価で共用）。"""
 
 import os
 from typing import Any

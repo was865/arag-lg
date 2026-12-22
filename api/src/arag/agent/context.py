@@ -246,6 +246,8 @@ class RunContext:
     cfg: AgentCfg = field(default_factory=AgentCfg)
     # 導く流れ（guided）か、自律の調査（deep。specs/039 R2）か
     mode: str = "guided"
+    # 深く調べるの勧めから調べ直す元の質問のメッセージ ID（そのターンはモデルに渡さない。specs/039 R32）
+    redo_of: str | None = None
     # 固定した「今日」（ARAG_TODAY、評価の再現用。specs/043）。あればプロンプトの「今日」に使う
     as_of: date | None = None
     budget: DeepBudget = field(default_factory=DeepBudget)

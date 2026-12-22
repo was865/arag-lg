@@ -1,4 +1,4 @@
-"""文脈付与と図の説明（specs/003-ingestion D5・D6、R19〜R21）。"""
+"""contextualization と図の説明（specs/003-ingestion D5・D6、R19〜R21）。"""
 
 import base64
 
@@ -159,7 +159,7 @@ async def test_figure_chunk_records_its_image() -> None:
 
 
 def test_fill_figure_refs_for_saved_chunks() -> None:
-    """入庫済みの図チャンク（位置・原図の名前なし）に、図の位置と原図の名前を補う（specs/030・044 R2）。"""
+    """ingest 済みの図チャンク（位置・原図の名前なし）に、図の位置と原図の名前を補う（specs/030・044 R2）。"""
     doc, _ = _doc_with_pictures()
     fig = ChunkDraft(0, 0, "figure", "", 2, 2, "図: フロー図", 3, [])
     text = ChunkDraft(1, 0, "text", "", 2, 2, "本文", 1, [])

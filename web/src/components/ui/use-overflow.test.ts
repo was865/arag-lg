@@ -28,3 +28,39 @@ describe("computeOverflow", () => {
     expect(computeOverflow({ ...m, scrollTop: 200 })).toMatchObject({ top: true, bottom: false });
   });
 });
+
+describe("watchOverflow", () => {
+  // node の環境には DOM が無いので、観測の口を偽物にして確かめる
+  function fakes() {
+    const observed: unknown[] = [];
+    let onMutate: ((records: { addedNodes: unknown[] }[]) => void) | null = null;
+    class RO {
+      observe(t: unknown) { observed.push(t); }
+      disconnect() {}
+    }
+    class MO {
+      constructor(cb: (records: { addedNodes: unknown[] }[]) => void) { onMutate = cb; }
+      observe() {}
+      disconnect() {}
+    }
+    return { observed, RO, MO, mutate: (nodes: unknown[]) => onMutate?.([{ addedNodes: nodes }]) };
+  }
+  function element(children: unknown[]) {
+    return { children, addEventListener() {}, removeEventListener() {} };
+  }
+
+  it("後から足された子（流れてくる根拠のカード）も見て、測り直す", async () => {
+    const { watchOverflow } = await import("@/components/ui/use-overflow");
+    const f = fakes();
+    const first = { id: 1, nodeType: 1 };
+    let measured = 0;
+    const el = element([first]);
+    watchOverflow(el as unknown as HTMLElement, () => { measured += 1; }, { ResizeObserver: f.RO, MutationObserver: f.MO } as never);
+    expect(f.observed).toEqual([el, first]);
+    expect(measured).toBe(1);
+    const card = { id: 2, nodeType: 1 };
+    f.mutate([card, { nodeType: 3 }]);
+    expect(f.observed).toEqual([el, first, card]);
+    expect(measured).toBe(2);
+  });
+});

@@ -152,7 +152,7 @@ export function stepsOfNode<T extends FlowStep>(steps: T[], node: FlowNodeId): T
   return steps.filter((s) => nodes.get(s.id) === node);
 }
 
-/** ステップの列から、この回答の流れ（通ったノードと辺・回数）を組み立てる。 */
+/** ステップの列から、この agent graph（通ったノードと辺・回数）を組み立てる。 */
 export function flowOf(
   steps: FlowStep[],
   opts: {

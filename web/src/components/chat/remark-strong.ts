@@ -1,7 +1,6 @@
 /**
- * モデルが書く Markdown のうち、そのままでは記号が見えてしまうものを直す remark プラグイン（specs/025 R65）。
- * - `<br>`: 表のセルの改行に使われる。生の HTML は通さないので文字のまま出る → 改行ノードにする（ほかの HTML は触らない）。
- * - `**在庫なし（ゼロ）**です`: 記号の直後にかなが続くと CommonMark では太字が閉じない → 文字に残った `**…**` を太字にする。
+ * 閉じない太字を直す remark プラグイン（specs/025 R65）。`**在庫なし（ゼロ）**です` のように記号の直後にかなが続くと、
+ * CommonMark では太字が閉じず `**` が文字のまま出る。文字に残った `**…**` を太字にする。
  * 出典番号（remarkCitations）より前に置く。後だと太字の中の番号で文字が分かれ、対が見つからない。
  */
 interface MdNode {
@@ -10,7 +9,6 @@ interface MdNode {
   children?: MdNode[];
 }
 
-const BR = /^<br\s*\/?>$/i;
 const STRONG = /\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*/g;
 
 function splitStrong(value: string): MdNode[] {
@@ -55,16 +53,13 @@ function transform(node: MdNode): void {
       continue;
     }
     flush();
-    if (child.type === "html" && BR.test(child.value ?? "")) out.push({ type: "break" });
-    else {
-      transform(child);
-      out.push(child);
-    }
+    transform(child);
+    out.push(child);
   }
   flush();
   node.children = out;
 }
 
-export function remarkJa() {
+export function remarkStrong() {
   return (tree: MdNode): void => transform(tree);
 }

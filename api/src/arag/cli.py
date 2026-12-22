@@ -42,7 +42,7 @@ async def reindex(
     """版の変わった内容を再投入する。保存済み docling.json を使うので再解析はしない。
 
     heading_context=True のときは、LLM の文脈が付かず見出しだけの子チャンクを持つ内容を対象にする
-    （文脈付与モデルの障害・残高切れの後で付け直す）。
+    （contextualization モデルの障害・残高切れの後で付け直す）。
     """
     engine = make_engine(settings.database_url)
     sm = make_sessionmaker(engine)
@@ -287,7 +287,7 @@ async def mcp_register(settings: Settings, base_url: str, *, erp_url: str | None
 
 
 async def eval_users(settings: Settings, suite_name: str, kb_tag: str | None = None) -> int:
-    """題集の評価用の利用者（部門・所属・評価の KB の閲覧）を作る（specs/032 R27）。"""
+    """eval set の評価用の利用者（部門・所属・評価の KB の閲覧）を作る（specs/032 R27）。"""
     from arag.eval.__main__ import find_kb, golden_path, kb_name, repo_root
     from arag.eval.dataset import load_suite
     from arag.eval.users import ensure_users, load_users
@@ -317,14 +317,14 @@ async def eval_users(settings: Settings, suite_name: str, kb_tag: str | None = N
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="arag.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("reindex", help="版の変わった内容を再索引する（再解析なし）")
+    r = sub.add_parser("reindex", help="版の変わった内容を reindex する（再解析なし）")
     r.add_argument("--all", action="store_true", help="版に関係なく全件")
     r.add_argument("--content-hash", action="append", default=[], help="対象の内容ハッシュ（複数可）")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--heading-context", action="store_true", help="LLM の文脈が付かなかった内容だけ")
-    d = sub.add_parser("ingest-dir", help="ディレクトリ内のファイルを API 経由で入庫し、完了まで待つ")
+    d = sub.add_parser("ingest-dir", help="ディレクトリ内のファイルを API 経由で ingest し、完了まで待つ")
     d.add_argument("directory", type=Path)
-    d.add_argument("--kb", required=True, help="入庫先 KB の ID")
+    d.add_argument("--kb", required=True, help="ingest 先 KB の ID")
     d.add_argument("--api", default=DEV_API_URL)
     d.add_argument("--user", default="cli-admin")
     d.add_argument("--role", default="admin", choices=["owner", "admin", "member"])
@@ -343,9 +343,9 @@ def main(argv: list[str] | None = None) -> int:
     g2.add_argument("--erp", action="store_true", help="ERP を ERP の MCP サーバ（Odoo）に替える")
     m.add_argument("--base-url", default="http://mock-systems", help="ポートを除いた模擬のサーバの URL")
     m.add_argument("--erp-url", default="http://erp-mcp:8211/mcp", help="ERP の MCP サーバの URL")
-    eu = sub.add_parser("eval-users", help="題集の評価用の利用者（部門・所属・KB の閲覧）を作る（specs/032）")
+    eu = sub.add_parser("eval-users", help="eval set 用の利用者（部門・所属・KB の閲覧）を作る（specs/032）")
     eu.add_argument("--suite", required=True)
-    eu.add_argument("--kb-tag", help="入れ直した別の KB「評価: <題集>（札）」（specs/041 R19a）")
+    eu.add_argument("--kb-tag", help="入れ直した別の KB「評価: <eval set>（札）」（specs/041 R19a）")
     args = parser.parse_args(argv)
     if args.cmd == "eval-users":
         return asyncio.run(eval_users(Settings(), args.suite, args.kb_tag))

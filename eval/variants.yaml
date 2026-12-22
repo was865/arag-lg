@@ -5,13 +5,14 @@
 #   compose.gpu.yaml --profile compare は 2026-12-09 に消した（比べ直すときは git の履歴から戻す）
 # 2026-11-09 から rerank の既定は ruri-v3-reranker-310m（specs/004-retrieval report §4）。旧既定は bge_rerank
 models:
-  bge-m3: {url_env: ARAG_TEI_EMBED_URL, model: BAAI/bge-m3}
+  # 既定は今の推論（local-inference）の口と同じ: embedding は OpenAI 互換、rerank は Cohere 互換（.env の ARAG_EMBED_URL・ARAG_RERANK_URL）
+  bge-m3: {url_env: ARAG_EMBED_URL, model: BAAI/bge-m3, provider: openai}
   ruri-v3-310m:
     url_env: ARAG_EVAL_RURI_EMBED_URL
     model: cl-nagoya/ruri-v3-310m
     query_prefix: "検索クエリ: "
     document_prefix: "検索文書: "
-  ruri-v3-reranker-310m: {url_env: ARAG_TEI_RERANK_URL, model: cl-nagoya/ruri-v3-reranker-310m}
+  ruri-v3-reranker-310m: {url_env: ARAG_RERANK_URL, model: cl-nagoya/ruri-v3-reranker-310m, provider: cohere}
   bge-reranker-v2-m3: {url_env: ARAG_EVAL_BGE_RERANK_URL, model: BAAI/bge-reranker-v2-m3}
   # Mac の llama-server（Cohere 互換の /v1/rerank、specs/041）。URL は http://127.0.0.1:830x/v1
   ja-bge-reranker-v2-m3: {url_env: ARAG_EVAL_MAC_JA_BGE_RERANK_URL, model: ja-bge-reranker-v2-m3, provider: cohere}

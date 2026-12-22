@@ -210,6 +210,7 @@ def build_context(deps: RunnerDeps, req: dict[str, Any]) -> RunContext:
         include_archived=bool(req.get("include_archived")),
         cfg=AgentCfg.clamped(req.get("agent_cfg")),
         mode="deep" if req.get("mode") == "deep" else "guided",
+        redo_of=req.get("redo_of"),
         as_of=deps.today,
         budget=_budget_for(deps.deep_budget, req),
         citation_prune=deps.citation_prune,
@@ -384,7 +385,9 @@ async def execute_run(
                 if ctx.mode != "deep"
                 else ctx.budget.calls * 3 + 40,
             }
-            stream = _stream(agent, config, ctx, sink, turn, None if resume else req["query"])
+            stream = _stream(
+                agent, config, ctx, sink, turn, None if resume else req["query"], str(message_id)
+            )
             if ctx.mode == "deep":
                 # 予算の時間で回答を求めるが、止まらないときの上限（予算の時間 + 60 秒）
                 await asyncio.wait_for(stream, timeout=ctx.budget.seconds + DEEP_GRACE_SEC)
@@ -594,14 +597,21 @@ async def _followups(
 
 
 async def _stream(
-    agent: Any, config: dict[str, Any], ctx: RunContext, sink: EventSink, turn: _Turn, query: str | None
+    agent: Any,
+    config: dict[str, Any],
+    ctx: RunContext,
+    sink: EventSink,
+    turn: _Turn,
+    query: str | None,
+    message_id: str | None = None,
 ) -> None:
-    """query が None なら、最後の checkpoint から続ける（深く調べるの再開。specs/039 R12）。"""
+    """query が None なら、最後の checkpoint から続ける（深く調べるの再開。specs/039 R12）。
+    質問のメッセージの ID はターンのメッセージ ID にする（調べ直す元のターンを見分ける。R32）。"""
     splitters: dict[str, ThinkSplitter] = {}
     reasoning = _Reasoning(sink, turn, ctx)
     # 調査はサブグラフなので subgraphs=True で受ける（中のステップと本文の断片が届く。specs/029 T3）
     async for ns, mode, chunk in agent.astream(
-        None if query is None else {"messages": [HumanMessage(query)]},
+        None if query is None else {"messages": [HumanMessage(query, id=message_id)]},
         config,
         context=ctx,
         stream_mode=["messages", "custom"],

@@ -1,6 +1,6 @@
 """場面の題の rubric の採点（specs/039 R18）。
 
-各項目を評価者モデルが「書かれている（present）・書かれていない（absent）・誤って書かれている（wrong）」に
+各項目を judge モデルが「書かれている（present）・書かれていない（absent）・誤って書かれている（wrong）」に
 判定し、重みつきの網羅（present の重み / 全体の重み）と誤りの数を出す。
 人の抜き取り（review_sample）と一致率（agreement）も持つ。
 """
@@ -40,7 +40,7 @@ class _Verdicts(BaseModel):
     items: list[_Item]
 
 
-RUBRIC_PROMPT = """あなたは社内の調査の回答を採点する評価者です。
+RUBRIC_PROMPT = """あなたは社内の調査の回答を採点する judge です。
 回答に、採点の項目それぞれが書かれているかを判定します。
 
 - present: 項目の内容が回答に書かれている（言い換え・要約・表記の違いは可。数字・日付・品番は一致すること）
@@ -93,7 +93,7 @@ def review_sample(cases: list[dict[str, Any]], *, n: int = REVIEW_N, seed: int =
 
 
 def agreement(labels: list[dict[str, Any]]) -> float | None:
-    """評価者と人の判定の一致率（人が埋めた項目だけ）。"""
+    """judge と人の判定の一致率（人が埋めた項目だけ）。"""
     pairs = [(it["machine"], it["human"]) for c in labels for it in c["items"] if it.get("human") in VERDICTS]
     if not pairs:
         return None
@@ -103,7 +103,7 @@ def agreement(labels: list[dict[str, Any]]) -> float | None:
 async def rescore_rubric(
     cases: list[dict[str, Any]], by_id: dict[str, Any], judge: RubricJudge
 ) -> list[dict[str, Any]]:
-    """保存した回答評価の題（asdict の dict）に rubric の判定を入れ直す（評価者を後から替えるとき）。"""
+    """保存した回答評価の題（asdict の dict）に rubric の判定を入れ直す（judge を後から替えるとき）。"""
     out = []
     for c in cases:
         case = by_id.get(c["id"])
@@ -128,7 +128,7 @@ async def rescore_rubric(
 
 
 def verdicts_from_file(entries: list[dict[str, Any]]) -> dict[tuple[str, str], list[str]]:
-    """人や別の評価者が書いた判定（[{report, id, verdicts, reasons?}]）を、(報告の名前, 題) で引ける形にする。
+    """人や別の judge が書いた判定（[{report, id, verdicts, reasons?}]）を (報告の名前, 題) で引ける形にする。
 
     判定は present / absent / wrong のどれか（それ以外は ValueError）。"""
     out: dict[tuple[str, str], list[str]] = {}

@@ -214,6 +214,31 @@ async def test_branch_from_message_reuses_ordinal_and_checkpoint(
     assert r.status_code == 404
 
 
+async def test_deep_redo_of_is_kept_in_the_request_and_checked(
+    api: httpx.AsyncClient, sessionmaker: async_sessionmaker[AsyncSession]
+) -> None:
+    # 深く調べるの勧めから調べ直す元のメッセージ（specs/039 R32）。同じスレッドの、深く調べるの run だけ
+    first = await _ask(api, "第2版と第3版の違いは")
+    tid = first["thread_id"]
+    mid = await _finish(sessionmaker, first["run_id"], 1)
+    redo = await _ask(api, "第2版と第3版の違いは", tid, mode="deep", redo_of=mid)
+    async with sessionmaker() as s:
+        run = await s.get(Run, uuid.UUID(redo["run_id"]))
+        assert run is not None and run.request["redo_of"] == mid and run.request["branch"] is False
+        run.status = "completed"
+        await s.commit()
+    url = f"/v1/threads/{tid}/runs"
+    r = await api.post(url, json={"query": "x", "redo_of": mid}, headers=ALICE)
+    assert r.status_code == 404  # 通常の回答では受けない
+    other = await _ask(api, "別スレッド")
+    r = await api.post(
+        f"/v1/threads/{other['thread_id']}/runs",
+        json={"query": "x", "mode": "deep", "redo_of": mid},
+        headers=ALICE,
+    )
+    assert r.status_code == 404
+
+
 async def test_unverified_user_cannot_start_run(api: httpx.AsyncClient) -> None:
     r = await api.post("/v1/runs", json={"query": "q"}, headers=ALICE | {"X-Dev-Email-Verified": "false"})
     assert r.status_code == 403 and r.json()["error"]["code"] == "email_not_verified"
