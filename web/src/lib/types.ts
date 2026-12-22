@@ -124,11 +124,14 @@ export type ThreadVisibility = "private" | "org" | "public";
 export interface ThreadSummary {
   id: string;
   title: string;
-  updated: string;
+  /** 最後に更新した時刻（ISO）。サイドバーの日付の区分に使う */
+  updatedAt: string;
   pinned?: boolean;
   active?: boolean;
   /** 回答を生成中（別のスレッドを見ている間も裏で続く）。 */
   running?: boolean;
+  /** 別のスレッドを見ている間に回答が終わり、まだ開いていない（specs/025 R60）。 */
+  unread?: boolean;
 }
 
 export interface CompletedThread {

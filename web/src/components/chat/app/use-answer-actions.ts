@@ -32,13 +32,15 @@ export function useAnswerActions({
   const { t } = useT();
   const push = useToast();
 
-  const copy = async (idx: number) => {
+  /** コピーできたら true。知らせは押した場所の記号で行う（specs/025 R62） */
+  const copy = async (idx: number): Promise<boolean> => {
     try {
       const text = (turns[idx]?.answer ?? "").replace(/\*\*/g, "").replace(/\[\d+\]/g, "");
       await navigator.clipboard.writeText(text);
-      push(t.feedback.answerCopied, "success");
+      return true;
     } catch {
       push(t.feedback.copyFailed, "error");
+      return false;
     }
   };
 

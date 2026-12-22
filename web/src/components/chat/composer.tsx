@@ -1,5 +1,6 @@
 "use client";
 
+import { IconSwap } from "@/components/ui/icon-swap";
 import { Spinner } from "@/components/ui/spinner";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import { useEffect, useRef, useState } from "react";
@@ -290,7 +291,7 @@ export function Composer({
           ref={taRef}
           rows={1}
           value={value}
-          disabled={running}
+          // 回答を待つ間も次の質問を書ける（送信は終わってから。specs/025 R58）
           onChange={(e) => onChange(e.target.value)}
           onPaste={(e) => {
             const f = onPickImage && !running ? imageFromClipboard(e.clipboardData) : null;
@@ -307,10 +308,7 @@ export function Composer({
               if (canSubmit) onSubmit();
             }
           }}
-          className={cn(
-            "max-h-[180px] min-h-[24px] w-full resize-none border-0 bg-transparent px-4 pb-1 pt-3.5 text-callout leading-[1.5] text-fg outline-none placeholder:text-muted-2 max-md:px-3.5 max-md:text-[16px]",
-            running && "text-muted",
-          )}
+          className="max-h-[180px] min-h-[24px] w-full resize-none border-0 bg-transparent px-4 pb-1 pt-3.5 text-callout leading-[1.5] text-fg outline-none placeholder:text-muted-2 max-md:px-3.5 max-md:text-[16px]"
         />
         <div className="flex items-center gap-1 px-2 pb-2 pt-1 max-md:gap-0.5 max-md:px-1.5">
           {onAttachFiles && (
@@ -418,43 +416,42 @@ export function Composer({
           ) : (
             modelButton
           )}
-          {running ? (
-            <button
-              type="button"
-              onClick={onStop}
-              title={t.chat.stopTitle}
-              aria-label={t.chat.stopTitle}
-              className="grid h-8 w-8 shrink-0 animate-[ar-hl-pulse_1.6s_ease-in-out_infinite] place-items-center rounded-control border-0 bg-accent-fill text-white max-md:h-[34px] max-md:w-[34px]"
-            >
-              <svg viewBox="0 0 16 16" width="10" height="10">
-                <rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" />
-              </svg>
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              title={pending ? t.chat.pendingSubmitTitle : undefined}
-              aria-label={t.chat.sendTitle}
-              className={cn(
-                "grid h-8 w-8 shrink-0 place-items-center rounded-control border-0 text-white transition-[background,filter] max-md:h-[34px] max-md:w-[34px]",
-                canSubmit ? "bg-accent-fill hover:brightness-105" : "cursor-not-allowed bg-divider text-muted-2",
+          {/* 送信と停止は同じ場所の同じボタン。記号だけが入れ替わる（specs/025 R62）。
+              type も替えるので、停止を押してもフォームは送られない */}
+          <button
+            type={running ? "button" : "submit"}
+            onClick={running ? onStop : undefined}
+            disabled={!running && !canSubmit}
+            title={running ? t.chat.stopTitle : pending ? t.chat.pendingSubmitTitle : undefined}
+            aria-label={running ? t.chat.stopTitle : t.chat.sendTitle}
+            className={cn(
+              "grid h-8 w-8 shrink-0 place-items-center rounded-control border-0 outline-none transition-[background-color,color,filter,scale] duration-(--duration-mid) active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:h-[34px] max-md:w-[34px]",
+              running || canSubmit ? "bg-accent-fill text-white hover:brightness-105" : "cursor-not-allowed bg-divider text-muted-2",
+            )}
+          >
+            <IconSwap id={running ? "stop" : "send"}>
+              {running ? (
+                <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden>
+                  <rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
+                  <path d="M8 13V3M8 3l-4 4M8 3l4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               )}
-            >
-              <svg viewBox="0 0 16 16" width="13" height="13">
-                <path d="M8 13V3M8 3l-4 4M8 3l4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          )}
+            </IconSwap>
+          </button>
         </div>
       </div>
       <div
         className={cn(
-          "flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden",
+          "flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden [&_kbd]:mr-1",
           quiet && !running && !pending && "invisible",
         )}
       >
-        {running ? (
+        {running && value.trim() ? (
+          <span>{t.chat.draftHint}</span>
+        ) : running ? (
           <span><kbd>{SHORTCUT_LABEL.stop}</kbd>{t.chat.cancelHintText}</span>
         ) : pending ? (
           t.chat.pendingHint

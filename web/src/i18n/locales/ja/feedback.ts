@@ -10,7 +10,6 @@ export const feedback = {
   regenerateBlocked: "実行中は再生成できません",
 
   // workspace.tsx — answer actions
-  answerCopied: "回答をコピーしました",
   copyFailed: "コピーに失敗しました",
 
   // workspace.tsx — thread management

@@ -56,6 +56,7 @@ export function ThreadRow({
         )}
         <input
           autoFocus
+          aria-label={labels.rename}
           value={renameValue}
           onChange={(e) => onRenameChange(e.target.value)}
           onBlur={onRenameCommit}
@@ -84,6 +85,7 @@ export function ThreadRow({
     >
       <button
         title={thread.title}
+        aria-current={active ? "page" : undefined}
         onClick={onSelect}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 rounded-control py-1.5 pl-2 pr-8 text-left text-footnote transition-colors",
@@ -98,18 +100,8 @@ export function ThreadRow({
         )}
         <span className="min-w-0 flex-1 truncate">{thread.title}</span>
       </button>
-      {active && (
-        <span
-          className={cn(
-            "pointer-events-none absolute right-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-accent transition-opacity",
-            "group-hover/row:opacity-0",
-            menuOpen && "opacity-0",
-          )}
-        />
-      )}
       {trailing && !active && (
-        // active 圆点と同じ位置（right-3）を再利用——両方 true になる行は無い想定
-        // （active な会話は現在表示中なので、実行中でも上部「測算中」バッジで十分示せる）。
+        // 点は「新しい回答」と「生成中」だけに使う。開いている行は白い面で分かり、生成中も画面の上に出る（specs/025 R60）
         <span
           className={cn(
             "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 transition-opacity",

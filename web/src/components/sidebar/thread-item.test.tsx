@@ -7,7 +7,7 @@ import { MenuItem } from "@/components/ui/menu";
 import { collectElements } from "@/lib/test/element-tree";
 import type { ThreadSummary } from "@/lib/types";
 
-const THREAD: ThreadSummary = { id: "t1", title: "测试线程", updated: "刚刚", pinned: false };
+const THREAD: ThreadSummary = { id: "t1", title: "测试线程", updatedAt: "2026-12-22T00:00:00Z", pinned: false };
 const LABELS = { menuLabel: "线程菜单", star: "置顶", unstar: "取消置顶", rename: "重命名", delete: "删除" };
 
 describe("ThreadRow", () => {
@@ -50,7 +50,7 @@ describe("ThreadRow", () => {
     expect(found).toHaveLength(1);
   });
 
-  it("trailing 提供但 active=true 时不渲染（避免与 active 圆点重叠——同一位置只留一种指示）", () => {
+  it("trailing 提供但 active=true 时不渲染，也没有别的圆点（圆点只表示新回答・生成中）", () => {
     const sentinel = React.createElement("span", { "data-testid": "trailing-sentinel" });
     const node = ThreadRow({
       thread: THREAD, active: true, renaming: false, renameValue: "", menuOpen: false,
@@ -59,6 +59,8 @@ describe("ThreadRow", () => {
     });
     const found = collectElements(node, (el) => (el.props as { "data-testid"?: string })["data-testid"] === "trailing-sentinel");
     expect(found).toHaveLength(0);
+    const dots = collectElements(node, (el) => /rounded-full/.test((el.props as { className?: string }).className ?? ""));
+    expect(dots).toHaveLength(0);
   });
 
   it("renaming=true 时渲染行内编辑输入框，不渲染菜单按钮", () => {

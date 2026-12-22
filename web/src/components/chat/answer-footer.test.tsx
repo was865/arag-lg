@@ -10,7 +10,7 @@ function render() {
       <AnswerFooter
         tokens={1234}
         durationMs={4200}
-        onCopy={() => {}}
+        onCopy={async () => true}
         onDownload={() => {}}
         onDownloadHtml={() => {}}
         onRegenerate={() => {}}

@@ -1,6 +1,7 @@
 "use client";
 
 /** UI 部品の見本帳。ライトとダークを左右に並べ、段階（文字・角丸・アイコン）と部品を一度に確認する。 */
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { BrandTile, Icon } from "@/components/icons";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
@@ -14,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { Card } from "@/components/ui/card";
 import { LiveNumber } from "@/components/ui/live-number";
 import { FileTile } from "@/components/ui/file-tile";
@@ -148,7 +150,7 @@ export function Gallery() {
         <Board theme="theme-light" />
         <Board theme="theme-dark" />
       </div>
-      {settings && <SettingsModal onClose={() => setSettings(false)} />}
+      <AnimatePresence>{settings && <SettingsModal onClose={() => setSettings(false)} />}</AnimatePresence>
       <ConfirmModal
         open={confirm}
         title="このスレッドを削除しますか？"
@@ -396,6 +398,12 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
             onChange={setSeg}
           />
           <Switch label="見本" checked={on} onChange={setOn} />
+          {/* 記号の入れ替え（specs/025 R62）。上の切り替えで動く */}
+          <IconButton label="記号の入れ替えの見本" onClick={() => setOn(!on)}>
+            <IconSwap id={on ? "done" : "copy"}>
+              <Icon name={on ? "check" : "copy"} size={ICON.sm} />
+            </IconSwap>
+          </IconButton>
           <Tabs defaultValue="a" className="w-full">
             <TabsList className="w-full">
               <TabsTrigger value="a">外観</TabsTrigger>

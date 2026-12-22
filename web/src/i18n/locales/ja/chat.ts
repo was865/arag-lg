@@ -53,7 +53,7 @@ export const chat = {
   stepUnit: "ステップ",
 
   // composer
-  placeholderRunning: "エージェントが実行中です…",
+  placeholderRunning: "回答を待つ間に、次の質問を書いておけます…",
   placeholderIdle: "社内の文書について質問してください…",
   attachTitle: "ファイルを添付 (PDF/Word/Excelなど)",
   // 質問に添える画像（specs/017）
@@ -73,6 +73,7 @@ export const chat = {
   sendTitle: "送信",
   pendingSubmitTitle: "アップロード完了までお待ちください",
   cancelHintText: "で実行をキャンセル",
+  draftHint: "回答が終わったら送信できます",
   pendingHint: "アップロード完了までお待ちください…",
   hintSend: "で送信",
   hintNewline: "で改行",

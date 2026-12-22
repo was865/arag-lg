@@ -4,6 +4,7 @@
  * 共有のナレッジベースの管理（specs/024 R10）。
  * admin は中身を読めなくても共有リストは管理できる（Q1 案 A）。自分を足す操作は監査ログに残る。
  */
+import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -130,6 +131,7 @@ export function KbsView() {
           </p>
         </div>
       </div>
+      <AnimatePresence>
       {sharing && (
         <KbShareDialog
           kbId={sharing.id}
@@ -141,6 +143,8 @@ export function KbsView() {
           }}
         />
       )}
+      </AnimatePresence>
+      <AnimatePresence>
       {creating && (
         <CreateKbDialog
           isAdmin
@@ -153,6 +157,7 @@ export function KbsView() {
           }}
         />
       )}
+      </AnimatePresence>
     </div>
   );
 }

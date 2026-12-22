@@ -43,7 +43,7 @@ export function EvidenceRail({ items, onOpen }: { items: Evidence[]; onOpen: (n:
       <div
         ref={listRef}
         {...overflowData(overflow)}
-        className="scroll-fade-x -mx-1 -my-1 flex min-w-0 snap-x snap-proximity flex-row gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] @[760px]:scroll-fade-y @[760px]:-mx-1.5 @[760px]:min-h-0 @[760px]:snap-none @[760px]:flex-col @[760px]:overflow-x-visible @[760px]:overflow-y-auto @[760px]:px-1.5 @[760px]:pb-2 [&::-webkit-scrollbar]:hidden"
+        className="scroll-fade-x -mx-1 -my-1 flex min-w-0 snap-x snap-proximity scroll-px-1 flex-row gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] @[760px]:scroll-fade-y @[760px]:-mx-1.5 @[760px]:min-h-0 @[760px]:snap-none @[760px]:flex-col @[760px]:overflow-x-visible @[760px]:overflow-y-auto @[760px]:px-1.5 @[760px]:pb-2 [&::-webkit-scrollbar]:hidden"
       >
         {items.map((e) => {
           const meta = e.system ? SYSTEM_META : getFileMeta(e.title);

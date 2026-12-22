@@ -57,6 +57,7 @@ import { AnimatePresence, m } from "motion/react";
 import { CommandPalette, type PaletteItem } from "@/components/command-palette";
 import { AmbientGlow } from "@/components/ambient-glow";
 import { kbGlyph } from "@/lib/home";
+import { tabTitle } from "@/lib/chat/tab-title";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,13 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const [viewerSectionId, setViewerSectionId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [composerFocus, setComposerFocus] = useState(0);
+  // 会話を開いた回数。中身の描き直しの key に使う。スレッドの id を key にすると、最初の質問で id が決まった瞬間に
+  // 会話が一度消えて出直す（specs/025 R59）
+  const [opened, setOpened] = useState(0);
+  // 別のスレッドを見ている間に回答が終わり、まだ開いていないスレッド（R60）
+  const [unread, setUnread] = useState<ReadonlySet<string>>(new Set());
+  // タブが隠れている間に、表示中のスレッドの回答が終わった（R60）
+  const [finishedHidden, setFinishedHidden] = useState(false);
   // ⌘K の候補。開いた時点の一覧を持つ（null = 閉じている）
   const [palette, setPalette] = useState<PaletteItem[] | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -148,7 +156,11 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   });
 
   const { convs, load, send, cancel, setFeedback, markUnsaved, forget } = useConversations({
-    onRunEnd: () => void refreshThreads(),
+    onRunEnd: (id) => {
+      void refreshThreads();
+      if (id !== activeId || page.view !== "chat") setUnread((s) => new Set(s).add(id));
+      else if (document.hidden) setFinishedHidden(true);
+    },
     onDeepQuotaShort: (message, retry) => setQuotaAsk({ message, retry }),
     onThreadCreated: (id) => {
       setActiveId((cur) => (cur === null ? id : cur));
@@ -166,8 +178,16 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
 
   const conv = convs[activeId ?? NEW_THREAD];
   const turns: Turn[] = useMemo(() => conv?.turns ?? [], [conv]);
-  const { scrollRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset: resetScroll } = useChatScroll(turns);
+  const { scrollRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset: resetScroll } = useChatScroll(turns, turns.at(-1)?.status === "running");
   const answer = useAnswerActions({ turns, threadId: activeId, setFeedback, markUnsaved });
+
+  const markRead = (id: string | null) =>
+    setUnread((s) => {
+      if (!id || !s.has(id)) return s;
+      const next = new Set(s);
+      next.delete(id);
+      return next;
+    });
 
   // スレッドを開いたら保存済みの内容を読む（生成中なら購読を再開する）
   useEffect(() => {
@@ -185,7 +205,11 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
       const r = parseRoute(window.location.pathname);
       setPage(r);
       setViewerDoc(null);
-      if (r.view === "chat") setActiveId(r.threadId);
+      if (r.view === "chat") {
+        setActiveId(r.threadId);
+        setOpened((n) => n + 1);
+        markRead(r.threadId);
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -198,6 +222,19 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     turns.length === 0 ? "empty" : running ? "running" : lastTurn?.status === "cancelled" ? "cancelled" : "done";
   const activeThread = threads.find((x) => x.id === activeId);
   const title = activeThread?.title ?? turns[0]?.query ?? "";
+
+  // ブラウザのタブの題: スレッドの題と状態（specs/025 R60）
+  useEffect(() => {
+    document.title = tabTitle({
+      title: page.view === "chat" ? title : page.view === "trash" ? "ごみ箱" : "ライブラリ",
+      status: page.view !== "chat" ? undefined : running ? "running" : finishedHidden ? "finished" : undefined,
+    });
+  }, [page.view, title, running, finishedHidden]);
+  useEffect(() => {
+    const onVisible = () => !document.hidden && setFinishedHidden(false);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
 
   // 右パネルは既定で最後のターンを追う
@@ -223,6 +260,8 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   // ── 操作 ─────────────────────────────────────────────────────────────
   const selectThread = (id: string | null) => {
     setActiveId(id);
+    setOpened((n) => n + 1);
+    markRead(id);
     setPage({ view: "chat", threadId: id });
     window.history.pushState(null, "", routePath({ view: "chat", threadId: id }));
     setRightPanelOpen(false);
@@ -427,7 +466,14 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         setRightPanelOpen(false);
         return;
       }
-      const action = shortcutAction(e, { running, editing: isEditable(e.target) });
+      if (e.key === "Escape" && isMobile && !sidebarCollapsed) {
+        setSidebarCollapsed(true);
+        return;
+      }
+      const editing = isEditable(e.target);
+      // 書きかけの文があるときの ⌘⌫ は文字の削除に使う（specs/025 R58）
+      const typing = editing && Boolean((e.target as HTMLInputElement).value);
+      const action = shortcutAction(e, { running: running && !typing, editing });
       if (!action) return;
       e.preventDefault();
       if (action === "new-thread") {
@@ -450,6 +496,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const threadList: ThreadSummary[] = threads.map((th) => ({
     ...toSummary(th),
     running: convs[th.id]?.turns.at(-1)?.status === "running",
+    unread: unread.has(th.id),
   }));
   const backdropVisible = isWide ? false : isMobile ? !sidebarCollapsed || rightPanelShown : rightPanelShown;
 
@@ -468,6 +515,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         sidebar={
           <Sidebar
             collapsed={sidebarCollapsed}
+            drawerOpen={isMobile && !sidebarCollapsed}
             onToggle={() => setSidebarCollapsed((c) => !c)}
             threads={threadList}
             activeThreadId={page.view === "chat" ? (activeId ?? "") : ""}
@@ -581,7 +629,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
               ) : (
                 <div
                   // スレッドを切り替えたら、中身を短く淡く出す（specs/025 R30）
-                  key={activeId ?? "new"}
+                  key={opened}
                   className={cn(
                     "mx-auto flex max-w-[1020px] animate-fade-in flex-col gap-6 px-8 pb-[60px] pt-7 motion-reduce:animate-none max-md:max-w-none max-md:gap-[18px] max-md:px-3.5 max-md:pb-20 max-md:pt-[18px]",
                     tweaks.density === "compact" && "gap-4 px-5 pb-10 pt-[18px]",
@@ -674,7 +722,8 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         </div>
       </AppShell>
       {confirmDialog}
-      {palette && <CommandPalette items={palette} onClose={() => setPalette(null)} />}
+      <AnimatePresence>{palette && <CommandPalette items={palette} onClose={() => setPalette(null)} />}</AnimatePresence>
+      <AnimatePresence>
       {helpOpen && (
         <HelpModal
           onClose={() => setHelpOpen(false)}
@@ -687,8 +736,10 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
           }}
         />
       )}
+      </AnimatePresence>
       <AnimatePresence>{guide.open && <OnboardingTour key="tour" name={sessionUser?.name} onClose={guide.close} />}</AnimatePresence>
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} showAccount={Boolean(sessionUser)} />}
+      <AnimatePresence>{settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} showAccount={Boolean(sessionUser)} />}</AnimatePresence>
+      <AnimatePresence>
       {shareOpen && activeThread && (
         <ShareDialog
           thread={activeThread}
@@ -696,6 +747,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
           onClose={() => setShareOpen(false)}
         />
       )}
+      </AnimatePresence>
       <AnimatePresence>
       {viewerDoc && (
         <DocumentViewer

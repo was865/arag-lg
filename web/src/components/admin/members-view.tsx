@@ -1,6 +1,7 @@
 "use client";
 
 /** メンバー管理（specs/010-admin-members）。一覧・招待・役割の変更・停止と再開。 */
+import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin/admin-header";
@@ -222,6 +223,7 @@ export function MembersView() {
           </p>
         </div>
       </div>
+      <AnimatePresence>
       {inviting && actor && (
         <InviteDialog
           canInviteAdmin={actor.role === "owner"}
@@ -232,6 +234,8 @@ export function MembersView() {
           }}
         />
       )}
+      </AnimatePresence>
+      <AnimatePresence>
       {viewing && (
         <MemberAccessDialog
           userId={viewing.id}
@@ -239,6 +243,7 @@ export function MembersView() {
           onClose={() => setViewing(null)}
         />
       )}
+      </AnimatePresence>
       {dialog}
     </div>
   );

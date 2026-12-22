@@ -8,10 +8,9 @@ import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { chatApi, type ThreadOut } from "@/lib/chat/api";
 import type { ThreadSummary } from "@/lib/types";
-import { relativeTime } from "@/lib/utils";
 
 export function toSummary(t: ThreadOut): ThreadSummary {
-  return { id: t.id, title: t.title, pinned: t.pinned, updated: relativeTime(new Date(t.updated_at)) };
+  return { id: t.id, title: t.title, pinned: t.pinned, updatedAt: t.updated_at };
 }
 
 export function useThreads({ onDeleted }: { onDeleted: (id: string) => void }) {

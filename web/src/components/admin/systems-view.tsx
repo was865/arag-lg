@@ -4,6 +4,7 @@
  * 社内システム（MCP サーバ）の登録と使える部門の管理（specs/032 R8〜R11）。
  * ツールの審査と選択は「ツール」の画面（specs/038）。変更は次の質問から効く。
  */
+import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -222,6 +223,7 @@ export function SystemsView() {
           )}
         </div>
       </div>
+      <AnimatePresence>
       {editing && data && (
         <ServerDialog
           initial={editing === "new" ? null : editing}
@@ -234,6 +236,8 @@ export function SystemsView() {
           }}
         />
       )}
+      </AnimatePresence>
+      <AnimatePresence>
       {shares && (
         <SharesDialog
           server={shares}
@@ -245,7 +249,8 @@ export function SystemsView() {
           }}
         />
       )}
-      {stats && <StatsDialog server={stats} onClose={() => setStats(null)} />}
+      </AnimatePresence>
+      <AnimatePresence>{stats && <StatsDialog server={stats} onClose={() => setStats(null)} />}</AnimatePresence>
       {dialog}
     </div>
   );

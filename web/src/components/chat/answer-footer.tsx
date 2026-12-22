@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { IconButton, Button } from "@/components/ui/button";
+import { ICON, IconButton, Button } from "@/components/ui/button";
+import { Icon } from "@/components/icons";
+import { IconSwap } from "@/components/ui/icon-swap";
+import { useCopied } from "@/hooks/use-copied";
+import { useLiveChange } from "@/hooks/use-live-change";
 import type { FeedbackReasonTag, TurnFeedback } from "@/lib/feedback-types";
 import type { Turn } from "@/lib/types";
 import { ApiError } from "@/lib/chat/api";
@@ -20,7 +24,8 @@ export function formatTokens(tokens: number): string {
 interface Props {
   tokens: number;
   durationMs: number;
-  onCopy: () => void;
+  /** コピーできたら true（記号をチェックに変える） */
+  onCopy: () => Promise<boolean>;
   onDownload: () => void;
   onDownloadHtml: () => void;
   onRegenerate: () => void;
@@ -40,6 +45,13 @@ interface Props {
 export function AnswerFooter({ tokens, durationMs, onCopy, onDownload, onDownloadHtml, onRegenerate, onFeedback, onFeedbackDetail, feedback, feedbackDisabled }: Props) {
   const { t } = useT();
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [copied, markCopied] = useCopied();
+  const copy = async () => {
+    if (await onCopy()) markCopied();
+  };
+  // 評価を付けた瞬間だけ印が跳ねる（開いた時点で付いている評価は動かさない）
+  const rated = useLiveChange(feedback?.rating ?? null);
+  const pop = (v: "up" | "down") => (rated > 0 && feedback?.rating === v ? "live-bump" : undefined);
 
   function handleDown() {
     if (feedbackDisabled) return;
@@ -49,11 +61,10 @@ export function AnswerFooter({ tokens, durationMs, onCopy, onDownload, onDownloa
   }
   return (
     <div className="mt-1 flex items-center justify-end gap-0.5">
-      <IconButton label={t.chat.copyTitle} onClick={onCopy}>
-        <svg viewBox="0 0 16 16" width="12" height="12">
-          <rect x="5" y="3" width="9" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
-          <path d="M3 11V4.5A1.5 1.5 0 014.5 3H10" stroke="currentColor" strokeWidth="1.4" fill="none" />
-        </svg>
+      <IconButton label={copied ? t.chat.copied : t.chat.copyTitle} className={cn(copied && "text-fg")} onClick={() => void copy()}>
+        <IconSwap id={copied ? "done" : "copy"}>
+          <Icon name={copied ? "check" : "copy"} size={ICON.sm} />
+        </IconSwap>
       </IconButton>
       <IconButton label={t.chat.regenerateTitle} onClick={onRegenerate}>
         <svg viewBox="0 0 16 16" width="12" height="12">
@@ -67,7 +78,7 @@ export function AnswerFooter({ tokens, durationMs, onCopy, onDownload, onDownloa
         disabled={feedbackDisabled}
         onClick={() => onFeedback("up")}
       >
-        <svg viewBox="0 0 16 16" width="12" height="12" fill={feedback?.rating === "up" ? "currentColor" : "none"}>
+        <svg viewBox="0 0 16 16" width="12" height="12" className={pop("up")} fill={feedback?.rating === "up" ? "currentColor" : "none"}>
           <path d="M3 8h2v6H3zM5 8l3-5c0-1 1.5-1 1.5 0V7h3.5a1 1 0 011 1.3l-1.3 4a1 1 0 01-1 .7H5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
         </svg>
       </IconButton>
@@ -84,7 +95,7 @@ export function AnswerFooter({ tokens, durationMs, onCopy, onDownload, onDownloa
           disabled={feedbackDisabled}
           onClick={handleDown}
         >
-          <svg viewBox="0 0 16 16" width="12" height="12" style={{ transform: "rotate(180deg)" }} fill={feedback?.rating === "down" ? "currentColor" : "none"}>
+          <svg viewBox="0 0 16 16" width="12" height="12" className={pop("down")} style={{ transform: "rotate(180deg)" }} fill={feedback?.rating === "down" ? "currentColor" : "none"}>
             <path d="M3 8h2v6H3zM5 8l3-5c0-1 1.5-1 1.5 0V7h3.5a1 1 0 011 1.3l-1.3 4a1 1 0 01-1 .7H5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
           </svg>
         </IconButton>

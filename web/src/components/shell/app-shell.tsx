@@ -6,6 +6,8 @@
 // 模态等 fixed 浮层不放进 AppShell，由容器层作为 AppShell 的兄弟节点渲染（fixed 定位与 DOM 位置无关）。
 
 import type { ReactNode } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { DURATION, EASE } from "@/lib/motion";
 
 import { cn } from "@/lib/utils";
 
@@ -33,7 +35,9 @@ export interface AppShellProps {
 /**
  * 外壳框架（纯展示）。grid 列模板与 chat 历史实现逐字一致，迁移须保行为：
  *   - 移动端：单列（侧栏/右面板为 fixed 覆盖层，由各自组件内部负责）
- *   - tablet/wide：[侧栏 260/48 | 主列 1fr]，wide 且右面板开时追加第三列 var(--rp-width)
+ *   - tablet/wide：[侧栏 auto | 主列 1fr]，wide 且右面板开时追加第三列 var(--rp-width)
+ *   - 侧栏の幅（260 ⇄ 48）は Sidebar 自身が持って動かす。第三列は場所を空けるだけで、面板は右端に重ねて滑らせる
+ *     （列の幅はすぐ変わるので、本文の折り返しは 1 度しか変わらない。specs/025 R55・R56）
  */
 export function AppShell({
   sidebar,
@@ -51,12 +55,10 @@ export function AppShell({
       className={cn(
         // isolate で重なりの単位を作り、首ページの漂う光（-z-10 の canvas）をこの地のすぐ上に挟む。
         // 光は半透明のサイドバー越しにも見える（specs/025 R44）
-        "group/shell isolate grid h-dvh overflow-hidden bg-bg text-callout",
+        "group/shell relative isolate grid h-dvh overflow-hidden bg-bg text-callout",
         compact && "text-body",
         "grid-cols-[1fr]",
-        "tablet:grid-cols-[260px_minmax(0,1fr)] tablet:data-[sb=collapsed]:grid-cols-[48px_minmax(0,1fr)]",
-        "wide:grid-cols-[260px_minmax(0,1fr)] wide:data-[sb=collapsed]:grid-cols-[48px_minmax(0,1fr)]",
-        "wide:data-[rp=open]:grid-cols-[260px_minmax(0,1fr)_var(--rp-width)] wide:data-[sb=collapsed]:data-[rp=open]:grid-cols-[48px_minmax(0,1fr)_var(--rp-width)]",
+        "tablet:grid-cols-[auto_minmax(0,1fr)] wide:data-[rp=open]:grid-cols-[auto_minmax(0,1fr)_var(--rp-width)]",
       )}
       data-sb={sidebarCollapsed ? "collapsed" : "open"}
       data-rp={rightPanelShown ? "open" : "closed"}
@@ -66,11 +68,23 @@ export function AppShell({
 
       {children}
 
-      {rightPanel}
+      <AnimatePresence>
+        {rightPanel && (
+          <m.div
+            key="right-panel"
+            initial={{ x: "100%" }}
+            animate={{ x: 0, transition: { duration: DURATION.slow, ease: EASE.out } }}
+            exit={{ x: "100%", transition: { duration: DURATION.mid, ease: EASE.in } }}
+            className="absolute inset-y-0 right-0 z-20 grid w-(--rp-width) grid-cols-[minmax(0,1fr)] max-wide:fixed max-wide:z-[60] max-wide:w-[min(440px,50vw)] max-wide:shadow-[-8px_0_32px_rgba(0,0,0,0.16)] max-md:w-[min(440px,92vw)]"
+          >
+            {rightPanel}
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Drawer backdrop (mobile + tablet) */}
       <div
-        className="hidden fixed inset-0 z-[55] bg-[rgba(15,13,10,0.42)] opacity-0 backdrop-blur-[2px] transition-opacity duration-150 [pointer-events:none] data-[visible=true]:opacity-100 data-[visible=true]:[pointer-events:auto] max-wide:block"
+        className="hidden fixed inset-0 z-[55] bg-[rgba(15,13,10,0.42)] opacity-0 backdrop-blur-[2px] transition-opacity duration-(--duration-mid) [pointer-events:none] data-[visible=true]:opacity-100 data-[visible=true]:[pointer-events:auto] max-wide:block"
         data-visible={backdropVisible ? "true" : "false"}
         onClick={onBackdropClick}
         aria-hidden

@@ -17,6 +17,7 @@ import { ThreadRow, ThreadMenuItems } from "@/components/sidebar/thread-item";
 import { SidebarSearchResults } from "@/components/sidebar/sidebar-search-results";
 import { useThreadSearch } from "@/hooks/use-thread-search";
 import { cn } from "@/lib/utils";
+import { groupThreads } from "@/lib/chat/thread-groups";
 import type { AppUser, ThreadSummary } from "@/lib/types";
 import { refreshKbs, useKbs } from "@/hooks/use-kbs";
 import { useDepartments } from "@/hooks/use-departments";
@@ -26,6 +27,8 @@ import { Badge } from "@/components/ui/badge";
 
 interface SidebarProps {
   collapsed: boolean;
+  /** 狭い画面で引き出しとして開いているか（SSR と最初の描画では false） */
+  drawerOpen: boolean;
   onToggle: () => void;
   threads: ThreadSummary[];
   activeThreadId: string;
@@ -60,12 +63,20 @@ interface SidebarProps {
   dataSourceCount: number;
 }
 
-const drawerBase =
-  "max-tablet:fixed max-tablet:inset-y-0 max-tablet:left-0 max-tablet:z-[60] max-tablet:w-[284px] max-tablet:max-w-[86vw] max-tablet:border-r-0 max-tablet:shadow-[8px_0_32px_rgba(0,0,0,0.18)] max-tablet:transition-transform max-tablet:duration-[240ms] max-tablet:ease-[cubic-bezier(0.2,0.8,0.2,1)]";
+/**
+ * 広い画面: 幅だけを 260 ⇄ 48 で動かし、中身は 260 のまま淡く入れ替える（文字を押しつぶさない）。
+ * 狭い画面: 左から出入りする引き出し。閉じている間は画面の外に置く（specs/025 R55）。
+ */
+const asideClass =
+  "relative min-h-0 overflow-hidden border-r-[0.5px] border-divider bg-bg-2/65 backdrop-blur-xl motion-reduce:transition-none! " +
+  "tablet:w-[260px] tablet:transition-[width] tablet:duration-(--duration-mid) tablet:ease-(--ease-out) tablet:data-[collapsed]:w-[48px] " +
+  "max-tablet:fixed max-tablet:inset-y-0 max-tablet:left-0 max-tablet:z-[60] max-tablet:w-[284px] max-tablet:max-w-[86vw] max-tablet:border-r-0 max-tablet:bg-bg-2/85 " +
+  "max-tablet:invisible max-tablet:-translate-x-full max-tablet:transition-[translate,visibility] max-tablet:duration-(--duration-mid) max-tablet:ease-(--ease-in) " +
+  "max-tablet:data-[drawer=open]:visible max-tablet:data-[drawer=open]:translate-x-0 max-tablet:data-[drawer=open]:duration-(--duration-slow) max-tablet:data-[drawer=open]:ease-(--ease-out) max-tablet:data-[drawer=open]:shadow-[8px_0_32px_rgba(0,0,0,0.18)]";
 
 export function Sidebar(props: SidebarProps) {
   const {
-    collapsed, onToggle, threads, activeThreadId, onSelectThread, onNewChat,
+    collapsed, drawerOpen, onToggle, threads, activeThreadId, onSelectThread, onNewChat,
     onRenameThread, onDeleteThread, onToggleStar, onAddToProject,
     onOpenLibrary, onOpenTrash, activeKbId, trashActive, dataSourceCount,
   } = props;
@@ -89,38 +100,8 @@ export function Sidebar(props: SidebarProps) {
   // 本文まで探すのはサーバー（useThreadSearch）。これは結果が来るまでの題名だけの絞り込み。
   const filtered = threads.filter((t) => !searching || t.title.toLowerCase().includes(filter.trim().toLowerCase()));
 
-  if (collapsed) {
-    // Icon rail (desktop ≥769px). Hidden entirely on mobile (drawer closes instead).
-    return (
-      <SidebarRail
-        onExpand={onToggle}
-        onNew={onNewChat}
-        expandLabel={t.sidebar.openSidebar}
-        newLabel={t.sidebar.newThread}
-      >
-        {onOpenLibrary && <SidebarRailButton icon="database" label={t.sidebar.kbHeading} onClick={() => onOpenLibrary(null)} />}
-        {onOpenTrash && <SidebarRailButton icon="trash" label={t.sidebar.trash} onClick={onOpenTrash} />}
-      </SidebarRail>
-    );
-  }
-
-  // relativeTime() の実出力に合わせて振り分ける。ja/zh 両言語のパターンを含む。
-  // ja: たった今/X分前/X時間前 → today, 昨日/X日前 → this week
-  // zh: 刚刚/X分钟前/X小时前 → today, X天前 → this week
-  // どれにも当たらないものは「以前」に落としてスレッドが消えないようにする（catch-all）。
-  const isToday = (u: string) =>
-    u === "今" || u === "たった今" || u === "刚刚" ||
-    u.includes("分前") || u.includes("分钟前") ||
-    u.includes("時間") || u.includes("小时");
-  const isWeek = (u: string) => u === "昨日" || u === "昨天" || u.includes("日前") || u.includes("天前");
-  const pinned = filtered.filter((t) => t.pinned);
-  const rest = filtered.filter((t) => !t.pinned);
-  const groups = [
-    { label: t.sidebar.groupPinned, items: pinned },
-    { label: t.sidebar.groupToday, items: rest.filter((t) => isToday(t.updated)) },
-    { label: t.sidebar.groupThisWeek, items: rest.filter((t) => !isToday(t.updated) && isWeek(t.updated)) },
-    { label: t.sidebar.groupEarlier, items: rest.filter((t) => !isToday(t.updated) && !isWeek(t.updated)) },
-  ].filter((g) => g.items.length > 0);
+  // 一覧が届くまで（prerender を含む）は今の時刻を読まない
+  const groups = filtered.length ? groupThreads(filtered, new Date()) : [];
 
   const beginRename = (t: ThreadSummary) => {
     setMenuId(null);
@@ -149,14 +130,26 @@ export function Sidebar(props: SidebarProps) {
   };
 
   return (
-    <aside
-      className={cn(
-        // 半透明 + ぼかし。広い画面では後ろの淡い光が、引き出し（狭い画面）では下の画面が透ける
-        "relative flex flex-col overflow-hidden border-r-[0.5px] border-divider bg-bg-2/65 backdrop-blur-xl max-tablet:bg-bg-2/85",
-        drawerBase,
-        "max-tablet:translate-x-0",
+    <aside className={asideClass} data-collapsed={collapsed ? "" : undefined} data-drawer={drawerOpen ? "open" : "closed"}>
+      {collapsed && (
+        <SidebarRail
+          onExpand={onToggle}
+          onNew={onNewChat}
+          expandLabel={t.sidebar.openSidebar}
+          newLabel={t.sidebar.newThread}
+        >
+          {onOpenLibrary && <SidebarRailButton icon="database" label={t.sidebar.kbHeading} active={activeKbId !== undefined} onClick={() => onOpenLibrary(null)} />}
+          {onOpenTrash && <SidebarRailButton icon="trash" label={t.sidebar.trash} active={trashActive} onClick={onOpenTrash} />}
+        </SidebarRail>
       )}
-    >
+      {/* 畳んでも描いたままにする（一覧のスクロール位置と検索語を保つ）。inert で操作と読み上げから外す */}
+      <div
+        inert={collapsed}
+        className={cn(
+          "flex h-full flex-col transition-opacity duration-(--duration-mid) motion-reduce:transition-none! tablet:w-[260px]",
+          collapsed && "tablet:opacity-0 tablet:duration-(--duration-fast)",
+        )}
+      >
       {/* Head */}
       <SidebarHeader
         onToggle={onToggle}
@@ -186,7 +179,7 @@ export function Sidebar(props: SidebarProps) {
             onClick={props.onOpenPalette}
             aria-label={t.sidebar.openPalette}
             title={t.sidebar.openPalette}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 border-0 bg-transparent p-0 text-mini opacity-70 hover:opacity-100"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 border-0 bg-transparent p-0 text-mini opacity-70 transition-opacity hover:opacity-100 [@media(hover:none)]:hidden"
           >
             <kbd>{SHORTCUT_LABEL.palette}</kbd>
           </button>
@@ -251,6 +244,7 @@ export function Sidebar(props: SidebarProps) {
           {/* ごみ箱: 論理削除済み文書の一覧・復元・完全消去。 */}
           {onOpenTrash && <button
             onClick={onOpenTrash}
+            aria-current={trashActive ? "page" : undefined}
             className={cn(
               "my-px flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-footnote transition-colors",
               trashActive ? "bg-surface text-fg shadow-e1" : "bg-transparent text-muted hover:bg-divider hover:text-fg",
@@ -315,6 +309,9 @@ export function Sidebar(props: SidebarProps) {
                 trailing={
                   th.running ? (
                     <Spinner label={t.sidebar.threadRunning} className="block" />
+                  ) : th.unread ? (
+                    // 見ていない間に終わった回答（開くと消える。specs/025 R60）
+                    <span role="img" aria-label={t.sidebar.threadUnread} className="block h-1.5 w-1.5 animate-scale-in rounded-full bg-fg motion-reduce:animate-none" />
                   ) : undefined
                 }
               />
@@ -335,7 +332,9 @@ export function Sidebar(props: SidebarProps) {
         onOpenWorkCalendar={props.onOpenWorkCalendar}
         onOpenHelp={props.onOpenHelp}
       />
+      </div>
 
+      <AnimatePresence>
       {creatingKb && (
         <CreateKbDialog
           isAdmin={isAdmin}
@@ -347,6 +346,7 @@ export function Sidebar(props: SidebarProps) {
           }}
         />
       )}
+      </AnimatePresence>
 
     </aside>
   );
@@ -367,6 +367,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
   return (
     <button
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={cn(
         "my-px flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-footnote transition-colors",
         // 選択強調は背景のみ（ThreadRow と同じ規約。font-weight は CJK 合成太字を避けるため使わない）。
@@ -402,7 +403,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
       {archived && (
         <Badge tone="outline">{t.sidebar.kbArchivedBadge}</Badge>
       )}
-      {count != null && <LiveNumber value={count} format={String} className="shrink-0 font-mono text-mini text-muted" />}
+      {count != null && <LiveNumber value={count} className="shrink-0 font-mono text-mini text-muted" />}
     </button>
   );
 }

@@ -49,3 +49,14 @@ Radix の Presence は、`data-state="closed"` になった要素の `animation-
 
 `buttonVariants` の基底に `active:scale-[0.97]`・`motion-reduce:active:scale-100` と、transition に transform を足す。`disabled` は既に pointer-events-none なので縮まない。
 IconButton も同じ基底を使うので同時に効く。
+
+# 025 設計（第 5 段階: つながりの見直し）
+
+- **ダイアログ（R54）**: `ui/dialog` の `Dialog` が Motion の `usePresence()` を見る。親が `<AnimatePresence>` の中で外すと、`Dialog` は Radix に `open={false}` を渡して CSS の閉じる動きを流し、`DIALOG_EXIT_MS`（いちばん長いシートの 200ms）の後に外す許可を出す。呼び出し側は `<AnimatePresence>` で包むだけでよい。`useConfirm` は中身を残したまま `open` だけを false にする。
+- **サイドバー（R55）**: グリッドの列を `auto` にし、幅は `aside` 自身が持つ（`width` の transition）。`grid-template-columns` を動かさないので、出典パネルの幅のドラッグが遅れない。全体の中身は常に描き、畳んだら `inert` + 透明。狭い画面で開いているかは `drawerOpen`（`isMobile && !collapsed`）で決め、SSR では閉じた形で描く。初回ガイドは `inert` の中の対象を「見えない」とみなす。
+- **出典パネル（R56）**: 3 列目は場所だけを空け、パネルは `AppShell` が右端に重ねて `translateX` で出し入れする。列の幅はすぐ変わるので、本文の折り返しは 1 度しか変わらない。
+- **追従（R57）**: `lib/chat/follow-scroll` の `followAfterScroll`（純関数）。前回より上へ動き、かつ下端から離れたら止める。下端から 24px 以内で再開する。中身が縮んで下端に丸められただけのときは止めない。止めている間は、見えている所までの高さを中身の `min-height` に残す（確認での書き直しで下書きが消えても位置が飛ばない）。
+- **描き直し（R59）**: 会話の `key` を スレッドの id でなく「開いた回数」にする。
+- **題（R60）・日付の区分（R61）**: `lib/chat/tab-title`・`lib/chat/thread-groups` の純関数。
+- **記号の入れ替え（R62）**: `ui/icon-swap` の `IconSwap`（質問のコピーにあったものを部品にする）。
+- **タブ（R63）**: `tabsListClass` に `tabs-slide` を足し、`globals.css` の `@supports (anchor-scope: …)` の中で `::before` を選択中のタブに留める。

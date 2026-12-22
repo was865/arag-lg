@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { createPortal } from "react-dom";
 import { Button, ICON, IconButton } from "@/components/ui/button";
@@ -27,6 +27,8 @@ import {
 import { UserAttachments } from "@/components/uploads/uploads";
 import type { CitationStyle, StagedFile, Turn, TurnImage, ToolView } from "@/lib/types";
 import type { FeedbackReasonTag, TurnFeedback } from "@/lib/feedback-types";
+import { useCopied } from "@/hooks/use-copied";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { useT } from "@/i18n/context";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Icon } from "@/components/icons";
@@ -40,10 +42,16 @@ function QueryImageThumb({ image }: { image: TurnImage }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
+  const thumbRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    thumbRef.current?.focus();
+  };
   if (broken) return <span className="text-footnote text-muted">{t.chat.imageAttached}</span>;
   return (
     <>
       <button
+        ref={thumbRef}
         type="button"
         onClick={() => setOpen(true)}
         title={t.chat.imageEnlarge}
@@ -61,15 +69,25 @@ function QueryImageThumb({ image }: { image: TurnImage }) {
         />
       </button>
       {/* 会話の列の中に置くと、上の見出しや入力欄（それぞれ重なりの層を持つ）の下に潜るので、body 直下に出す */}
-      {open &&
+      {typeof document !== "undefined" &&
         createPortal(
-          <div
+          <AnimatePresence>
+          {open && (
+          <m.div
+            key="lightbox"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: DURATION.mid, ease: EASE.out } }}
+            exit={{ opacity: 0, transition: { duration: DURATION.exit, ease: EASE.in } }}
             role="dialog"
             // eslint-disable-next-line no-restricted-syntax -- 画像の拡大表示（ライトボックス）。枠のない全面表示で、Esc は自前で処理する
             aria-modal="true"
             aria-label={t.chat.imageAttached}
-            onClick={() => setOpen(false)}
-            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            onClick={close}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              close();
+            }}
             tabIndex={-1}
             ref={(el) => el?.focus()}
             className="fixed inset-0 z-[230] grid place-items-center bg-[rgba(20,18,15,0.72)] p-4 outline-none"
@@ -78,9 +96,11 @@ function QueryImageThumb({ image }: { image: TurnImage }) {
             <img
               src={image.url}
               alt={t.chat.imageAttached}
-              className="block max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] rounded-card object-contain"
+              className="block max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] animate-scale-in rounded-card object-contain motion-reduce:animate-none"
             />
-          </div>,
+          </m.div>
+          )}
+          </AnimatePresence>,
           document.body,
         )}
     </>
@@ -124,7 +144,7 @@ export function UserMessage({
   const push = useToast();
   const [editing, setEditingState] = useState(false);
   const [draft, setDraft] = useState(text);
-  const [copied, setCopied] = useState(false);
+  const [copied, markCopied] = useCopied();
   const time = sentAt ? formatTurnTimestamp(sentAt) : "";
   const isEditing = editing && !!onEdit;
 
@@ -137,8 +157,7 @@ export function UserMessage({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
+      markCopied();
     } catch {
       push(t.feedback.copyFailed, "error");
     }
@@ -242,19 +261,9 @@ export function UserMessage({
             onClick={() => void copy()}
             className={cn(copied && "text-fg")}
           >
-            <span className="grid place-items-center">
-              <AnimatePresence initial={false} mode="popLayout">
-                <m.span
-                  key={copied ? "done" : "copy"}
-                  className="col-start-1 row-start-1 grid place-items-center"
-                  initial={{ opacity: 0, scale: 0.5 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.5, transition: { duration: DURATION.exit } }}
-                >
-                  <Icon name={copied ? "check" : "copy"} size={ICON.sm} />
-                </m.span>
-              </AnimatePresence>
-            </span>
+            <IconSwap id={copied ? "done" : "copy"}>
+              <Icon name={copied ? "check" : "copy"} size={ICON.sm} />
+            </IconSwap>
           </IconButton>
           {onEdit && (
             <IconButton
@@ -280,7 +289,9 @@ export function UserMessage({
  * custom はターンどうしの間隔（px）。
  */
 const turnVariants = {
-  shown: { opacity: 1, transition: { duration: DURATION.slow, ease: EASE.out } },
+  // 後から足した質問だけ、下から短く現れる（開いた時点のターンは動かさない。specs/025 R59）
+  enter: { opacity: 0, y: 12 },
+  shown: { opacity: 1, y: 0, transition: { duration: DURATION.slow, ease: EASE.out } },
   dimmed: { opacity: 0.35, transition: { duration: DURATION.slow, ease: EASE.out } },
   exit: (gap: number) => ({
     opacity: 0,
@@ -360,7 +371,7 @@ export function Transcript({
   // どのターンの引用かを特定するため turn index を渡す。
   onCite: (n: number, turnIdx: number) => void;
   citationStyle: CitationStyle;
-  onCopy: (turnIdx: number) => void;
+  onCopy: (turnIdx: number) => Promise<boolean>;
   onDownload: (turnIdx: number) => void;
   onDownloadHtml: (turnIdx: number) => void;
   onRegenerate: (turnIdx: number) => void;
@@ -414,6 +425,7 @@ export function Transcript({
             data-turn={idx}
             ref={idx === 0 ? measureGap : undefined}
             variants={turnVariants}
+            initial="enter"
             animate={dim(idx, "later") ? "dimmed" : "shown"}
             exit="exit"
             className="flex flex-col gap-6 max-md:gap-[18px]"

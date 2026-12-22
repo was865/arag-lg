@@ -4,12 +4,30 @@
  * ダイアログ（UI 試作）。Radix Dialog の上に、アプリ共通の見た目（暗転・角丸・狭い画面ではシート）を載せる。
  * フォーカスの閉じ込め・Esc・背景のスクロール止め・閉じたあとのフォーカス復帰は Radix が受け持つ。
  */
+import { useEffect } from "react";
 import * as D from "@radix-ui/react-dialog";
+import { usePresence } from "motion/react";
 import { Icon } from "@/components/icons";
 import { Button, ICON } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const Dialog = D.Root;
+/** 閉じる動きのいちばん長いもの（狭い画面のシート。globals.css の --animate-sheet-out・overlay-out と同じ） */
+const DIALOG_EXIT_MS = 200;
+
+/**
+ * ダイアログの根。開いているかは open で渡す。
+ * 親が `{open && <XDialog />}` のように外す作りでは、`<AnimatePresence>` で包む。外されたとき、ここで Radix に
+ * 閉じたことを伝え、閉じる動きが終わってから外す（包まないと 1 フレームで消える。specs/025 R54）。
+ */
+export function Dialog({ open, ...props }: React.ComponentProps<typeof D.Root>) {
+  const [isPresent, safeToRemove] = usePresence();
+  useEffect(() => {
+    if (isPresent) return;
+    const t = setTimeout(() => safeToRemove?.(), open ? DIALOG_EXIT_MS : 0);
+    return () => clearTimeout(t);
+  }, [isPresent, open, safeToRemove]);
+  return <D.Root open={isPresent ? open : false} {...props} />;
+}
 export const DialogClose = D.Close;
 
 const WIDTH = {

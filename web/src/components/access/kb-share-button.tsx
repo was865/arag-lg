@@ -1,6 +1,7 @@
 "use client";
 
 /** ライブラリの見出しに出す共有の要約と「共有」ボタン（specs/024 R11）。 */
+import { AnimatePresence } from "motion/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
@@ -45,6 +46,7 @@ export function KbShareButton({ kbId, kbName }: { kbId: string; kbName: string }
         <span className="max-md:hidden">共有</span>
         {text && <span className="min-w-0 max-w-[260px] truncate font-normal text-muted max-xl:hidden">{text}</span>}
       </Button>
+      <AnimatePresence>
       {open && (
         <KbShareDialog
           kbId={kbId}
@@ -56,6 +58,7 @@ export function KbShareButton({ kbId, kbName }: { kbId: string; kbName: string }
           }}
         />
       )}
+      </AnimatePresence>
     </>
   );
 }

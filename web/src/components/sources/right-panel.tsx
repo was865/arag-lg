@@ -95,8 +95,9 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
     return entry ? entry[0] : "?";
   };
 
+  // 位置・幅・出入りの動きは AppShell が受け持つ
   const panelCls =
-    "grid min-h-0 min-w-0 overflow-hidden border-l-[0.5px] border-divider bg-bg-2 max-wide:fixed max-wide:inset-y-0 max-wide:right-0 max-wide:z-[60] max-wide:w-[min(440px,50vw)] max-wide:border-l-0 max-wide:shadow-[-8px_0_32px_rgba(0,0,0,0.16)] max-md:w-[min(440px,92vw)] wide:static wide:z-auto wide:w-auto wide:shadow-none";
+    "grid min-h-0 min-w-0 overflow-hidden border-l-[0.5px] border-divider bg-bg-2 max-wide:border-l-0";
 
   // sources はストリーミング完了(done)まで空。空状態でクラッシュしないよう placeholder を出す。
   if (!active) {
@@ -118,7 +119,7 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
   }
 
   return (
-    <div className="grid min-h-0 min-w-0 grid-rows-[auto_auto_auto_1fr_auto] overflow-hidden border-l-[0.5px] border-divider bg-bg-2 relative max-wide:fixed max-wide:inset-y-0 max-wide:right-0 max-wide:z-[60] max-wide:w-[min(440px,50vw)] max-wide:border-l-0 max-wide:shadow-[-8px_0_32px_rgba(0,0,0,0.16)] max-md:w-[min(440px,92vw)] wide:z-auto wide:w-auto wide:shadow-none">
+    <div className={cn(panelCls, "relative grid-rows-[auto_auto_auto_1fr_auto]")}>
       {resizable && onResizeWidth && <PanelResizer width={panelWidth} onWidth={onResizeWidth} />}
       {/* Head（+ どのターンの出典かを示す文脈ラベル）を 1 グリッドセルにまとめる。 */}
       <div className="min-w-0">
@@ -161,7 +162,7 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
             title={s.title}
             onClick={() => onSetActive(s.id)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-footnote",
+              "flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-footnote transition-colors",
               // 選択強調は背景/影/色のみ。font-weight を上げると CJK が合成太字でちぐはぐになる。
               s.id === active.id ? "bg-surface text-fg shadow-e1" : "bg-transparent text-fg-2 hover:bg-divider hover:text-fg",
             )}

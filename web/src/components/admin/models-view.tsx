@@ -1,6 +1,7 @@
 "use client";
 
 /** LLM の接続（API キー）とモデル目録（specs/013-llm-keys R8）。 */
+import { AnimatePresence } from "motion/react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import createClient from "openapi-fetch";
 import { useEffect, useState } from "react";
@@ -359,6 +360,7 @@ export function ModelsView() {
         </div>
       </div>
 
+      <AnimatePresence>
       {credDialog && (
         <CredentialDialog
           initial={credDialog === "new" ? null : credDialog}
@@ -370,6 +372,8 @@ export function ModelsView() {
           }}
         />
       )}
+      </AnimatePresence>
+      <AnimatePresence>
       {modelDialog && data && (
         <ModelDialog
           initial={modelDialog.row}
@@ -383,6 +387,7 @@ export function ModelsView() {
           }}
         />
       )}
+      </AnimatePresence>
       {dialog}
     </div>
   );

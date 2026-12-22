@@ -81,7 +81,8 @@ export function HomeSuggestions({
   const meta = stats
     ? [
         [stats.indexedDocumentCount, t.chat.metaIndexed],
-        [stats.kbCount, t.chat.metaConnected],
+        // 件数の方が先に届くと一瞬「0 個」になる。自分用が必ず 1 つあるので、0 は「まだ届いていない」とみなす
+        ...(stats.kbCount > 0 ? ([[stats.kbCount, t.chat.metaConnected]] as const) : []),
       ] as const
     : [];
   return (

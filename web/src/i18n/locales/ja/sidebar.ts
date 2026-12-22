@@ -21,7 +21,9 @@ export const sidebar = {
   // thread groups
   groupPinned: "ピン留め",
   groupToday: "今日",
-  groupThisWeek: "今週",
+  groupYesterday: "昨日",
+  groupLast7Days: "過去 7 日",
+  groupLast30Days: "過去 30 日",
   groupEarlier: "以前",
 
   // knowledge base section
@@ -37,6 +39,7 @@ export const sidebar = {
   // thread row
   threadMenuLabel: "スレッド操作メニュー",
   threadRunning: "回答を生成中",
+  threadUnread: "新しい回答があります",
 
   // thread context menu
   star: "スター",

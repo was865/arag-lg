@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { parseTableHtml, type InlineSegment } from "@/components/sources/parse-table-html";
 import { TeXText } from "@/components/sources/tex-text";
@@ -132,7 +133,7 @@ export function HtmlTable({ html, className, renderMath }: { html: string; class
         </button>
       )}
 
-      {sheetOpen && <TableSheet onClose={() => setSheetOpen(false)}>{table(true)}</TableSheet>}
+      <AnimatePresence>{sheetOpen && <TableSheet onClose={() => setSheetOpen(false)}>{table(true)}</TableSheet>}</AnimatePresence>
     </div>
   );
 }

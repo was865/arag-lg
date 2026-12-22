@@ -9,6 +9,7 @@
  * - 文書の削除はごみ箱へ移すだけ（戻せる）なので確認は出さず、トーストで知らせる。
  *   フォルダは中身ごと移るので確認を出す。
  */
+import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Button, IconButton } from "@/components/ui/button";
@@ -606,6 +607,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
           </div>
         )}
       </div>
+      <AnimatePresence>
       {moving && (
         <MoveDialog
           title={interpolate(t.library.moveTitleOne, { filename: moving.filename })}
@@ -620,6 +622,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
           }}
         />
       )}
+      </AnimatePresence>
       {selecting && docs && (
         <BulkBar
           count={selected.size}
@@ -633,6 +636,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
           onClear={endSelection}
         />
       )}
+      <AnimatePresence>
       {bulkMoving && (
         <MoveDialog
           title={interpolate(t.library.moveTitleMany, { size: selected.size })}
@@ -646,6 +650,7 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
           }}
         />
       )}
+      </AnimatePresence>
       {dialog}
     </main>
   );

@@ -51,9 +51,9 @@ interface Layout {
 
 function measure(id: string): Layout {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
-  const r = document
-    .querySelector(`[data-tour="${id}"]`)
-    ?.getBoundingClientRect();
+  const el = document.querySelector(`[data-tour="${id}"]`);
+  // 畳んだサイドバーの中（inert）は描かれていても見えていない
+  const r = el?.closest("[inert]") ? undefined : el?.getBoundingClientRect();
   const rect = r
     ? { left: r.left, top: r.top, width: r.width, height: r.height }
     : null;

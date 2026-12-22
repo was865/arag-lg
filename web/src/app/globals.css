@@ -788,6 +788,37 @@
   }
 }
 
+/* ── タブの選択中の面（ui/tabs。specs/025 R63） ─────────────────────────
+   選択中のタブに留めた 1 枚の面を滑らせる。anchor positioning の無いブラウザでは、各タブが自分の面を持つ（すぐ移る）。 */
+@supports (anchor-scope: --tab-on) {
+  .tabs-slide {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --tab-on;
+  }
+  .tabs-slide > :is([data-state="active"], [aria-current="page"]) {
+    anchor-name: --tab-on;
+    background: none;
+    box-shadow: none;
+  }
+  .tabs-slide:has(> :is([data-state="active"], [aria-current="page"]))::before {
+    content: "";
+    position: absolute;
+    position-anchor: --tab-on;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    z-index: -1;
+    border-radius: 6px;
+    background-color: var(--surface);
+    box-shadow: var(--shadow-1);
+    transition: inset var(--duration-mid) var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs-slide::before {
+    transition: none;
+  }
+}
+
 /* ── タブが隠れている間は動きを止める（components/motion-provider が data-page-hidden を付ける） ── */
 html[data-page-hidden] *,
 html[data-page-hidden] *::before,
