@@ -122,7 +122,7 @@ describe("検索の明細（文書ごとのまとめ）", () => {
   it("方式の表示名と、棒の最大値", () => {
     expect(searchModeLabel("hybrid", "vector_search")).toBe("ハイブリッド検索");
     expect(searchModeLabel(undefined, "bm25_search")).toBe("キーワード検索");
-    expect(searchModeLabel(undefined, "vector_search")).toBe("意味での検索");
+    expect(searchModeLabel(undefined, "vector_search")).toBe("セマンティック検索");
     expect(scoreScale(hits)).toBe(1);
     expect(scoreScale([{ score: 12.5 }, { score: 3 }])).toBe(12.5);
   });

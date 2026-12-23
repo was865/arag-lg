@@ -205,5 +205,5 @@ uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/
 | 回答がすぐ失敗する・モデルが切り替わる | GPU 機の vLLM が落ちている、または外部 API の残高切れ（402）。「詳細」のモデル切り替えのステップに理由が出る |
 | ingest が進まない | `worker` のログ、api の `/readyz`、docling-serve（5001）の `/health` を見る |
 | Office の「原本」が「いまは表示できません」になる | 変換の容器 `office` が止まっているか、時間切れ（55 秒）。`docker compose ps office`・`logs office`、api のログの `office_preview_*`。使わない構成では `.env` に `ARAG_OFFICE_URL=` と書く |
-| Office の「原本」の字体や字形がおかしい | `office/fonts.conf` を直して `docker compose restart office`。すでに変換したものは残るので、`api/src/arag/kb/office.py` の `PREVIEW_NAME` の番号を上げる |
+| Office の「原本」のフォントや字形がおかしい | `office/fonts.conf` を直して `docker compose restart office`。すでに変換したものは残るので、`api/src/arag/kb/office.py` の `PREVIEW_NAME` の番号を上げる |
 | `make gen-check` が CI で落ちる | API を変えて `make gen` をしていない |

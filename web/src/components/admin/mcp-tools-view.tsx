@@ -90,7 +90,7 @@ export function McpToolsView() {
           className="w-[280px] max-md:w-full"
         />
         <Segmented<StatusFilter>
-          label="状態で絞る"
+          label="状態で絞り込む"
           value={status}
           onChange={(v) => setParam("status", v === "all" ? "" : v)}
           size="md"
@@ -102,7 +102,7 @@ export function McpToolsView() {
         />
         <Select
           size="md"
-          aria-label="システムで絞る"
+          aria-label="システムで絞り込む"
           value={server}
           onChange={(e) => setParam("server", e.target.value)}
           className="w-auto"

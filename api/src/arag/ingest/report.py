@@ -1,4 +1,4 @@
-"""解析の記録と体検（specs/030-parse-inspection R1・R5〜R7）。
+"""解析の記録と自動チェック（specs/030-parse-inspection R1・R5〜R7）。
 
 DoclingDocument とチャンクから `ParseReport` を作る純関数。Docling も DB も呼ばない。
 """

@@ -35,7 +35,7 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [027](027-dev-infra/) | 開発の土台（仕様の検査・CI の段・評価の門・設計と実装の分担）— 設計済み・未実装 |
 | [028](028-chat-flow/) | 会話の動線（続けて聞く・回答の操作の整理・表の集計の見せ方・技術者への報告） |
 | [029](029-explicit-graph/) | agent graph を明示のグラフにし、実行の経路を見せる |
-| [030](030-parse-inspection/) | 解析の点検（Docling の記録・自動の体検・原本との対照） |
+| [030](030-parse-inspection/) | 解析の点検（Docling の記録・自動チェック・原本との対照） |
 | [031](031-read-through-and-clarify/) | 省略を読み切る・理由の裏付け・聞き返し |
 | [032](032-enterprise-systems-mcp/) | 社内システムの模擬（ERP・保全・名簿・課題）と MCP での接続 |
 | [033](033-erp-mcp-odoo/) | 本物の ERP（Odoo）につなぐ ERP の MCP サーバと、今の値の実感の画面 |

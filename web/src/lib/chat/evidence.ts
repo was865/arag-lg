@@ -148,9 +148,9 @@ export function splitForFade(text: string): string[] {
 export function searchModeLabel(mode: unknown, toolName: string): string {
   const m = typeof mode === "string" ? mode.toLowerCase() : "";
   if (m === "hybrid") return "ハイブリッド検索";
-  if (m === "dense" || m === "vector" || m === "semantic") return "意味での検索";
+  if (m === "dense" || m === "vector" || m === "semantic") return "セマンティック検索";
   if (m === "sparse" || m === "bm25" || m === "keyword") return "キーワード検索";
-  return toolName === "bm25_search" ? "キーワード検索" : "意味での検索";
+  return toolName === "bm25_search" ? "キーワード検索" : "セマンティック検索";
 }
 
 /**

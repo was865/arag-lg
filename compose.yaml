@@ -125,7 +125,7 @@ services:
       - --libreoffice-deny-public-ips
       - --libreoffice-deny-private-ips
     networks: [office]
-    # 使う書体（日本語の字形にする・許諾の基準に合わない書体を使わない）
+    # 使うフォント（日本語の字形にする・許諾の基準に合わないフォントを使わない）
     volumes: ["./office/fonts.conf:/etc/fonts/conf.d/101-arag.conf:ro"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

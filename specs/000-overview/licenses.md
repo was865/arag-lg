@@ -71,7 +71,7 @@
 | text-embeddings-inference | コンテナ | v1.9.4 | Apache-2.0 | 2026-11-08 | https://github.com/huggingface/text-embeddings-inference |
 | Langfuse server（任意、`ee/` 不使用） | コンテナ | v4.76.0 | MIT | 2026-11-08 | https://github.com/langfuse/langfuse |
 | Gotenberg（Office の原本の表示用 PDF。specs/055。別の容器で、改変せずに使う） | コンテナ | 9.16.0-libreoffice | MIT（中の LibreOffice は MPL-2.0） | 2026-12-23 | https://github.com/gotenberg/gotenberg |
-| Gotenberg のイメージに入っている書体 | 書体 | — | 使うもの: Noto CJK・Noto・Liberation・Carlito・Gelasio ほか（OFL-1.1）。**使わないもの: URW base35（AGPL-3.0、文書への埋め込みは例外で可）・Wine Tahoma（LGPL-2.1）。`office/fonts.conf` で外してある** | 2026-12-23 | イメージの `/usr/share/doc/fonts-*` |
+| Gotenberg のイメージに入っているフォント | フォント | — | 使うもの: Noto CJK・Noto・Liberation・Carlito・Gelasio ほか（OFL-1.1）。**使わないもの: URW base35（AGPL-3.0、文書への埋め込みは例外で可）・Wine Tahoma（LGPL-2.1）。`office/fonts.conf` で外してある** | 2026-12-23 | イメージの `/usr/share/doc/fonts-*` |
 | LibreOffice（旧 Office 形式変換） | コンテナ内バイナリ | — | MPL-2.0 | 2026-11-08 | https://www.libreoffice.org/about-us/licenses/ |
 | BAAI/bge-m3 | モデル重み | — | MIT | 2026-11-08 | https://huggingface.co/BAAI/bge-m3 |
 | BAAI/bge-reranker-v2-m3 | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/BAAI/bge-reranker-v2-m3 |

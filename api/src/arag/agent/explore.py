@@ -657,7 +657,7 @@ def make_delegate(child: Any) -> BaseTool:
                     f'<資料 n="{n}" 文書="{c.document_name}" 見出し="{c.heading_path}">\n{body}\n</資料>'
                 )
         ctx.tool_extras[cid] = {
-            "summary": f"子の調査: 出典 {len(mapping)} 件・ツール {s.tool_calls} 回",
+            "summary": f"サブエージェントの調査: 出典 {len(mapping)} 件・ツール {s.tool_calls} 回",
             "sources": sorted(set(mapping.values())),
             "child_calls": s.tool_calls,
             "child_tokens": s.child_tokens_in + s.child_tokens_out,

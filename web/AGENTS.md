@@ -22,5 +22,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - class の定数（`tabsTriggerClass` など）を export するファイルには `"use client"` を付けない。付けるとサーバーの描画でその値が null になり、見た目が崩れる（hydration の不一致）。フォルダに分けた部品は入口のファイルだけに付ける。
 - 色の使い分け: 朱（accent）は引用の印・送信・選択中だけ。警告は `danger`。接続の状態（社内システムの点など）だけ `ok`（緑）・`warn`（琥珀）を使い、色だけに頼らず文字も添える。文言は日本語（`web/src/i18n/locales/ja/`）。
 - 画面の地は全画面 `bg-bg`、左の欄は 260px。`bg-surface` は地の上に載る面（カード・入力欄・選んだタブ）だけに使う。墨の地（`bg-fg`）の上の文字は `text-bg`（白を直接書くとダークで見えない）。一覧で選んでいる項目は `bg-accent-soft`。
-- 件数・日付・大きさ・ページ・割合・時間は本文の字体に `nums`（桁の幅をそろえる）を付ける。`font-mono` はコード・id・hash・URL・ファイルの道・キー操作と、技術者向けの「詳細」の中だけ。
+- 件数・日付・大きさ・ページ・割合・時間は本文のフォントに `nums`（桁の幅をそろえる）を付ける。`font-mono` はコード・id・hash・URL・ファイルの道・キー操作と、技術者向けの「詳細」の中だけ。
 

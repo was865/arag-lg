@@ -162,7 +162,7 @@ async def test_forbidden_is_not_filled_in() -> None:
     step = steps_of(custom, t.agent_name)[-1]["output"]
     assert step["tool"] == "get_stock" and step["args"] == {"part": "P-2011"} and "rtt_ms" in step
     assert systems(custom)["mcp_denied"]["output"]["message"] == "見る権限がありません"
-    # 画面の「見られなかったもの」がシステムの名前を出せるよう、記録に名前を入れる（specs/039 R30）
+    # 画面の「確認できなかったもの」がシステムの名前を出せるよう、記録に名前を入れる（specs/039 R30）
     assert systems(custom)["mcp_denied"]["input"]["system"]
     assert not any(x.kind == "system" for x in c.registry.items())
 

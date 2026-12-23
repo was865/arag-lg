@@ -314,7 +314,7 @@ async def delete_credential(ctx: CtxDep, cred_id: uuid.UUID) -> Response:
 
 async def _check_model(ctx: CtxDep, model: str, credential_id: uuid.UUID | None) -> None:
     if ":" not in model:
-        raise ApiError(422, "invalid_model", "モデルは「provider:モデル名」の形で入力してください")
+        raise ApiError(422, "invalid_model", "モデルは「provider:モデル名」の形式で入力してください")
     if credential_id is None:
         return
     c = await ctx.session.get(LlmCredential, credential_id)

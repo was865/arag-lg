@@ -41,16 +41,16 @@ describe("モデルの読み込み（specs/041 R10）", () => {
         t={ja}
       />,
     );
-    expect(html).toContain("読み込みの前");
-    expect(html).toContain("載っていない");
+    expect(html).toContain("読み込み前の状態");
+    expect(html).toContain("未読み込み");
     expect(html).toContain("bge-m3, qwen4-35b-a3b");
     expect(html).toContain("待った時間（ms）");
   });
 
   it("応答のモデル名の食い違いは頼んだ名前と返った名前を出す", () => {
     const html = r(<SystemFields data={{ kind: "model_mismatch", requested: "gemma4-12b", served: "qwen4-35b-a3b" }} t={ja} />);
-    expect(html).toContain("頼んだモデル");
-    expect(html).toContain("応答のモデル");
+    expect(html).toContain("リクエストしたモデル");
+    expect(html).toContain("応答したモデル");
     expect(html).toContain("qwen4-35b-a3b");
   });
 });

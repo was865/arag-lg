@@ -25,8 +25,8 @@ export const sources = {
   backToCited: "引用箇所へ",
   // Office の原本（specs/055）
   converting: "表示用に変換しています…",
-  convertedNote: "変換した表示です。字体や改行は原本と少し違います。",
-  convertedLost: "引用箇所の位置は見つかりませんでした。",
+  convertedNote: "変換表示のため、フォントや改行が原本と異なる場合があります。",
+  convertedLost: "引用箇所を特定できませんでした。",
 
   // Citation highlight badge
   citedSection: "引用箇所",

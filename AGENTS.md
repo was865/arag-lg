@@ -22,7 +22,7 @@ Claude 専用の補足は `CLAUDE.md`、運用の手順は `docs/operations.md`�
 ## 言語
 
 - UI の文言は日本語のみ。コードのコメント・コミットメッセージも日本語（Conventional Commits、例 `feat: 〜を追加`）。
-- 技術の用語は無理に訳さない。業界で通る英語（またはカタカナ）を使う: ingest・reindex・embedding・rerank・hybrid search・Contextual Retrieval（contextualization）・インデックス・agent graph・node・eval set・judge（LLM-as-a-judge）・speculative decoding。評価の指標は Recall@K・nDCG・MRR・Citation Recall / Precision・Key-fact Recall・Faithfulness・Abstention rate などの名前で書く（「題集」「入庫」「埋め込み」「並べ替え」「文脈付与」「再索引」「回答の流れ」「評価者」「引用再現率」「事実網羅」「忠実度」は使わない）。業務の言葉（ERP の入庫・入荷など）は訳語ではないのでそのまま。技術者が見る面（「詳細」・管理画面・解析の確認）では、定まった名前をそのまま使う（`ToolMessage`・`tool_choice`・`finish_reason`・SQL・JSON-RPC・RTT・キャッシュ・dense / sparse・hash）。中国語の言い方を日本語に持ち込まない（節点→ノード、部分グラフ→サブグラフ、原件→原本、分块→チャンク化、画面の「頁」→ページ）。
+- 技術の用語は無理に訳さない。業界で通る英語（またはカタカナ）を使う: ingest・reindex・embedding・rerank・hybrid search・Contextual Retrieval（contextualization）・インデックス・agent graph・node・eval set・judge（LLM-as-a-judge）・speculative decoding。評価の指標は Recall@K・nDCG・MRR・Citation Recall / Precision・Key-fact Recall・Faithfulness・Abstention rate などの名前で書く（「題集」「入庫」「埋め込み」「並べ替え」「文脈付与」「再索引」「回答の流れ」「評価者」「引用再現率」「事実網羅」「忠実度」は使わない）。業務の言葉（ERP の入庫・入荷など）は訳語ではないのでそのまま。技術者が見る面（「詳細」・管理画面・解析の確認）では、定まった名前をそのまま使う（`ToolMessage`・`tool_choice`・`finish_reason`・SQL・JSON-RPC・RTT・キャッシュ・dense / sparse・hash）。中国語の言い方を日本語に持ち込まない（字体→フォント、体検→チェック、身元→利用者情報、口（接口）→エンドポイント、節点→ノード、部分グラフ→サブグラフ、原件→原本、分块→チャンク化、画面の「頁」→ページ）。画面の文言は、日本の業務ソフトで普通に見る言い方にする（待つ上限→タイムアウト、質問文との近さ→類似度、回答のときの値→回答時の値。「の」を重ねない）。
 - 文言の置き場: UI は日本語だけなので、すべてを辞書（`web/src/i18n/locales/ja/`）に移す必要は無い。辞書に置くのは、2 つ以上の場所で使う文言と、すでに `useT()` を使っている部品（会話・出典・サイドバー・アップロード・トースト）の文言。1 つの画面だけの文言（管理画面・ライブラリ・解析の確認など）は部品に直接書いてよい。1 つの部品の中で両方を混ぜない。
 - 検索と回答は日本語に最適化するが、英語の文書・質問、言語をまたぐ検索も動くこと（`specs/019`）。
 

@@ -18,7 +18,8 @@ log = get_logger("arag.office")
 SHEETS = frozenset({"xlsx", "xls", "ods"})
 OFFICE = SHEETS | {"docx", "doc", "rtf", "odt", "pptx", "ppt", "odp"}
 
-# 変換のしかた（字体・シートの扱いなど）を変えたら番号を上げる。前のものは使われなくなり、文書と一緒に消える
+# 変換のしかた（フォント・シートの扱いなど）を変えたら番号を上げる。
+# 前のものは使われなくなり、文書と一緒に消える
 PREVIEW_NAME = "preview.v1.pdf"
 
 

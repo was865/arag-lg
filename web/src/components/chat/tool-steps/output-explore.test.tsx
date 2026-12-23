@@ -41,7 +41,7 @@ describe("深く調べるの道具の表示（specs/039 R16）", () => {
       />,
     );
     expect(html).toContain("[3][4]");
-    expect(html).toContain("子のツールの回数");
+    expect(html).toContain("サブエージェントのツール呼び出し回数");
     expect(html).toContain("37 個[3]");
   });
 

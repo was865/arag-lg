@@ -35,7 +35,7 @@ export const library = {
   toTrash: "ごみ箱へ移動",
   pickDoc: "「{filename}」を選ぶ",
   chunkCountSep: "{sep}{chunk_count} チャンク",
-  parseWarningsHint: "解析の体検で警告が出ました。文書の「解析の確認」で確かめられます",
+  parseWarningsHint: "解析の自動チェックで警告が出ました。文書の「解析の確認」で確認できます",
   retry: "再実行",
   openOriginal: "原本を開く",
   moveTo: "移動…",

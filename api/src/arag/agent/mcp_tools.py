@@ -341,7 +341,7 @@ async def invoke(
             }[kind],
             f"「{label}」の {spec.name} が失敗した（{e}）",
             duration_ms=round((time.perf_counter() - t0) * 1000),
-            # system は画面の「見られなかったもの」に出す名前（specs/039 R30）
+            # system は画面の「確認できなかったもの」に出す名前（specs/039 R30）
             input={"server": server, "system": label, "tool": spec.name, "args": args, "timeout_sec": limit},
             output={"error": f"{type(e).__name__}: {e}"},
         )

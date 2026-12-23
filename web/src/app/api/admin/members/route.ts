@@ -59,9 +59,9 @@ export async function POST(request: Request): Promise<Response> {
   const name = body?.name?.trim() ?? "";
   const role = body?.role ?? "member";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    return apiError(422, "invalid_email", "メールアドレスの形が正しくありません");
+    return apiError(422, "invalid_email", "メールアドレスの形式が正しくありません");
   }
-  if (!name || name.length > 100) return apiError(422, "invalid_name", "名前を 1〜100 文字で入れてください");
+  if (!name || name.length > 100) return apiError(422, "invalid_name", "名前を 1〜100 文字で入力してください");
   const denied = memberActionError({ id: session.user.id, role: session.user.role }, null, { kind: "invite", role });
   if (denied) return apiError(403, "forbidden", denied);
 
