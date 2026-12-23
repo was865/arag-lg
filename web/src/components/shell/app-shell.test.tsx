@@ -1,10 +1,10 @@
-// AppShell 节点层测试：遍历 React 元素树，验证插槽渲染与受控布局属性。
-// 不依赖 @testing-library/react，与 agent-sidebar.test.tsx 保持一致风格。
+// AppShell のテスト: React の要素ツリーをたどり、差し込んだ要素の描画と、props が属性に反映されることを確かめる。
+// @testing-library/react は使わない（lib/test/element-tree.ts と同じ方式）。
 import { describe, it, expect, vi } from "vitest";
 import * as React from "react";
 import { AppShell } from "@/components/shell/app-shell";
 
-// 广度优先遍历，收集满足 predicate 的元素（不展开含 hook 的子组件）。
+// 幅優先でたどり、predicate を満たす要素を集める（hook を使う子の部品は展開しない）。
 function collectElements(
   node: React.ReactNode,
   predicate: (el: React.ReactElement) => boolean,

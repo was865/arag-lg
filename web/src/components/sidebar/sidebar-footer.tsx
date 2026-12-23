@@ -1,8 +1,8 @@
 "use client";
 
-// SidebarUserFooter：侧栏底部用户身份栏 + 弹出用户菜单（chat 与 agent 共用）。
-// 纯展示层：用户头像/名字/组织 + 点击弹出浮层菜单（邮箱 / 管理控制台 / 设置 / 主题 / 帮助 / 退出）。
-// 回调可选——未传入的菜单项不渲染（agent 精简版只用 主题切换 / 退出，+ 有权限时管理控制台）。
+// SidebarUserFooter: サイドバー下部の利用者の欄と、押すと開く利用者メニュー。
+// 表示だけを受け持つ: 頭文字・名前・組織と、メニュー（メール / 管理コンソール / 設定 / テーマ / 稼働日カレンダー / ヘルプ / ログアウト）。
+// テーマ以外のコールバックは任意で、渡されなかった項目はメニューに出さない。
 
 import { Icon } from "@/components/icons";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -13,25 +13,25 @@ import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import type { AppUser } from "@/lib/types";
 
 export interface SidebarUserFooterProps {
-  /** 当前登录用户（头像缩写 / 名字 / 组织 / 邮箱）。 */
+  /** ログイン中の利用者（頭文字 / 名前 / 組織 / メール）。 */
   user: AppUser;
-  /** 当前是否深色模式（主题项图标/文案）。 */
+  /** ダークテーマか（テーマの項目のアイコンと文言に使う）。 */
   dark: boolean;
-  /** 主题切换回调。 */
+  /** テーマを切り替える。 */
   onToggleTheme: () => void;
-  /** 退出登录回调。 */
+  /** ログアウトする。未指定なら項目を出さない。 */
   onSignOut?: () => void;
-  /** 打开设置；未传则不渲染设置项（agent 当前无设置弹窗）。 */
+  /** 設定を開く。未指定なら項目を出さない。 */
   onOpenSettings?: () => void;
-  /** 打开管理控制台；仅 org admin / 部门管理者传入。 */
+  /** 管理コンソールを開く。org admin のときだけ渡される。 */
   onOpenAdmin?: () => void;
-  /** 打开只读工作日历；未传则不渲染该项。 */
+  /** 稼働日カレンダー（閲覧のみ）を開く。未指定なら項目を出さない。 */
   onOpenWorkCalendar?: () => void;
-  /** 打开帮助；未传则不渲染帮助项（agent 当前无帮助面板）。 */
+  /** ヘルプを開く。未指定なら項目を出さない。 */
   onOpenHelp?: () => void;
 }
 
-/** 侧栏底部用户栏：头像 + 名字 + 组织，点击弹出用户菜单（共通 Menu）。 */
+/** サイドバー下部の利用者の欄: 頭文字 + 名前 + 組織。押すと利用者メニュー（共通の Menu）を開く。 */
 export function SidebarUserFooter({
   user,
   dark,

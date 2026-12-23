@@ -266,7 +266,7 @@ const glyphs = {
       <path d="M8 4v4l3 2" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
     </>
   ),
-  // 日历：本体の枠 + ヘッダ帯 + 上部の綴じタブ 2 本（クラシックな月历アイコン）。
+  // カレンダー: 本体の枠 + ヘッダーの帯 + 上部の綴じ具 2 本。
   calendar: (
     <>
       <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
@@ -274,7 +274,7 @@ const glyphs = {
       <path d="M5.5 2.3v2M10.5 2.3v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </>
   ),
-  // 排产：ガント風にずらした 3 本のバー（生産計画＝時系列に並べたロットのタイムライン）。
+  // ガントチャート: 左右にずらした 3 本のバー。
   gantt: (
     <>
       <path d="M3 4.5h6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />

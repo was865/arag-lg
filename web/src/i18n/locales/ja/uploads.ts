@@ -12,7 +12,7 @@ export const uploads = {
   queued: "待機中…",
   chunkSuffix: "{n}チャンク",
   readyDetail: "{type} · {size} · {n} 件のチャンクをインデックス",
-  // 能力パッケージ添付（ブラウザ内解析・KB 非投入）の就緒態：「索引チャンク」概念なし
+  // 件数（ページ・チャンク）が分からないときの準備完了（解析済みの内容を使い、ジョブを経ない場合）
   readyDetailPlain: "{type} · {size} · 準備完了",
   durationSuffix: "{n}秒",
   skippedStatus: "未対応の形式のためスキップ",

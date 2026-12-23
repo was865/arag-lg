@@ -1,8 +1,8 @@
 "use client";
 
-// SidebarRail：折叠态 48px 图标栏の外壳（chat 与 agent 共用）。
-// 上部に「展开 >」「新建 +」を固定し、その下に页面専属图标を children で差し込む
-//（chat=知识库/回收站、agent=能力パッケージ图标リスト）。桌面端折叠时にのみ描画される。
+// SidebarRail: サイドバーを折りたたんだときの、幅 48px のアイコンの列。
+// 上に「開く」「新規作成」を固定し、その下に画面ごとのアイコン（ライブラリ・ごみ箱）を children で差し込む。
+// 広い画面で折りたたんだときだけ見える。
 
 import type { ReactNode } from "react";
 
@@ -10,19 +10,19 @@ import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export interface SidebarRailProps {
-  /** 展开ボタン回调（折叠解除）。 */
+  /** 開くボタンを押したとき（折りたたみを解く）。 */
   onExpand: () => void;
-  /** 新建ボタン回调。 */
+  /** 新規作成ボタンを押したとき。 */
   onNew: () => void;
-  /** 展开ボタンの aria-label/title。 */
+  /** 開くボタンの aria-label・title。 */
   expandLabel: string;
-  /** 新建ボタンの aria-label/title。 */
+  /** 新規作成ボタンの aria-label・title。 */
   newLabel: string;
-  /** 页面専属图标（SidebarRailButton 推奨）。 */
+  /** 画面ごとのアイコン（SidebarRailButton を使う）。 */
   children?: ReactNode;
 }
 
-/** 折叠态 icon rail（桌面 ≥769px）。移动端は抽屉が闭じるため非描画。 */
+/** 折りたたんだときのアイコンの列（769px 以上）。狭い画面では引き出しごと閉じるので出さない。 */
 export function SidebarRail({ onExpand, onNew, expandLabel, newLabel, children }: SidebarRailProps) {
   return (
     <div className="absolute inset-y-0 left-0 z-[1] flex w-[48px] animate-fade-in flex-col items-center gap-2 py-3 motion-reduce:animate-none max-tablet:hidden">
@@ -37,13 +37,13 @@ export interface SidebarRailButtonProps {
   icon: IconName;
   label: string;
   onClick: () => void;
-  /** 选中态（accent 高亮）。 */
+  /** 選択中か（accent の色で示す）。 */
   active?: boolean;
-  /** 強調表示（rest 時 text-fg）。primary なアクション（新建）用。 */
+  /** 強調するか（ふだんから text-fg）。主な操作（新規作成）に使う。 */
   emphasis?: boolean;
 }
 
-/** rail 内の统一スタイル icon 按钮。 */
+/** アイコンの列で共通に使うボタン。 */
 export function SidebarRailButton({ icon, label, onClick, active = false, emphasis = false }: SidebarRailButtonProps) {
   return (
     <button
