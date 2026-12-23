@@ -30,6 +30,12 @@ describe("本文の数字の印（specs/054 R7・R8）", () => {
     expect(html).not.toContain("<button data-number");
   });
 
+  it("計算ツールで出した数字にも、式の付いた印を付ける（R10）", () => {
+    const calc = numberCheckOf([step({ matched: 0, unverified: [], derived: [{ value: "17664000", op: "calc", from: ["1280000 * 15 * 0.92"] }] }, 1)]);
+    const html = r(<AnswerMarkdown text="合計は **17,664,000円** です" onCite={() => {}} citationStyle="numbered" streaming={false} numbers={calc} />);
+    expect(html).toMatch(/data-number="17664000"[^>]*title="17,664,000 = 1,280,000 × 15 × 0.92"/);
+  });
+
   it("コード・リンクの中と、生成中の回答には付けない", () => {
     expect(md("`17,800` と [17,800](https://x.test)")).not.toContain("data-number");
     expect(md("単価は 17,800 円", true)).not.toContain("data-number");

@@ -1,6 +1,7 @@
 # 054 — 設計
 
 - 照合: `api/src/arag/agent/domain/numbers.py`。`check_numbers` が `NumberCheck(matched, missing, derived)` を返す。導出は、和・差（`_derive`）→ 積（`_product`）の順に試し、増えなくなるまで繰り返す。
+- 計算ツールの結果（`式 = 値`）は、ほかの照合先と分けて `check_numbers` の `calculations` に渡す。照合先に在る・無いの判断にはこれまでどおり両方を使い、計算の結果にだけ在る数に式を付ける（R10）。
 - 百分率は回答の文から読み、数が資料に在るものだけを使う。`from` には `8%`・`(100% − 8%)` と書く（画面は `×` でつなぐだけ）。
 - 記録: `middleware.py` の `record_number_check`（`input.checked`・`output.matched`・`output.unverified`・`output.derived`）。ステップの形は変えず、`matched` を足すだけなので、DB・API の型は変わらない。
 - 画面: `web/src/lib/chat/number-check.ts`（記録の読み取り・式・文の中の数字を探す）、`web/src/components/chat/remark-numbers.ts`（本文の数字を `<data value>` に包む）、`number-mark.tsx`（印と、押したときの小さな面）。

@@ -222,6 +222,7 @@ export const chat = {
   aggMin: "最小",
   numberMissing: "資料に見当たらない数字",
   numberDerived: "資料の数字から計算",
+  numberCalculated: "計算ツールの結果",
   unverifiedNumbersCount: "資料で確かめられなかった数字（{n} 件）",
   unverifiedNumbersMore: "ほか {n} 個",
   unverifiedNumbersHint: "元の資料で確かめてください。",

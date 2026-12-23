@@ -146,3 +146,34 @@ def test_checked_counts_only_what_was_compared() -> None:
     answer = "HP-300 は 3 種類。13:51 時点で 1,280,000 円、12 台でも 1,280,000 円。送料 777 円"
     res = check_numbers(answer, PRICE)
     assert (res.matched, res.missing, res.checked) == (2, ["777"], 3)
+
+
+def test_calculator_result_keeps_its_expression() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    # 計算ツールの結果にだけ在る数は、資料に在った数と分けて、式を残す（specs/054 R10）
+    calcs = ["1280000 * 15 * 0.92 = 17664000", "計算できませんでした: 式を読めませんでした"]
+    res = check_numbers("15 台で 17,664,000 円（単価 1,280,000 円）[1]", [*PRICE, "15 台"], calcs)
+    assert res.missing == []
+    assert res.derived == [{"value": "17664000", "op": "calc", "from": ["1280000 * 15 * 0.92"]}]
+    assert (res.matched, res.checked) == (2, 3)
+
+
+def test_calculator_result_also_in_sources_is_a_match() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    # 資料にも在る数・計算していない式・負の結果（符号が式と合わない）は、これまでどおり「在った」とする
+    calcs = ["640000 * 2 = 1280000", "4500 = 4500", "33 - 45 = -12"]
+    res = check_numbers("1,280,000 円、4,500 円、12 個の不足", ["標準価格 1,280,000 円"], calcs)
+    assert (res.matched, res.missing, res.derived) == (3, [], [])
+
+
+def test_calculator_result_used_by_another_calculation_keeps_its_expression() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    calcs = ["1280000 * 0.92 = 1177600", "1177600 * 15 = 17664000"]
+    res = check_numbers("1 台 1,177,600 円、15 台で 17,664,000 円", [*PRICE, "15 台"], calcs)
+    assert [(d["value"], d["from"]) for d in res.derived] == [
+        ("1177600", ["1280000 * 0.92"]),
+        ("17664000", ["1177600 * 15"]),
+    ]

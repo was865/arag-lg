@@ -44,7 +44,7 @@ export function NumberMark({ value, children }: { value: string; children: React
         {derived ? (
           <>
             <div className="nums text-body font-semibold text-fg">{formula(derived)}</div>
-            <div className="mt-0.5 text-caption text-muted">{t.chat.numberDerived}</div>
+            <div className="mt-0.5 text-caption text-muted">{derived.op === "calc" ? t.chat.numberCalculated : t.chat.numberDerived}</div>
           </>
         ) : (
           <>

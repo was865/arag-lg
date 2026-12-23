@@ -772,7 +772,7 @@ def record_number_check(
     res = draft_of(ctx, turn, answer, extra).numbers
     took = elapsed_ms(t0)
     missing = res.missing
-    # 回答の数字から計算で確かめた数字も、黙って通さず記録に残す（R24・specs/054 R1）
+    # 計算で確かめた数字も、黙って通さず記録に残す（R24・specs/054 R1・R10）
     derived = "・".join(d["value"] for d in res.derived[:8])
     record_system(
         emit,
@@ -785,7 +785,7 @@ def record_number_check(
             else "照合する数字は無い（1 桁の数・番号・時刻だけ）"
             if not res.checked
             else f"回答の数字 {res.checked} 個を資料・計算結果と照合した（すべて確認"
-            + (f"。{derived} は回答の数字から計算で確かめた）" if derived else "）")
+            + (f"。{derived} は計算で確かめた）" if derived else "）")
         ),
         duration_ms=took,
         input={"checked": res.checked},

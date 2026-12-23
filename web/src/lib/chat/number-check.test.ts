@@ -53,4 +53,13 @@ describe("formula", () => {
     expect(formula({ value: "1177600", op: "product", from: ["1280000", "(100% − 8%)"] })).toBe("1,177,600 = 1,280,000 × (100% − 8%)");
     expect(formula({ value: "0.92", op: "product", from: ["(100% − 8%)"] })).toBe("0.92 = 100% − 8%");
   });
+
+  it("計算ツールの式は、読みやすい記号と桁にする（R10）", () => {
+    const calc = (value: string, expr: string) => formula({ value, op: "calc", from: [expr] });
+    expect(calc("17664000", "1280000 * 15 * 0.92")).toBe("17,664,000 = 1,280,000 × 15 × 0.92");
+    expect(calc("26.25", "(1200-950)/950*100")).toBe("26.25 = (1,200 − 950) ÷ 950 × 100");
+    expect(calc("5000", "round(avg(4000, 6000), 1)")).toBe("5,000 = round(avg(4,000, 6,000), 1)");
+    expect(calc("1200", "1,280 + -80")).toBe("1,200 = 1,280 + -80");
+    expect(calc("1024", "2**10")).toBe("1,024 = 2^10");
+  });
 });

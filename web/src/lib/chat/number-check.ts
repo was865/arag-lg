@@ -1,7 +1,8 @@
 /** 回答の数字の照合の記録（system / number_check）を、画面で見せる形にする（specs/054）。 */
 import type { ToolCall } from "@/lib/types";
 
-/** 計算で確かめた数字と、その導き方。from は資料にある数か、「8%」「(100% − 8%)」 */
+/** 計算で確かめた数字と、その導き方。from は資料にある数か、「8%」「(100% − 8%)」。
+ * op が calc のときは、計算ツールに渡した式 1 つ（specs/054 R10） */
 export interface Derived {
   value: string;
   op: string;
@@ -68,8 +69,19 @@ const grouped = (v: string): string => (/^\d+(\.\d+)?$/.test(v) ? v.replace(/^\d
 
 const SIGN: Record<string, string> = { sum: " + ", diff: " − ", product: " × " };
 
+/** 計算ツールに渡した式を、読みやすい記号と桁にする（「1280000 * 0.92」→「1,280,000 × 0.92」）。符号の - はそのまま */
+const readable = (expr: string): string =>
+  expr
+    .replace(/(?<![\d.,A-Za-z])\d{4,}(?:\.\d+)?(?![\dA-Za-z])/g, grouped)
+    .replace(/\s*\*\*\s*/g, "^")
+    .replace(/\s*\*\s*/g, " × ")
+    .replace(/\s*\/\s*/g, " ÷ ")
+    .replace(/(?<=[\d)])\s*-\s*/g, " − ")
+    .replace(/(?<=[\d)])\s*\+\s*/g, " + ");
+
 /** 「210,000 = 1,490,000 − 1,280,000」 */
 export function formula(d: Derived): string {
+  if (d.op === "calc") return `${grouped(String(d.value))} = ${readable(String(d.from[0] ?? ""))}`;
   const parts = d.from.map((x) => grouped(String(x)));
   const right = parts.length === 1 ? parts[0].replace(/^\((.*)\)$/, "$1") : parts.join(SIGN[d.op] ?? " + ");
   return `${grouped(String(d.value))} = ${right}`;

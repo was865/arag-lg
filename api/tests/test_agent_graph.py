@@ -588,6 +588,22 @@ async def test_sum_from_breakdown_is_not_sent_back_and_is_recorded() -> None:
     assert "計算で確かめた" in check["summary"]
 
 
+async def test_calculator_result_is_recorded_with_its_expression() -> None:
+    """計算ツールで出した数字は、式と一緒に number_check の derived に残す（specs/054 R10）。"""
+    model = FakeToolModel(
+        messages=script(
+            tool_call("calculate", expression="1280000 * 15 * 0.92"),
+            AIMessage(content="合計は 17,664,000 円です[1]。"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("| HP-300 | 1280000 | 10 台以上は 8% 引き |"))
+    _, custom = await run(agent, c, "HP-300 を 15 台で？")
+    out = system_steps(custom)["number_check"]["output"]
+    assert out["derived"] == [{"value": "17664000", "op": "calc", "from": ["1280000 * 15 * 0.92"]}]
+    assert (out["matched"], out["unverified"]) == (0, [])
+
+
 # ── 空の生成（026 T25、hm58: 思考の記号だけを max_tokens まで出して本文が空） ──
 
 

@@ -93,9 +93,9 @@ def numbers_in(text: str, *, kanji: bool = False) -> set[str]:
 
 @dataclass(slots=True)
 class NumberCheck:
-    """数字の照合の結果。matched は資料・計算結果にそのまま在った数字の数、
+    """数字の照合の結果。matched は資料にそのまま在った数字の数、
     missing は未確認の数字（回答に出た順、元の書き方）、
-    derived は回答の中の数字から計算で確かめた数字（導けた順。記録に残す）。"""
+    derived は計算で確かめた数字（計算ツールの結果と、回答の中の数字から導けたもの。記録に残す）。"""
 
     matched: int = 0
     missing: list[str] = field(default_factory=list)
@@ -165,16 +165,33 @@ def _product(value: str, materials: list[str], rates: list[tuple[str, Decimal]])
     return None
 
 
-def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
+def _calculated(calculations: list[str]) -> dict[str, str]:
+    """計算ツールの結果（「式 = 値」）から、値 → 式。計算していない式と負の結果は除く（specs/054 R10）。"""
+    out: dict[str, str] = {}
+    for text in calculations:
+        expr, eq, value = text.rpartition(" = ")
+        c = _canon(value.strip()) if eq else None
+        # 回答には符号なしで書くので、負の値は式と符号が合わない
+        if c is None or c.startswith("-") or _canon(expr.strip()) is not None:
+            continue
+        out.setdefault(c, expr.strip())
+    return out
+
+
+def check_numbers(answer: str, sources: list[str], calculations: list[str] | None = None) -> NumberCheck:
     """回答の数字を照合先と突き合わせる。
 
     引用記号と行頭の箇条書き番号は数えない。1 桁の整数は、個数など文章上の数が多いので数えない。
     照合先に無い数字でも、回答に出て照合先にある数字の和・差（1 桁の整数は除く。R24。
     「30・25・80 分で合計 135 分」）か、積・百分率（specs/054 R1。「1,280,000 円の 8% 引き」）で
     ちょうど出せれば、未確認にせず derived に記録する。導けた数字は、次の数字の材料にする。
+    calculations（計算ツールの結果）も照合先に入れ、そこにだけ在る数字は式を derived に残す（specs/054 R10）。
     """
     known: set[str] = set()
     for src in sources:
+        known |= numbers_in(src, kanji=True)
+    calculated = {v: e for v, e in _calculated(calculations or []).items() if v not in known}
+    for src in calculations or []:
         known |= numbers_in(src, kanji=True)
     body = strip_codes(_LIST_HEAD.sub("", _MARK.sub("", unicodedata.normalize("NFKC", answer))))
     expanded = _expand_units(body)
@@ -200,7 +217,10 @@ def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
             continue
         if c in known or c in covered:
             materials.append(c)
-            out.matched += c in known
+            if c in calculated:
+                out.derived.append({"value": c, "op": "calc", "from": [calculated[c]]})
+            else:
+                out.matched += c in known
             continue
         unknown.append((m.group(0), c))
     rates = _rates(body, known)

@@ -166,7 +166,10 @@ class Draft:
             ledger.append(c.text)
             if c.record:
                 ledger.append(f"{c.record.get('basis') or ''} {c.record.get('fetched_at') or ''}")
-        return check_numbers(self.answer, [*self.materials, *ledger, *self.number_sources])
+        # 計算ツールの結果は、資料と分けて渡す（式を記録に残す。specs/054 R10）
+        calcs = [r.text for r in self.results if r.ok and r.name == "calculate"]
+        materials = [m for m in self.materials if m not in calcs]
+        return check_numbers(self.answer, [*materials, *ledger, *self.number_sources], calcs)
 
 
 def counts_from_documents(registry: CitationRegistry, answer: str) -> bool:
