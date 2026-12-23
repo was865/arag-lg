@@ -47,7 +47,7 @@
 - R18. 引用の検証: 回答確定時に `[n]` を正規化（全角【1】［1］→ [1]、`[1,2]` → `[1][2]`）し、登録されていない番号は取り除く。番号は回答に最初に出た順に 1, 2, 3… と振り直し（検索した順の番号は読み手に見せない）、続けて並んだ同じ番号（`[1][1]`）はまとめる。回答に使われた箇所の出典だけを `citation_map` / `sources` に入れる（1 件も引用が無いときは出典も空。検索しただけの資料は並べない。2026-11-09 改訂）。
 - R19. 根拠検証（任意、既定 OFF）: `verify=true` のとき、回答を主張に分解して出典で裏付けられるかを安価モデルで判定し、裏付けの無い主張があれば 1 回だけ訂正して `answer.reset` + `answer.delta` で差し替える。
 - R20. 上限: モデル呼び出しは `max_steps`（5〜20、既定 12）回まで。上限に達したら、それまでの出典で回答をまとめる最終呼び出しを 1 回だけ行う。
-- R21. モデルの失敗（再試行後も失敗）は目録の代替モデルへ切り替えて続ける。代替も失敗したら `generation_failed`。
+- R21. モデルの失敗（再試行後も失敗）は目録の代替モデルへ切り替えて続ける。社内のモデルから外部のモデルへは切り替えない（2026-12-23、`specs/056`）。代替も失敗したら `generation_failed`。
 - R22. 長い会話は要約して文脈に収める（直近のターンは原文のまま）。
 - R23. 回答不能の理由を `no_answer_reason ∈ {no_sources, no_relevant_sources, step_budget_exhausted, tool_failed, generation_failed}` で保存する（回答できたら null）。回答本文が空なら理由ごとの日本語の説明文を返す。`no_relevant_sources` は資料を得たが引用の無い回答（引用必須のとき）で、モデル自身の説明文を残す。
 - R24. エージェント挙動設定 `agent_cfg`: `max_steps`, `parallel_tools`（1〜8）, `top_k`（1〜20、既定 6）, `candidate_k`（top_k〜50）, `max_retrieve_retries`, `grade_threshold`（0〜1）, `require_citations`（既定 true）, `admit_unknown`（既定 true）, `verify`（既定 false）。範囲外の値は丸める。

@@ -54,3 +54,27 @@ describe("モデルの読み込み（specs/041 R10）", () => {
     expect(html).toContain("qwen4-35b-a3b");
   });
 });
+
+describe("混雑の案内（specs/056 R8）", () => {
+  const crowded: ToolCall = {
+    id: "system-run-crowded",
+    name: "system",
+    label: "ほかの質問との重なり",
+    status: "done",
+    durationMs: 0,
+    input: { kind: "run_crowded" },
+    output: { others: 2 },
+    summary: "同じモデルでほかに 2 件の質問に回答中",
+  };
+  const view = (p: { running: boolean; answering?: boolean }) =>
+    r(<AgentActivity steps={[crowded]} variant="card" expandedMap={{}} onToggleStep={() => {}} {...p} />);
+
+  it("回答が流れ始めるまで、ほかの質問の数と時間がかかることを出す", () => {
+    expect(view({ running: true })).toContain("ほかに 2 件の質問に回答中のため、時間がかかることがあります");
+  });
+
+  it("回答が流れ始めた後と、済んだ回答には出さない", () => {
+    expect(view({ running: true, answering: true })).not.toContain("時間がかかることがあります");
+    expect(view({ running: false })).not.toContain("時間がかかることがあります");
+  });
+});

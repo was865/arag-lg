@@ -753,7 +753,7 @@ const chipSystems = (states: ("ok" | "slow" | "down")[]) =>
 function ComposerSample() {
   const [value, setValue] = useState("");
   const [deep, setDeep] = useState(false);
-  const model = { id: "qwen4-35b-a3b", label: "Qwen4 35B A3B", tag: "", desc: "" };
+  const model = { id: "qwen4-35b-a3b", label: "Qwen4 35B A3B", tags: [] };
   const scope = { id: "all", label: "すべて", iconName: "folders" as const, sources: [] };
   return (
     <div data-testid="composer-sample" className="max-w-[960px]">

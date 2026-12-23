@@ -37,4 +37,5 @@ export const feedback = {
 
   // workspace.tsx — model / settings
   modelSwitched: "{label} に切り替えました",
+  modelSwitchedExternal: "{label} に切り替えました。質問と検索した資料の内容を、外部のサービスに送信します",
 };

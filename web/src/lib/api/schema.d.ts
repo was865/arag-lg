@@ -2494,6 +2494,8 @@ export interface components {
         ModelOut: {
             /** Available */
             available: boolean;
+            /** Destination */
+            destination?: ("internal" | "external") | null;
             /** Id */
             id: string;
             /** Label */

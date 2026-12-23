@@ -250,6 +250,8 @@ export const chat = {
   systemQuerying: "問い合わせ中 {s} 秒",
   // モデルの読み込みを待っている秒（specs/041 R10）
   modelLoadWaiting: "待ち {s} 秒",
+  // 社内のモデルに質問が重なっているとき（specs/056 R8）
+  crowded: "ほかに {n} 件の質問に回答中のため、時間がかかることがあります",
   systemQueried: "{n} 行・{s} 秒",
   // 社内システムの呼び出しの中身（specs/036）
   // 技術の用語は訳さずにそのまま（問い合わせは種類が 1 つなら SQL・Odoo RPC。ToolMessage は LangChain の名前）
@@ -424,6 +426,7 @@ export const chat = {
     next: "続けた段階",
     steps_restored: "読み戻したステップ",
     waited_sec: "空きを待った秒数",
+    others: "ほかに回答中の質問",
     // モデルの読み込みと、応答のモデル名（specs/041 R9・R10）
     state_before: "読み込み前の状態",
     loaded_before: "読み込み済みだったモデル",

@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from arag.agent.adapters.redis_stream import read_events, request_cancel
@@ -319,6 +319,39 @@ async def test_failed_models_are_named_with_reasons(
         # 質問の整理・システムの最初の検索も記録に残る
         names = [st["name"] for st in msg.steps]
         assert names[:2] == ["understand", "search"] and names[-1] == "switch_model"
+
+
+@pytest.mark.parametrize("metered", [False, True])
+async def test_crowded_internal_model_is_recorded(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, metered: bool
+) -> None:
+    """社内のモデルで、同じモデルの質問がほかに実行中なら数を記録する（specs/056 R7）。"""
+    model = FakeToolModel(messages=script(AIMessage(content="こんにちは。")))
+    deps = make_deps(sessionmaker, redis, model)
+    deps.resolve_models = lambda _id: ResolvedModels(
+        id="qwen-busy", model=model, utility=idle_utility(), metered=metered
+    )
+    others = [await start(sessionmaker, f"先の質問 {i}", model_id="qwen-busy") for i in range(2)]
+    other_model = await start(sessionmaker, "別のモデルの質問", model_id="another")
+    _th, run = await start(sessionmaker, "MX-17 はどうする？", model_id="qwen-busy")
+    await execute_run(deps, run.id)
+    steps = [
+        e["step"]
+        for e in await events(redis, run.id)
+        if e["type"] == "step" and e["step"]["input"].get("kind") == "run_crowded"
+    ]
+    if metered:
+        assert steps == []
+    else:
+        assert [s["output"] for s in steps] == [{"others": 2}]
+        assert steps[0]["node"] == "understand"  # explore だと「深く調べる」のターンに見える
+        async with sessionmaker() as s:
+            msg = await s.get(Message, run.message_id)
+            assert msg is not None and "system-run-crowded" in [st["id"] for st in msg.steps]
+    # ほかのテストの reap・claim に影響しないよう、実行中のままの run を片づける
+    async with sessionmaker() as s, s.begin():
+        ids = [r.id for _t, r in [*others, other_model]]
+        await s.execute(update(Run).where(Run.id.in_(ids)).values(status="cancelled"))
 
 
 async def test_thinking_becomes_a_reasoning_step(

@@ -2863,6 +2863,21 @@
             "title": "Available",
             "type": "boolean"
           },
+          "destination": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
           "id": {
             "title": "Id",
             "type": "string"

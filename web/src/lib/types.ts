@@ -210,8 +210,10 @@ export interface Turn {
 export interface ModelOption {
   id: string;
   label: string;
-  tag: string;
-  desc: string;
+  /** 処理場所のほかに見せるタグ */
+  tags: string[];
+  /** 質問と資料を処理する場所（specs/056）。null・undefined は不明 */
+  destination?: "internal" | "external" | null;
   /** 回答生成に使えるか（API キー設定済み）。未判定（undefined）は選択可として扱う。 */
   available?: boolean;
 }

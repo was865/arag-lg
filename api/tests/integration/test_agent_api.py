@@ -100,6 +100,9 @@ async def test_models_lists_availability(api: httpx.AsyncClient) -> None:
         ("nokey", False),
         ("cloud", True),
     ]
+    # 処理場所（specs/056 R1）
+    dest = {m["id"]: m["destination"] for m in body["models"]}
+    assert dest["local"] == "internal" and dest["cloud"] == "external"
 
 
 async def test_thread_crud_and_isolation(api: httpx.AsyncClient) -> None:

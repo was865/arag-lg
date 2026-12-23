@@ -202,7 +202,7 @@ uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/
 | 変えたはずのエージェントの動きが変わらない | 本番の構成（`make up-prod`）で動いている。`make up` で開発構成に戻すか、`docker compose -f compose.yaml up -d --build --no-deps runner`。開発構成なら `docker compose logs runner` に `change detected` が出ているか見る |
 | 開発サーバから質問が送れない | 送信元を 3100 に限っている。3100 で確かめる |
 | Tailscale の URL でログイン・質問が 403 | その入口が `ARAG_EXTRA_ORIGINS` に無い。足して `docker compose up -d web` |
-| 回答がすぐ失敗する・モデルが切り替わる | 推論の入口（`:8090`）が落ちているか会話のモデルが載っていない（`make infer` で確かめる）、または外部 API の残高切れ（402）。「詳細」のモデル切り替えのステップに理由が出る |
+| 回答がすぐ失敗する・モデルが切り替わる | 推論の入口（`:8090`）が落ちているか会話のモデルが載っていない（`make infer` で確かめる）、または外部 API の残高切れ（402）。「詳細」のモデル切り替えのステップに理由が出る。社内のモデルが使えないとき、外部のモデルへは自動で切り替えない（`specs/056`）。使うときは入力欄でモデルを選び直す |
 | ingest が進まない | `worker` のログ、api の `/readyz`、docling-serve（5001）の `/health` を見る |
 | Office の「原本」が「いまは表示できません」になる | 変換の容器 `office` が止まっているか、時間切れ（55 秒）。`docker compose ps office`・`logs office`、api のログの `office_preview_*`。使わない構成では `.env` に `ARAG_OFFICE_URL=` と書く |
 | Office の「原本」のフォントや字形がおかしい | `office/fonts.conf` を直して `docker compose restart office`。すでに変換したものは残るので、`api/src/arag/kb/office.py` の `PREVIEW_NAME` の番号を上げる |

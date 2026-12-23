@@ -16,6 +16,7 @@ import { AttachmentTray } from "@/components/uploads/uploads";
 import { ACCEPTED_FILE_TYPES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { ModelOption, ScopeValue, StagedFile } from "@/lib/types";
+import { destinationView } from "@/lib/chat/destination";
 import { imageFromClipboard, QUERY_IMAGE_ACCEPT, type QueryImage } from "@/lib/query-image";
 import { useT } from "@/i18n/context";
 
@@ -140,17 +141,25 @@ export function Composer({
   // 検索範囲を絞っているか（既定の「すべて」なら、狭いときに文字を畳んでよい）
   const scoped = Boolean(scope?.kbId || scope?.documentIds?.length);
 
+  // 外部のモデルを選んでいる間は、質問と資料が外に出ることを印で示す（specs/056 R3）
+  const external = model.destination === "external" ? destinationView("external") : null;
+
   const modelButton = (
     <button
       type="button"
       onClick={hasInlineModelPicker ? undefined : onChangeModel}
       disabled={running}
-      title={model.label}
+      title={external ? `${model.label}（${external.hint}）` : model.label}
       className={cn(
         composerToolBtn,
         "min-w-[72px] shrink @max-[360px]/composer:min-w-[64px] data-[state=open]:bg-divider data-[state=open]:text-fg max-md:text-caption",
       )}
     >
+      {external && (
+        <span role="img" aria-label={external.label} className="inline-flex shrink-0 text-danger">
+          <Icon name="globe" size={13} />
+        </span>
+      )}
       <span className="min-w-0 truncate">{model.label}</span>
       <ComposerCaret />
     </button>

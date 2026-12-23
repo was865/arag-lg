@@ -20,7 +20,7 @@ from typing import Any, Protocol
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from redis.asyncio import Redis
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from arag.agent.adapters.redis_stream import EventSink, events_key, is_cancelled, redis_client
@@ -378,6 +378,8 @@ async def execute_run(
                 await _remember_start(deps, run_id, req, checkpoint_id)
             if ctx.mode == "deep":
                 await _record_deep_start(sink, turn, waited, ctx.budget)
+            if not models.metered:
+                await _record_crowded(deps, sink, turn, run_id, models.id)
             config = {
                 **base,
                 "max_concurrency": cfg.parallel_tools,
@@ -726,12 +728,46 @@ async def _record_deep_start(sink: EventSink, turn: _Turn, waited: float, budget
     )
 
 
+async def _record_crowded(
+    deps: RunnerDeps, sink: EventSink, turn: _Turn, run_id: uuid.UUID, model_id: str
+) -> None:
+    """社内のモデルで、同じモデルの質問がほかに実行中なら数を記録する（specs/056 R7）。
+
+    社内の推論は順に処理するので、重なると遅くなる。順番は推論サーバーの中で決まり、ここからは分からない。"""
+    async with deps.sessionmaker() as s:
+        others = await s.scalar(
+            select(func.count())
+            .select_from(Run)
+            .where(Run.status == "running", Run.model_id == model_id, Run.id != run_id)
+        )
+    if not others:
+        return
+    await _system_step(
+        sink,
+        turn,
+        "system-run-crowded",
+        "run_crowded",
+        "ほかの質問との重なり",
+        f"同じモデルでほかに {others} 件の質問に回答中",
+        {"others": others},
+        # explore にすると、画面が「深く調べる」のターンと見なす
+        node="understand",
+    )
+
+
 async def _system_step(
-    sink: EventSink, turn: _Turn, sid: str, kind: str, label: str, summary: str, out: dict[str, Any]
+    sink: EventSink,
+    turn: _Turn,
+    sid: str,
+    kind: str,
+    label: str,
+    summary: str,
+    out: dict[str, Any],
+    node: str = "explore",
 ) -> None:
     step = Step(
         id=sid, name="system", label=label, status="done", input={"kind": kind}, output=out, summary=summary
-    ).model_dump() | {"node": "explore"}
+    ).model_dump() | {"node": node}
     turn.steps[sid] = step
     await sink.emit({"type": "step", "step": step})
 

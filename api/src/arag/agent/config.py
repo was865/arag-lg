@@ -1,7 +1,7 @@
 """エージェント挙動設定とモデル目録（specs/005-agent R24・R28・R29）。"""
 
 from dataclasses import dataclass, field, fields, replace
-from typing import Any
+from typing import Any, Literal
 
 from langchain_core.language_models import BaseChatModel
 
@@ -87,6 +87,9 @@ class AgentCfg:
         return replace(self, **kw)
 
 
+Destination = Literal["internal", "external"]
+
+
 @dataclass(frozen=True, slots=True)
 class ModelSpec:
     id: str
@@ -104,6 +107,15 @@ class ModelSpec:
     def metered(self) -> bool:
         """使った分だけ費用が掛かるか（specs/039 R28）。tags に "local" が無ければ従量とみなす（安全側）。"""
         return "local" not in self.tags
+
+    @property
+    def destination(self) -> Destination | None:
+        """質問と資料を処理する場所（specs/056 R1）。タグも公開 API の印も無ければ None（断定しない）。"""
+        if "local" in self.tags:
+            return "internal"
+        if "cloud" in self.tags or not self.base_url:
+            return "external"
+        return None
 
     def build(self) -> BaseChatModel:
         return chat_model(self.model, base_url=self.base_url, kwargs=self.kwargs, api_key=self.api_key)
@@ -145,12 +157,22 @@ class ModelCatalog:
         raise ModelNotFound(f"モデル {model_id} は利用できません")
 
     def fallback(self, model_id: str) -> ModelSpec | None:
-        """代替モデル: 目録で次の利用可能なもの（末尾なら先頭へ戻る）。"""
+        """代替モデル: 目録で次の利用可能なもの（末尾なら先頭へ戻る）。
+
+        社内のモデルからは社内のモデルにだけ、処理場所の分からないモデルからは外部以外にだけ替える。
+        利用者が選んでいないのに、検索した資料を外部へ送らないため（specs/056 R5・R6）。
+        """
         ids = [m.id for m in self.models]
         if model_id not in ids:
             return None
         i = ids.index(model_id)
+        source = self.models[i].destination
         for m in self.models[i + 1 :] + self.models[:i]:
-            if m.available:
-                return m
+            if not m.available:
+                continue
+            if source == "internal" and m.destination != "internal":
+                continue
+            if source is None and m.destination == "external":
+                continue
+            return m
         return None

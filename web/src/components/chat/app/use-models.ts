@@ -6,11 +6,12 @@ import { useToast } from "@/components/feedback/toast-provider";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
 import { chatApi } from "@/lib/chat/api";
+import { extraTags } from "@/lib/chat/destination";
 import { MODEL_STORAGE_KEY } from "@/lib/constants";
 import type { ModelOption } from "@/lib/types";
 
-const LOADING_MODEL: ModelOption = { id: "", label: "読み込み中…", tag: "", desc: "", available: false };
-const NO_MODEL: ModelOption = { id: "", label: "モデル未設定", tag: "", desc: "", available: false };
+const LOADING_MODEL: ModelOption = { id: "", label: "読み込み中…", tags: [], available: false };
+const NO_MODEL: ModelOption = { id: "", label: "モデル未設定", tags: [], available: false };
 
 export function useModels() {
   const { t } = useT();
@@ -26,8 +27,8 @@ export function useModels() {
         const opts = m.models.map((x) => ({
           id: x.id,
           label: x.label,
-          tag: x.tags[0] ?? "",
-          desc: x.tags.join(" · "),
+          tags: extraTags(x.tags, x.destination),
+          destination: x.destination,
           available: x.available,
         }));
         setModels(opts);
@@ -52,7 +53,9 @@ export function useModels() {
     try {
       localStorage.setItem(MODEL_STORAGE_KEY, m.id);
     } catch {}
-    push(interpolate(t.feedback.modelSwitched, { label: m.label }), "success");
+    // 外部のモデルに替えたときは、何が送られるかも伝える（specs/056 R4）
+    const message = m.destination === "external" ? t.feedback.modelSwitchedExternal : t.feedback.modelSwitched;
+    push(interpolate(message, { label: m.label }), "success");
   };
 
   // 一覧が届く前は model_id が決まっていない。そのまま送るとサーバーの既定（目録の先頭）で答えてしまい、

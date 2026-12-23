@@ -99,6 +99,9 @@ export function AgentActivity({
     </span>
   );
 
+  // 社内のモデルに質問が重なっているとき、待っている理由を回答が流れ始めるまで出す（specs/056 R8）
+  const others = running && !answering ? crowdedBy(steps) : 0;
+
   // 検索の過程（specs/025 R45）: 「何件探し、何件引用したか」と文書名を見せ、段階の明細は「詳細」に畳む
   return (
     <div className="flex flex-col gap-2">
@@ -168,6 +171,12 @@ export function AgentActivity({
           </span>
         </span>
       </button>
+      {others > 0 && (
+        <p className="flex items-center gap-1.5 text-caption text-muted">
+          <Icon name="clock" size={12} />
+          {interpolate(t.chat.crowded, { n: String(others) })}
+        </p>
+      )}
       {showFiles && (
         <div className="flex flex-wrap gap-1.5">
           {story.files.slice(0, SHOWN).map((f, i) => {
@@ -230,6 +239,13 @@ export function AgentActivity({
       )}
     </div>
   );
+}
+
+/** 回答を始めたときに、同じモデルで回答中だったほかの質問の数（記録が無ければ 0）。 */
+function crowdedBy(steps: ToolCall[]): number {
+  const step = steps.find((s) => s.name === "system" && s.input?.kind === "run_crowded");
+  const n = (step?.output as { others?: unknown } | null | undefined)?.others;
+  return typeof n === "number" ? n : 0;
 }
 
 /** 待ち時間を数えて見せる実行中のステップ: 社内システムの問い合わせと、モデルの読み込み（specs/041 R10）。 */

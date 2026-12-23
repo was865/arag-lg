@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from arag.agent.adapters.redis_stream import EventSink, read_events, request_cancel, stream_exists
 from arag.agent.catalog import load_catalog
-from arag.agent.config import ModelCatalog, ModelNotFound, ModelSpec
+from arag.agent.config import Destination, ModelCatalog, ModelNotFound, ModelSpec
 from arag.agent.context import DeepBudget
 from arag.agent.events import CitationRef, SourceView
 from arag.agent.query_image import ImageRejected, decode_query_image, image_key
@@ -66,6 +66,8 @@ class ModelOut(BaseModel):
     label: str
     tags: list[str]
     available: bool
+    # 質問と資料を処理する場所。internal: 社内・external: 外部のサービス・null: 不明（specs/056 R1）
+    destination: Destination | None = None
 
 
 class ModelsOut(BaseModel):
@@ -84,7 +86,14 @@ async def list_models(request: Request, _p: CurrentPrincipal, s: Session) -> Mod
         default = None
     return ModelsOut(
         models=[
-            ModelOut(id=m.id, label=m.label, tags=list(m.tags), available=m.available) for m in cat.models
+            ModelOut(
+                id=m.id,
+                label=m.label,
+                tags=list(m.tags),
+                available=m.available,
+                destination=m.destination,
+            )
+            for m in cat.models
         ],
         default_id=default,
         image_input=bool(_settings(request).vlm_model),
