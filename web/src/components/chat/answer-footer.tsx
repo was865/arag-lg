@@ -12,6 +12,8 @@ import type { Turn } from "@/lib/types";
 import { ApiError } from "@/lib/chat/api";
 import { interpolate } from "@/i18n/interpolate";
 import { numberContext } from "@/lib/chat/number-context";
+import { canon } from "@/lib/chat/number-check";
+import { goToNumber } from "@/components/chat/number-mark";
 import { useT } from "@/i18n/context";
 import { FeedbackPopover } from "@/components/chat/feedback-popover";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -215,9 +217,20 @@ export function UnverifiedNumbersNotice({ numbers, answer = "" }: { numbers: str
           const c = numberContext(answer, n);
           return (
             <li key={n} className="text-fg-2">
-              {c?.before}
-              <mark className="bg-transparent font-semibold tabular-nums text-fg underline decoration-dotted underline-offset-2">{n}</mark>
-              {c?.after}
+              {c ? (
+                // 押すと本文のその数字まで送る（specs/054 R9）
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-[4px] border-0 bg-transparent p-0 text-left text-inherit outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+                  onClick={(e) => goToNumber(e.currentTarget, canon(n))}
+                >
+                  {c.before}
+                  <mark className="bg-transparent font-semibold tabular-nums text-fg underline decoration-danger decoration-wavy decoration-1 underline-offset-[3px]">{n}</mark>
+                  {c.after}
+                </button>
+              ) : (
+                <mark className="bg-transparent font-semibold tabular-nums text-fg">{n}</mark>
+              )}
             </li>
           );
         })}
@@ -227,13 +240,6 @@ export function UnverifiedNumbersNotice({ numbers, answer = "" }: { numbers: str
       </ul>
     </div>
   );
-}
-
-/** 数字の照合のステップ（system / number_check）から、見当たらなかった数字を取り出す。 */
-export function unverifiedNumbers(steps: { name: string; input: Record<string, unknown>; output: Record<string, unknown> | null }[]): string[] {
-  const check = steps.findLast((s) => s.name === "system" && s.input.kind === "number_check");
-  const list = check?.output?.unverified;
-  return Array.isArray(list) ? list.map(String) : [];
 }
 
 /** 生成に失敗したターン（理由とやり直し）。 */

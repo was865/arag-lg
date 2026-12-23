@@ -9,6 +9,7 @@ import { searchStory } from "@/lib/chat/evidence";
 import { CitedTitlesContext } from "@/components/chat/search-detail";
 import { ActivityGlyph, activityOf, type Activity } from "@/components/chat/activity-glyph";
 import { SYSTEM_META, getFileMeta } from "@/lib/file-types";
+import { numberCheckOf } from "@/lib/chat/number-check";
 import { interpolate } from "@/i18n/interpolate";
 import { useT } from "@/i18n/context";
 import { useTweaks } from "@/hooks/use-tweaks";
@@ -84,6 +85,8 @@ export function AgentActivity({
           : t.chat.storyThinking);
 
   const story = searchStory(visibleSteps, sources ?? []);
+  // 回答の数字の照合（specs/054 R6）。ステップを絞る前の記録から読む
+  const numbers = running ? null : numberCheckOf(steps);
   const systemTitles = new Set((sources ?? []).filter((s) => s.type === "system").map((s) => s.title));
   const SHOWN = 4;
   // 引用のある回答では、文書は根拠の列に出ている。札は探している間と、引用の無い回答だけに出す（specs/053 R11）
@@ -137,6 +140,20 @@ export function AgentActivity({
                 {t.chat.storyCitedNone}
               </span>
             )}
+            {numbers && numbers.missing.length > 0 ? (
+              <>
+                <span className="text-muted-2">›</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-danger">
+                  <Icon name="alert" size={12} />
+                  {interpolate(t.chat.storyNumbersMissing, { n: String(numbers.missing.length) })}
+                </span>
+              </>
+            ) : numbers?.checked ? (
+              <>
+                <span className="text-muted-2">›</span>
+                <span className="inline-flex items-center gap-1.5">{check}{interpolate(t.chat.storyNumbers, { n: String(numbers.checked) })}</span>
+              </>
+            ) : null}
           </>
         ) : (
           <span className="inline-flex items-center gap-1.5">{check}{t.chat.storyNoSearch}</span>

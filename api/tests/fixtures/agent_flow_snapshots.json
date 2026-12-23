@@ -319,17 +319,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -1285,17 +1286,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -2856,17 +2858,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -3851,6 +3854,7 @@
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": [
        "17,800"
       ]
@@ -4535,17 +4539,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -5116,17 +5121,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 4,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 4 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -6717,17 +6723,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -8637,17 +8644,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },
@@ -9418,17 +9426,18 @@
     "step": {
      "id": "system-number-check",
      "input": {
-      "checked": 1,
+      "checked": 0,
       "kind": "number_check"
      },
      "label": "数字の照合",
      "name": "system",
      "output": {
       "derived": [],
+      "matched": 0,
       "unverified": []
      },
      "status": "done",
-     "summary": "回答の数字 1 個を資料・計算結果と照合した（すべて確認）"
+     "summary": "照合する数字は無い（1 桁の数・番号・時刻だけ）"
     },
     "type": "step"
    },

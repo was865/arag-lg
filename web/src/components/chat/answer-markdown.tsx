@@ -15,7 +15,10 @@ import { remarkLead } from "@/components/chat/remark-lead";
 import { remarkStrong } from "@/components/chat/remark-strong";
 import { sealClass } from "@/components/ui/seal";
 import { linkEvidence, showEvidence } from "@/components/chat/evidence-link";
+import { remarkNumbers } from "@/components/chat/remark-numbers";
+import { NumberMark, NumbersContext } from "@/components/chat/number-mark";
 import { splitForFade } from "@/lib/chat/evidence";
+import type { NumberCheck } from "@/lib/chat/number-check";
 
 export interface AnswerMarkdownProps {
   text: string;
@@ -24,6 +27,8 @@ export interface AnswerMarkdownProps {
   citationStyle: CitationStyle;
   /** 生成中（届いた文字を淡く出す） */
   streaming?: boolean;
+  /** 数字の照合の結果。確定した回答の数字に印を付ける（specs/054） */
+  numbers?: NumberCheck | null;
   className?: string;
 }
 
@@ -190,6 +195,7 @@ function AnswerLink({ href, children, ...rest }: React.ComponentProps<"a">) {
 // 描画のたびに関数を作ると、印のボタンが毎回作り直される（原本の窓が付けた印とフォーカスが消える）ので、外に置く
 const COMPONENTS: Components = {
   a: ({ href, children, ...rest }) => <AnswerLink href={href} {...rest}>{children}</AnswerLink>,
+  data: ({ value, children }) => <NumberMark value={String(value)}>{children}</NumberMark>,
   img: ({ src, alt }) => <AnswerImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
 };
 
@@ -199,19 +205,22 @@ const COMPONENTS: Components = {
  * 引用番号 [N] はクリック可能なボタン、画像は自社アセットのみ描画する。
  * セキュリティ上、生 HTML は描画しない(rehype-raw 不使用)。
  */
-export function AnswerMarkdown({ text, onCite, citationStyle, streaming, className }: AnswerMarkdownProps) {
+export function AnswerMarkdown({ text, onCite, citationStyle, streaming, numbers, className }: AnswerMarkdownProps) {
   const cite = useMemo(() => ({ onCite, style: citationStyle }), [onCite, citationStyle]);
+  const check = !streaming && numbers && (numbers.missing.length > 0 || numbers.derived.size > 0) ? numbers : null;
   return (
     <CiteContext.Provider value={cite}>
+    <NumbersContext.Provider value={check}>
     <div className={cn(ANSWER_PROSE, className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkCitations, remarkLead, remarkBr]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkCitations, remarkLead, remarkBr, ...(check ? [[remarkNumbers, check] as [typeof remarkNumbers, NumberCheck]] : [])]}
         rehypePlugins={streaming ? [rehypeKatex, rehypeStreamFade] : [rehypeKatex]}
         components={COMPONENTS}
       >
         {text}
       </ReactMarkdown>
     </div>
+    </NumbersContext.Provider>
     </CiteContext.Provider>
   );
 }

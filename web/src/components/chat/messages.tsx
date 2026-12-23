@@ -10,6 +10,7 @@ import { AgentActivity } from "@/components/chat/agent-activity";
 import { DeepOffer, DeepProgressPanel } from "@/components/chat/deep";
 import { deepProgress, isDeepTurn } from "@/lib/chat/deep";
 import { EvidenceRail } from "@/components/chat/evidence-rail";
+import { numberCheckOf, type NumberCheck } from "@/lib/chat/number-check";
 import type { EvidenceRef } from "@/lib/chat/passage";
 import { evidenceList } from "@/lib/chat/evidence";
 import { AnswerFigures } from "@/components/chat/answer-figures";
@@ -23,7 +24,6 @@ import {
   canReport,
   UncitedNotice,
   UnverifiedNumbersNotice,
-  unverifiedNumbers,
 } from "@/components/chat/answer-footer";
 import { UserAttachments } from "@/components/uploads/uploads";
 import type { CitationStyle, StagedFile, Turn, TurnImage, ToolView } from "@/lib/types";
@@ -328,15 +328,18 @@ export function StreamingAnswer({
   streaming,
   onCite,
   citationStyle,
+  numbers,
 }: {
   text: string;
+  /** 数字の照合の結果（確定した回答だけ） */
+  numbers?: NumberCheck | null;
   streaming: boolean;
   onCite: (n: number, occ: number) => void;
   citationStyle: CitationStyle;
 }) {
   return (
     <div data-answer className="min-w-0 text-callout text-fg-2">
-      <AnswerMarkdown text={text} onCite={onCite} citationStyle={citationStyle} streaming={streaming} />
+      <AnswerMarkdown text={text} onCite={onCite} citationStyle={citationStyle} streaming={streaming} numbers={numbers} />
       {streaming && (
         <span className="ml-px inline-block h-4 w-2 animate-breathe rounded-[2px] bg-accent align-[-3px] motion-reduce:animate-none" />
       )}
@@ -421,6 +424,7 @@ export function Transcript({
         const prev = turns[idx - 1];
         const showSeparator = !!turn.createdAt &&
           (idx === 0 || !prev?.createdAt || !sameLocalDay(new Date(prev.createdAt), new Date(turn.createdAt)));
+        const numbers = numberCheckOf(turn.steps);
         const answered = turn.answer.length > 0 || turn.streaming;
         // 回答の後ろに続くもの（図・知らせ・操作・続けて聞く候補）
         const after = (
@@ -435,7 +439,7 @@ export function Transcript({
           {turn.status === "done" && (
             <TimeCompare answer={turn.answer} citationMap={turn.citationMap} sources={turn.sources} onCite={(n) => onCite(n, idx)} />
           )}
-          {turn.status === "done" && <UnverifiedNumbersNotice numbers={unverifiedNumbers(turn.steps)} answer={turn.answer} />}
+          {turn.status === "done" && <UnverifiedNumbersNotice numbers={numbers?.missing ?? []} answer={turn.answer} />}
           {turn.status === "error" && <ErrorNotice message={turn.error} onRetry={() => onRegenerate(idx)} report={report(turn, idx)} />}
           {/* 回答なし（資料が無い・上限など）も「問題を報告」から過程ごと届ける（specs/028 R12） */}
           {turn.status === "done" && turn.noAnswerReason && canReport(turn) && (
@@ -522,7 +526,7 @@ export function Transcript({
                         </div>
                       </div>
                     ) : (
-                      <StreamingAnswer text={turn.answer} streaming={turn.streaming} onCite={(n, occ) => onCite(n, idx, { n, occ })} citationStyle={citationStyle} />
+                      <StreamingAnswer text={turn.answer} streaming={turn.streaming} onCite={(n, occ) => onCite(n, idx, { n, occ })} citationStyle={citationStyle} numbers={turn.status === "done" ? numbers : null} />
                     )}
                     <EvidenceRail
                       items={evidenceList(turn.citationMap, turn.sources)}

@@ -25,6 +25,10 @@ _DIGIT = {c: i for i, c in enumerate("〇一二三四五六七八九")}
 # 多すぎると偶然の一致が増えるので救済しない
 DERIVE_MAX_MATERIALS = 12
 DERIVE_SUM_TERMS = (2, 6)
+# 積・百分率（specs/054 R1・R2）。小さい数は偶然に一致しやすいので 1,000 以上だけ
+PRODUCT_MAX_MATERIALS = 40
+PRODUCT_MIN = Decimal(1000)
+_PERCENT = re.compile(r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(?:%|パーセント)")
 
 
 # 番号（P-1043・PO-2026-0433・HP-300）と時刻（13:51）の中の数字は数えない（specs/045 R7）
@@ -87,17 +91,24 @@ def numbers_in(text: str, *, kanji: bool = False) -> set[str]:
     return out
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class NumberCheck:
-    """数字の照合の結果。missing は未確認の数字（回答に出た順、元の書き方）、
-    derived は回答の中の内訳から和・差で確かめた数字（記録に残す）。"""
+    """数字の照合の結果。matched は資料・計算結果にそのまま在った数字の数、
+    missing は未確認の数字（回答に出た順、元の書き方）、
+    derived は回答の中の数字から計算で確かめた数字（導けた順。記録に残す）。"""
 
+    matched: int = 0
     missing: list[str] = field(default_factory=list)
     derived: list[dict[str, Any]] = field(default_factory=list)
 
+    @property
+    def checked(self) -> int:
+        """照合した数字の数（重なり・1 桁の整数・番号・時刻を除く。specs/054 R4）。"""
+        return self.matched + len(self.missing) + len(self.derived)
+
 
 def _derive(value: str, materials: list[str]) -> dict[str, Any] | None:
-    """value が材料の 2〜6 個の和か、2 個の差としてちょうど出せるなら、その導き方。積・割合・平均は見ない。"""
+    """value が材料の 2〜6 個の和か、2 個の差としてちょうど出せるなら、その導き方。"""
     if len(materials) > DERIVE_MAX_MATERIALS:
         return None
     target = Decimal(value)
@@ -114,12 +125,53 @@ def _derive(value: str, materials: list[str]) -> dict[str, Any] | None:
     return None
 
 
+def _rates(body: str, known: set[str]) -> list[tuple[str, Decimal]]:
+    """資料に裏付けのある百分率（8%）と、その残り（100% − 8%）。書き方と、掛ける数。"""
+    out: dict[str, Decimal] = {}
+    for m in _PERCENT.finditer(body):
+        c = _canon(m.group(1))
+        if c is None or c not in known or not 0 < Decimal(c) < 100:
+            continue
+        out[f"{c}%"] = Decimal(c) / 100
+        out[f"(100% − {c}%)"] = 1 - Decimal(c) / 100
+    return list(out.items())
+
+
+def _product(value: str, materials: list[str], rates: list[tuple[str, Decimal]]) -> dict[str, Any] | None:
+    """value が材料 2 個の積か、材料 1〜2 個と百分率の積なら、その導き方（specs/054 R1）。"""
+
+    def found(*parts: str) -> dict[str, Any]:
+        return {"value": value, "op": "product", "from": list(parts)}
+
+    target = Decimal(value)
+    for label, rate in rates:
+        if rate == target:
+            return found(label)
+    if target < PRODUCT_MIN or len(materials) > PRODUCT_MAX_MATERIALS:
+        return None
+    # 大きい数を先に（「1,280,000 × 12」の順で読めるように）
+    nums = sorted(((m, v) for m in materials if (v := Decimal(m)) > 1), key=lambda x: -x[1])
+    pairs = [((a, b), va * vb) for (a, va), (b, vb) in combinations(nums, 2)]
+    for parts, v in pairs:
+        if v == target:
+            return found(*parts)
+    for label, rate in rates:
+        for m, v in nums:
+            if v * rate == target:
+                return found(m, label)
+        for parts, v in pairs:
+            if v * rate == target:
+                return found(*parts, label)
+    return None
+
+
 def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
     """回答の数字を照合先と突き合わせる。
 
     引用記号と行頭の箇条書き番号は数えない。1 桁の整数は、個数など文章上の数が多いので数えない。
-    照合先に無い数字でも、回答に出て照合先にある数字（1 桁の整数は除く）の和・差でちょうど出せれば
-    未確認にせず、derived に記録する（R24。「30・25・80 分で合計 135 分」）。
+    照合先に無い数字でも、回答に出て照合先にある数字の和・差（1 桁の整数は除く。R24。
+    「30・25・80 分で合計 135 分」）か、積・百分率（specs/054 R1。「1,280,000 円の 8% 引き」）で
+    ちょうど出せれば、未確認にせず derived に記録する。導けた数字は、次の数字の材料にする。
     """
     known: set[str] = set()
     for src in sources:
@@ -132,8 +184,10 @@ def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
         whole = _expand_units(m.group(0)).split()[-1]
         if _canon(whole) in known:
             covered |= {c for t in _NUM.finditer(m.group(0)) if (c := _canon(t.group(0)))}
+    out = NumberCheck()
     unknown: list[tuple[str, str]] = []
     materials: list[str] = []
+    digits: list[str] = []
     seen: set[str] = set()
     for m in _NUM.finditer(expanded):
         c = _canon(m.group(0))
@@ -141,20 +195,31 @@ def check_numbers(answer: str, sources: list[str]) -> NumberCheck:
             continue
         seen.add(c)
         if re.fullmatch(r"\d", c):
+            if c in known:
+                digits.append(c)
             continue
         if c in known or c in covered:
             materials.append(c)
+            out.matched += c in known
             continue
         unknown.append((m.group(0), c))
-    out = NumberCheck()
-    for raw, c in unknown:
-        if (d := _derive(c, materials)) is not None:
-            out.derived.append(d)
-        else:
-            out.missing.append(raw)
+    rates = _rates(body, known)
+    progress = True
+    while unknown and progress:
+        progress = False
+        for item in list(unknown):
+            c = item[1]
+            found = _derive(c, materials) or _product(c, [*materials, *digits], rates)
+            if found is None:
+                continue
+            out.derived.append(found)
+            unknown.remove(item)
+            materials.append(c)
+            progress = True
+    out.missing = [raw for raw, _ in unknown]
     return out
 
 
 def ungrounded(answer: str, sources: list[str]) -> list[str]:
-    """回答の数字のうち、照合先にも回答の内訳からの和・差にも無いもの（回答に出た順、元の書き方で）。"""
+    """回答の数字のうち、照合先に無く、回答の数字からの計算でも出せないもの（回答に出た順、元の書き方で）。"""
     return check_numbers(answer, sources).missing
