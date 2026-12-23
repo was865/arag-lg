@@ -10,22 +10,18 @@
    This lets utilities like `bg-surface`, `text-muted`, `border-divider`,
    `bg-accent` automatically follow the active theme + the user-picked accent. */
 @theme inline {
-  /* CJK は自前ホストの webfont を先頭に置き、OS/プラットフォームに依らず同じ字面を出す（layout.tsx で
-     import）。zh=MiSans / ja=Noto Sans JP を言語別に当てる（下部 html:lang()）。いずれも実ウェイトの
-     静的カット（400/500/600/700）を unicode-range サブセットで配信するため、可変フォント補間に由来する
-     字重ムラは出ない。webfont 未読込/失敗時は地域標準書体(PingFang SC / Hiragino Sans 等)へ
-     フォールバックする（既定は簡体優先）。 */
+  /* 日本語は自前で配る Noto Sans JP（layout.tsx で import）を先頭に置き、OS に依らず同じ字面を出す。
+     ウェイトごとの静的なフォント（400/500/600/700）を unicode-range で分けて配る。
+     読み込み前・失敗時は OS の書体（Hiragino Sans・Yu Gothic など）に落ちる。 */
   --font-cjk: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Yu Gothic UI", "Noto Sans CJK JP", sans-serif;
-  /* 英数字は自前ホストの Inter を先頭に置き、数字・日付・ラベルを精緻かつクロスプラットフォーム一貫で描く
-     （CJK は後続の地域書体へ自動フォールバック＝Latin-first × CJK-fallback）。「测算」UI の数値の可読性に効く。 */
+  /* 英数字は自前で配る Inter を先頭に置き、数字・日付・ラベルを OS に依らず同じ形で描く。
+     Inter に無い日本語の字は、後ろの --font-cjk に落ちる。 */
   --font-sans: "Inter", -apple-system, "Segoe UI", var(--font-cjk), system-ui, sans-serif;
-  /* 等宽は拉丁/数字を SF Mono で精緻に揃えるが、CJK 字形は SF Mono に無い。末尾の generic
-     `monospace` に落とすと OS 任せの未管理 CJK 回退になり（PingFang 指定も font-synthesis:none も
-     html:lang() 切替も全て無視され）字重がムラになる。var(--font-cjk) を挟み、CJK だけは sans と
-     同じ受管ネイティブ書体（zh=PingFang / ja=Hiragino）へ回す。 */
   /* 見出し用の書体（specs/025 R41）。明朝はやめ、画面と同じゴシックを太く・字間を詰めて使う（Apple の大見出しと同じ考え方）。
      名前だけ分けておき、挨拶・大きな数字・題に font-display を付ける。 */
   --font-display: var(--font-sans);
+  /* 等幅の英数字は SF Mono などで描く。日本語の字は等幅の書体に無く、末尾の `monospace` に任せると OS 次第で
+     太さがばらつくので、手前に var(--font-cjk) を挟んで本文と同じ書体に回す。 */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, var(--font-cjk), monospace;
 
   /* The shell switches column layout at these widths (tablet → overlay drawer,

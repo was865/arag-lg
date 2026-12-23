@@ -1,15 +1,15 @@
 "use client";
 
-// SidebarHeader：侧栏顶部栏（chat 与 agent 共用）。
-// 右側の折叠/关闭按钮は桌面=折叠・移动=抽屉关闭を兼ねる（chevronLeft）。
+// SidebarHeader: サイドバー上部の欄。
+// 右側のボタン（chevronLeft）は、広い画面では折りたたみ、狭い画面では引き出しを閉じる操作を兼ねる。
 
 import { BrandTile } from "@/components/icons";
 import { IconButton } from "@/components/ui/button";
 
 export interface SidebarHeaderProps {
-  /** 折叠/关闭按钮の回调（桌面=折叠・移动=抽屉关闭）。 */
+  /** 折りたたむ / 閉じるボタンを押したとき（広い画面 = 折りたたむ、狭い画面 = 引き出しを閉じる）。 */
   onToggle: () => void;
-  /** 折叠/关闭按钮の aria-label/title。 */
+  /** 折りたたむ / 閉じるボタンの aria-label・title。 */
   closeLabel: string;
 }
 

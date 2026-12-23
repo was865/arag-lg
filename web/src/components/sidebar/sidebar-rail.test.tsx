@@ -1,10 +1,10 @@
-// SidebarRail 节点层测试：直接调用组件函数，遍历元素树验证结构与回调。
+// SidebarRail のテスト: 部品の関数を直接呼び、要素ツリーをたどって構造とコールバックを確かめる。
 import { describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { collectElements } from "@/lib/test/element-tree";
 import { SidebarRail, SidebarRailButton, railHeight } from "./sidebar-rail";
 
-/** aria-label で内側 button を探す（SidebarRailButton 展开後）。 */
+/** aria-label で内側の button を探す（SidebarRailButton を展開した後）。 */
 function findButton(node: React.ReactNode, label: string) {
   return collectElements(
     node,

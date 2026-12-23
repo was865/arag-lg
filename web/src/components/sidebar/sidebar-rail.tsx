@@ -26,22 +26,22 @@ export const railFade = (shown: boolean) =>
 export interface SidebarRailProps {
   /** 畳んでいるか。開いている間も描いたままにし、操作と読み上げからは外す */
   shown: boolean;
-  /** 展开ボタン回调（折叠解除）。 */
+  /** 開くボタンを押したとき（畳んだ状態を解く）。 */
   onExpand: () => void;
-  /** 新建ボタン回调。 */
+  /** 新規作成ボタンを押したとき。 */
   onNew: () => void;
   /** 検索（⌘K）を開く。無ければボタンを出さない */
   onSearch?: () => void;
   searchLabel?: string;
-  /** 展开ボタンの aria-label/title。 */
+  /** 開くボタンの aria-label・title。 */
   expandLabel: string;
-  /** 新建ボタンの aria-label/title。 */
+  /** 新規作成ボタンの aria-label・title。 */
   newLabel: string;
-  /** 页面専属图标（SidebarRailButton 推奨）。 */
+  /** 画面ごとのアイコン（SidebarRailButton を使う）。 */
   children?: ReactNode;
 }
 
-/** 折叠态 icon rail（桌面 ≥769px）。移动端は抽屉が闭じるため非描画。 */
+/** 畳んだときのボタンの列（769px 以上）。狭い画面では引き出しごと閉じるので出さない。 */
 export function SidebarRail({ shown, onExpand, onNew, onSearch, searchLabel = "", expandLabel, newLabel, children }: SidebarRailProps) {
   return (
     <div inert={!shown} className={cn("absolute left-0 top-0 z-[1] flex w-[47px] flex-col items-center gap-1 py-2", railFade(shown))}>
@@ -57,13 +57,13 @@ export interface SidebarRailButtonProps {
   icon: IconName;
   label: string;
   onClick: () => void;
-  /** 选中态（accent 高亮）。 */
+  /** 選択中か（accent の色で示す）。 */
   active?: boolean;
-  /** 強調表示（rest 時 text-fg）。primary なアクション（新建）用。 */
+  /** 強調するか（ふだんから text-fg）。主な操作（新規作成）に使う。 */
   emphasis?: boolean;
 }
 
-/** rail 内の统一スタイル icon 按钮。 */
+/** アイコンの列で共通に使うボタン。 */
 export function SidebarRailButton({ icon, label, onClick, active = false, emphasis = false }: SidebarRailButtonProps) {
   return (
     <button

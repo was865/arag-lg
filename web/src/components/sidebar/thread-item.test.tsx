@@ -1,4 +1,4 @@
-// ThreadItem 节点层测试：验证共享 ThreadRow/ThreadMenuItems 的结构与文案注入。
+// ThreadRow / ThreadMenuItems のテスト: 構造と、labels で渡した文言が使われることを確かめる。
 // メニュー本体は Radix（ui/menu）なので、項目の構成は hook を持たない ThreadMenuItems で確かめる。
 import { describe, it, expect, vi } from "vitest";
 import * as React from "react";

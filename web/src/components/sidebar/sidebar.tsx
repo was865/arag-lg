@@ -38,7 +38,7 @@ interface SidebarProps {
   onOpenSettings?: () => void;
   /** org admin のときだけ渡される（未指定ならメニューに出さない）。 */
   onOpenAdmin?: () => void;
-  /** 只読工作日历を開く（未指定ならメニューに出さない）。 */
+  /** 稼働日カレンダー（閲覧のみ）を開く（未指定ならメニューに出さない）。 */
   onOpenWorkCalendar?: () => void;
   onOpenHelp?: () => void;
   /** ⌘K のコマンドパレットを開く */
@@ -491,7 +491,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
       {readOnly && (
         <Badge>{t.sidebar.kbReadOnlyBadge}</Badge>
       )}
-      {/* 归档(archived)状態は検索範囲ドロップダウンと表示を揃える（同じ KB が画面ごとに違って見えるのを防ぐ）。 */}
+      {/* アーカイブ済み（archived）の表示は検索範囲のドロップダウンとそろえる（同じ KB が画面ごとに違って見えるのを防ぐ）。 */}
       {archived && (
         <Badge tone="outline">{t.sidebar.kbArchivedBadge}</Badge>
       )}

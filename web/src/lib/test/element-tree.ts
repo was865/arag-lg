@@ -1,8 +1,8 @@
-// React 要素ツリー走査ヘルパ（テスト用）。RTL 非導入のため、纯函数コンポーネントを
-// 直接呼んで返り値の要素ツリーを検査する。agent-sidebar.test 等と同方式。
+// React の要素ツリーをたどるテスト用の関数。@testing-library/react を入れていないので、
+// 関数コンポーネントを直接呼び、返った要素ツリーを検査する。
 import * as React from "react";
 
-/** 幅優先で predicate を満たす要素を収集（函数コンポーネントは展開を試みる）。 */
+/** 幅優先で predicate を満たす要素を集める（関数コンポーネントは展開を試みる）。 */
 export function collectElements(
   node: React.ReactNode,
   predicate: (el: React.ReactElement) => boolean,
@@ -21,7 +21,7 @@ export function collectElements(
         const expanded = (current.type as (p: unknown) => React.ReactNode)(current.props);
         if (expanded) queue.push(expanded);
       } catch {
-        // 展开失败（如需 hook context）则跳过
+        // 展開に失敗したら飛ばす（hook の context が要る部品など）
       }
     }
     const children = (current.props as { children?: React.ReactNode }).children;
@@ -33,7 +33,7 @@ export function collectElements(
   return results;
 }
 
-/** 幅優先で文字列叶节点を収集（函数コンポーネントは展開を試みる）。 */
+/** 幅優先で末端の文字列を集める（関数コンポーネントは展開を試みる）。 */
 export function collectTexts(node: React.ReactNode): string[] {
   const results: string[] = [];
   const queue: React.ReactNode[] = [node];
@@ -53,7 +53,7 @@ export function collectTexts(node: React.ReactNode): string[] {
         if (expanded) queue.push(expanded);
         continue;
       } catch {
-        // 展开失败则降级检查 children
+        // 展開に失敗したら children を見る
       }
     }
     const children = (current.props as { children?: React.ReactNode }).children;
