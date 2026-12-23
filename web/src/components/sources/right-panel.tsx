@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PanelResizer } from "@/components/sources/panel-resizer";
 import { PlainSectionBody, RenderedSectionBody } from "@/components/sources/rendered-section-body";
 import { useT } from "@/i18n/context";
 import { interpolate } from "@/i18n/interpolate";
-import { OriginalPreview, originalTabLabel } from "@/components/documents/original-preview";
+import { canPreview, OriginalPreview } from "@/components/documents/original-preview";
+import { OfficeOriginal } from "@/components/sources/office-original";
+import { PdfOriginal } from "@/components/sources/pdf-original";
+import { isConvertibleToPdf, isPdf } from "@/lib/file-types";
 import { usePassageMarks } from "@/components/sources/passage-marks";
 import type { Look } from "@/lib/chat/passage";
 import type { CitationMap, Source, SourceType } from "@/lib/types";
@@ -26,6 +29,9 @@ interface Props {
   highlightSectionId: string | null;
   /** 引用箇所の中で探す、回答の文（specs/053 R16） */
   look?: Look | null;
+  /** 見せ方。開いた所（原本の窓・本文の印）で決めることがあるので、外で持つ（specs/053 R29） */
+  view: SourceView;
+  onViewChange: (view: SourceView) => void;
   onSetActive: (id: string) => void;
   onClose: () => void;
   /** inspect のときは、引用された章（あれば）を第 3 引数で渡す */
@@ -70,26 +76,32 @@ function SourceIcon({ type }: { type: SourceType }) {
   );
 }
 
-type ViewMode = "html" | "text" | "original";
+export type SourceView = "html" | "text" | "original";
 
-export function RightPanel({ sources, citationMap, contextQuery, activeSourceId, highlightSectionId, look = null, onSetActive, onClose, onAction, resizable, panelWidth = 420, onResizeWidth, canShare = false, messageId }: Props) {
+export function RightPanel({ sources, citationMap, contextQuery, activeSourceId, highlightSectionId, look = null, view, onViewChange, onSetActive, onClose, onAction, resizable, panelWidth = 420, onResizeWidth, canShare = false, messageId }: Props) {
   const { t } = useT();
   const bodyRef = useRef<HTMLDivElement>(null);
   const hlRef = useRef<HTMLDivElement>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>("html");
-
-  usePassageMarks(bodyRef, hlRef, look, `${activeSourceId}|${highlightSectionId}|${viewMode}`);
+  // pdf.js で開けなかった文書。ブラウザの表示に戻す
+  const [plainPdf, setPlainPdf] = useState<string | null>(null);
 
   const active = sources.find((s) => s.id === activeSourceId) || sources[0];
   // ハイライト中セクション → 先頭セクションの順でページを決定。
   const hlSec = active?.sections.find((s) => s.id === highlightSectionId);
   // docling のページ番号は 1 始まりなのでそのまま使う（以前は +1 して 1 ページ後ろ・最終ページなら範囲外を開いていた）
   const pdfPage = Math.max(1, (hlSec?.page ?? active?.sections[0]?.page ?? 1) | 0);
-  // 原本タブは全形式で常設。ラベルはファイル種別で変わる（原本/スプレッドシート/原本PDF変換）。
-  const originalLabel = originalTabLabel(active?.title || active?.path || "", t);
   // 社内システムの結果には原本も解析も無い（specs/032 R20）。表だけを出し、文書の操作は出さない
   const isSystem = active?.type === "system";
-  const effectiveMode: ViewMode = isSystem ? "html" : viewMode;
+  const filename = active?.title || active?.path || "";
+  // 原本を画面で見せられない形式（Markdown など）には「原本」を出さない（specs/053 R28）
+  const previewable = canPreview(filename);
+  const effectiveMode: SourceView = isSystem || (view === "original" && !previewable) ? "html" : view;
+  const citedSec = hlSec ?? active?.sections[0];
+  const cited = citedSec ? { id: citedSec.id, body: citedSec.body, page: citedSec.page ?? null } : null;
+
+  usePassageMarks(bodyRef, hlRef, look, `${activeSourceId}|${highlightSectionId}|${effectiveMode}`);
+  const activeId = active?.id;
+  const failPdf = useCallback(() => setPlainPdf(activeId ?? null), [activeId]);
 
   const citationNum = (id: string) => {
     const entry = Object.entries(citationMap).find(([, c]) => c.sourceId === id);
@@ -191,8 +203,8 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
           <Segmented
             label={t.sources.viewModeLabel}
             value={effectiveMode}
-            onChange={setViewMode}
-            options={[["html", t.sources.viewHtml], ["text", t.sources.viewText], ["original", originalLabel]] as const}
+            onChange={onViewChange}
+            options={[["html", t.sources.viewHtml], ["text", t.sources.viewText], ...(previewable ? [["original", t.documents.tabOriginal] as const] : [])]}
             className="mt-1 self-start"
           />
         )}
@@ -200,13 +212,12 @@ export function RightPanel({ sources, citationMap, contextQuery, activeSourceId,
 
       {/* Body */}
       <div ref={bodyRef} className={cn("min-w-0 overflow-x-hidden overflow-y-auto", effectiveMode === "original" ? "p-0" : "px-5 pb-6 pt-[18px] max-md:px-3.5")}>
-        {effectiveMode === "original" ? (
-          <OriginalPreview
-            docId={active.id}
-            filename={active.title || active.path}
-            pdfPage={pdfPage}
-            onShowParsed={() => setViewMode("html")}
-          />
+        {effectiveMode === "original" && isPdf(filename) && plainPdf !== active.id ? (
+          <PdfOriginal key={active.id} docId={active.id} cited={cited} look={hlSec ? look : null} startPage={pdfPage} onFail={failPdf} />
+        ) : effectiveMode === "original" && isConvertibleToPdf(filename) ? (
+          <OfficeOriginal key={active.id} docId={active.id} filename={filename} cited={cited} look={hlSec ? look : null} startPage={pdfPage} onShowParsed={() => onViewChange("html")} />
+        ) : effectiveMode === "original" ? (
+          <OriginalPreview docId={active.id} filename={filename} pdfPage={pdfPage} />
         ) : (
           <>
         <div className="mb-4 flex min-w-0 items-start gap-2.5">

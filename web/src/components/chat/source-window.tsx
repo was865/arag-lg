@@ -8,19 +8,18 @@
  * 面の位置は DOM に直接書く（滑らせるたびに描き直さない）。
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PDFPageProxy } from "pdfjs-dist";
 import { Icon } from "@/components/icons";
+import { PageCanvas, PageMarks, zoomRect } from "@/components/sources/pdf-canvas";
 import { isNumeric } from "@/components/sources/table-layout";
 import { TeXText } from "@/components/sources/tex-text";
 import { cardClass } from "@/components/ui/card";
 import { Seal } from "@/components/ui/seal";
 import { placeUnit, sectionLabel, type Evidence } from "@/lib/chat/evidence";
 import { digitGroups, findPassages, foldTable, isNote, markRanges, passageRows, type Look, type PassageRow } from "@/lib/chat/passage";
-import { panTo, pdfLines, rangeRects, type PdfLine, type PdfTextItem } from "@/lib/chat/source-window";
+import { loadSpots, type PdfSpot } from "@/lib/chat/pdf-spots";
+import { lineStart, matchSpots, panTo } from "@/lib/chat/source-window";
 import { SYSTEM_META, getFileMeta, isPdf } from "@/lib/file-types";
-import { libraryApi } from "@/lib/library/api";
-import { boxToRect, type Box, type Rect } from "@/lib/library/inspect";
-import { sharedPdf } from "@/lib/pdf";
+import type { Rect } from "@/lib/library/inspect";
 import { useT } from "@/i18n/context";
 import type { Dictionary } from "@/i18n/dictionary";
 import { interpolate } from "@/i18n/interpolate";
@@ -185,36 +184,8 @@ function PaperView({ evidence, look }: Shown) {
 
 // ── PDF ─────────────────────────────────────────────────────────────────
 
-/** 1 つの箇所で調べるページの数。章が長くても、文字の層を読むのはここまで */
-const MAX_PAGES = 4;
 /** 幅の広いスライドは縮めて、10pt の字がそのまま読める大きさを保つ */
 const MAX_SHEET = 640;
-
-interface PdfSpot {
-  page: number;
-  proxy: PDFPageProxy;
-  width: number;
-  height: number;
-  boxes: Rect[];
-  lines: PdfLine[];
-}
-
-async function loadSpots(docId: string, itemId: string): Promise<PdfSpot[]> {
-  const [pdf, passage] = await Promise.all([sharedPdf(docId), libraryApi.passage(docId, itemId)]);
-  const all = passage.boxes as unknown as Box[];
-  const pages = [...new Set(all.map((b) => b.page))].filter((p) => p >= 1 && p <= pdf.numPages).slice(0, MAX_PAGES);
-  return Promise.all(
-    pages.map(async (page) => {
-      const proxy = await pdf.getPage(page);
-      const view = proxy.getViewport({ scale: 1 });
-      const boxes = all.filter((b) => b.page === page).map((b) => boxToRect(b, view.height, 1));
-      const items = (await proxy.getTextContent()).items.filter((i) => "str" in i) as unknown as PdfTextItem[];
-      return { page, proxy, width: view.width, height: view.height, boxes, lines: pdfLines(items, view.transform, boxes) };
-    }),
-  );
-}
-
-const zoom = (r: Rect, s: number): Rect => ({ left: r.left * s, top: r.top * s, width: r.width * s, height: r.height * s });
 
 function PdfView({ evidence, look, onFail, onPage }: Shown & { onFail: () => void; onPage: (page: number) => void }) {
   // 同じ文書の別の箇所へ移るときは、次が読めるまで前の箇所を見せておく
@@ -231,29 +202,23 @@ function PdfView({ evidence, look, onFail, onPage }: Shown & { onFail: () => voi
   }, [evidence.sourceId, evidence.sectionId, onFail]);
 
   const found = useMemo(() => {
-    const flat = spots.flatMap((spot) => spot.lines.map((line) => ({ spot, line })));
-    const { index: i, hits } = findPassages(
-      flat.map(({ line: l }): PassageRow => (l.cells ? { kind: "row", table: 0, header: false, cells: [l.text] } : { kind: "text", text: l.text })),
-      look.claims,
-      look.context,
-    );
-    const spot = i < 0 ? spots[0] : flat[i].spot;
+    const match = matchSpots(spots, look);
+    const spot = spots.find((x) => x.page === match.page);
     if (!spot) return null;
     const s = Math.min(1, MAX_SHEET / spot.width);
-    const line = i < 0 ? null : flat[i].line;
+    // 同じページにある、対応する行のすべて（始めの行が見せる行）
+    const hits = match.hits.find((h) => h.page === spot.page);
     return {
       spot,
       scale: s,
       width: spot.width * s,
       height: spot.height * s,
-      boxes: spot.boxes.map((b) => zoom(b, s)),
-      line: line && zoom(line, s),
-      cells: Boolean(line?.cells),
-      // 同じページにある、対応する行のすべて（始めの行が見せる行）
-      lines: [...hits.keys()].filter((k) => flat[k].spot === spot).map((k) => zoom(flat[k].line, s)),
-      marks: [...hits]
-        .filter(([k]) => flat[k].spot === spot)
-        .flatMap(([k, terms]) => rangeRects(flat[k].line, markRanges(flat[k].line.text, terms)).map((r) => ({ ...zoom(r, s), of: k === i }))),
+      boxes: spot.boxes.map((b) => zoomRect(b, s)),
+      line: match.line && zoomRect(lineStart(match.line, spot.boxes), s),
+      cells: Boolean(match.line?.cells),
+      own: match.marks.map((m) => zoomRect(m, s)),
+      lines: hits?.lines.map((l) => zoomRect(l, s)) ?? [],
+      marks: hits?.marks.map((m) => zoomRect(m, s)) ?? [],
     };
   }, [spots, look]);
   const { viewRef, sheetRef } = useSheet(
@@ -264,12 +229,8 @@ function PdfView({ evidence, look, onFail, onPage }: Shown & { onFail: () => voi
         // 行が分からないときは、枠の先頭を見せる
         const box = found.boxes[0];
         if (!found.line) return panTo(size, found, { ...box, height: Math.min(box.height, size.height - 24) });
-        // 行の始めが枠の左端に近ければ、枠の左端からそろえて見せる（ほかの行の 1 文字目を切らない）
-        const edge = Math.min(...found.boxes.map((b) => b.left));
-        const left = found.line.left - edge < 48 ? edge : found.line.left;
         // 表の行は値（右の印）まで、文は最初の印が入る所までを見せる
-        const own = found.marks.filter((m) => m.of);
-        return panTo(size, found, { ...found.line, left }, found.cells ? own.at(-1) : own[0]);
+        return panTo(size, found, found.line, found.cells ? found.own.at(-1) : found.own[0]);
       },
       [found],
     ),
@@ -285,48 +246,13 @@ function PdfView({ evidence, look, onFail, onPage }: Shown & { onFail: () => voi
         {found && (
           <>
             <PageCanvas key={found.spot.page} proxy={found.spot.proxy} scale={found.scale} onFail={onFail} />
-            {found.line ? (
-              <div key={look.claims.join()} className="mix-blend-multiply">
-                {found.lines.map((r, i) => (
-                  <span key={i} className="source-line absolute rounded-[2px]" style={grow(r, 3)} />
-                ))}
-                {found.marks.map((r, i) => (
-                  <span key={i} className="source-mark absolute" style={grow(r, 1.5)} />
-                ))}
-              </div>
-            ) : (
-              found.boxes.map((r, i) => <span key={i} className="absolute rounded-[3px] border border-accent/40" style={grow(r, 2)} />)
-            )}
+            <PageMarks key={look.claims.join()} lines={found.lines} marks={found.marks} boxes={found.boxes} />
           </>
         )}
       </div>
       {!found && <div aria-hidden className="absolute inset-0 animate-soft-pulse bg-fg/5 motion-reduce:animate-none" />}
     </div>
   );
-}
-
-const grow = (r: Rect, by: number): Rect => ({ left: r.left - by, top: r.top - by, width: r.width + by * 2, height: r.height + by * 2 });
-
-function PageCanvas({ proxy, scale, onFail }: { proxy: PDFPageProxy; scale: number; onFail: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    let cancelled = false;
-    const viewport = proxy.getViewport({ scale: scale * Math.max(2, window.devicePixelRatio || 1) });
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
-    const task = proxy.render({ canvas, viewport });
-    task.promise.then(
-      () => canvas.setAttribute("data-drawn", ""),
-      () => !cancelled && onFail(),
-    );
-    return () => {
-      cancelled = true;
-      task.cancel();
-    };
-  }, [proxy, scale, onFail]);
-  return <canvas ref={ref} className="block h-full w-full bg-white opacity-0 transition-opacity duration-(--duration-mid) data-[drawn]:opacity-100 motion-reduce:transition-none" />;
 }
 
 // ── 窓 ──────────────────────────────────────────────────────────────────

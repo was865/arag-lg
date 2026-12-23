@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     docling_ocr_preset: str = "rapidocr"
     docling_ocr_lang: str = "iso:ja"
     docling_timeout_sec: float = 900.0
+    # Office の原本を表示用の PDF に変換する容器（Gotenberg。specs/055）。空なら変換しない
+    office_url: str = ""
+    office_timeout_sec: float = 60.0
     upload_max_mb: int = 200
     chunk_max_tokens: int = 512
     section_max_tokens: int = 2000

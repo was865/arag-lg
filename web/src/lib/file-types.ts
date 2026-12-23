@@ -37,8 +37,8 @@ export function getFileMeta(name: string): FileMeta {
   );
 }
 
-// rag 側 CONVERTIBLE_EXTS（documents_service.py）と一致させること。
-// LibreOffice→PDF 変換でブラウザプレビューできる Office 系形式。
+// PDF に変換してブラウザで見せられる Office 系の形式（specs/055）。
+// API 側の OFFICE（api/src/arag/kb/office.py）と一致させること。
 const CONVERTIBLE_EXTS = new Set([
   "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf",
 ]);

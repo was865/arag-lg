@@ -671,6 +671,46 @@
   background: linear-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 0 0) no-repeat left / 100% 100%;
   animation: ar-marker 0.38s var(--ease-out) 0.22s backwards;
 }
+/* 原本（PDF）の、選んでコピーするための見えない文字（specs/053 R27）。並べ方は pdf.js の textLayer と同じ */
+.pdf-text {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+
+  :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+  > :not(.markedContent),
+  .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  .markedContent {
+    display: contents;
+  }
+  ::selection {
+    color: transparent;
+    background: color-mix(in srgb, #2f6fde 32%, transparent);
+  }
+}
 /* 出典パネルの印（specs/053 R16。components/sources/passage-marks）。表の行は地を敷くので data-hit で塗る */
 ::highlight(source-line) {
   background-color: color-mix(in srgb, var(--accent) 9%, transparent);

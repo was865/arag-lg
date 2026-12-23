@@ -18,6 +18,7 @@ from arag.ingest.events import Publisher, RedisPublisher
 from arag.ingest.index import QdrantIndex, QdrantPayloadSync
 from arag.ingest.pipeline import Index
 from arag.kb import router_access, router_documents, router_folders, router_kbs, router_uploads
+from arag.kb.office import OfficeConverter
 from arag.kb.sync import PayloadSync
 from arag.logging import configure_logging, get_logger
 from arag.mcp import live_router as mcp_live_router
@@ -65,6 +66,7 @@ def create_app(
         else [*health.build_checks(settings), chat_check(db_catalog(app.state.sessionmaker, settings))]
     )
     app.state.storage = LocalStorage(settings.storage_dir)
+    app.state.office = OfficeConverter(settings.office_url, timeout_sec=settings.office_timeout_sec)
     # Qdrant クライアントも作るだけでは接続しない
     app.state.index = index or QdrantIndex(
         AsyncQdrantClient(url=settings.qdrant_url), settings.qdrant_collection

@@ -34,9 +34,9 @@ import { toAppUser } from "@/lib/auth/user";
 import { Composer } from "@/components/chat/composer";
 import { HomeHero, HomeSuggestions } from "@/components/chat/empty-state";
 import { Transcript } from "@/components/chat/messages";
-import { RightPanel, type RightPanelAction } from "@/components/sources/right-panel";
+import { RightPanel, type RightPanelAction, type SourceView } from "@/components/sources/right-panel";
 import { lookAt, type EvidenceRef, type Look } from "@/lib/chat/passage";
-import { originalUrl } from "@/components/documents/original-preview";
+import { originalUrl } from "@/lib/library/api";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useConversations, NEW_THREAD } from "@/hooks/use-conversations";
 import { useKbs } from "@/hooks/use-kbs";
@@ -52,6 +52,7 @@ import { agentCfgPayload } from "@/lib/agent-settings";
 import { isEditable, shortcutAction } from "@/lib/shortcuts";
 import type { AppUser, ScopeValue, Source, ThreadSummary, Turn } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { isPdf } from "@/lib/file-types";
 import { checkImageFile, imageFromUrl, shrinkImage, type QueryImage } from "@/lib/query-image";
 import { EMPTY_STATS, normalizeStats, type WorkspaceStats } from "@/lib/workspace-stats";
 import { useT } from "@/i18n/context";
@@ -159,6 +160,7 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
   const [highlightSectionId, setHighlightSectionId] = useState<string | null>(null);
   // 出典パネルの引用箇所の中で、印を付ける回答の文（specs/053 R16）
   const [look, setLook] = useState<Look | null>(null);
+  const [sourceView, setSourceView] = useState<SourceView>("html");
   const [stats, setStats] = useState<WorkspaceStats | null>(null);
   const [scope, setScope] = useState<ScopeValue>({
     id: "kb:all",
@@ -418,9 +420,11 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
     cancel(runId).catch(() => push(t.feedback.runFailed, "error"));
   };
 
-  const openCitation = (n: number, idx: number, ref?: EvidenceRef) => {
+  const openCitation = (n: number, idx: number, ref?: EvidenceRef, fromWindow = false) => {
     const c = turns[idx]?.citationMap[n];
     if (!c) return;
+    // 原本の窓から開いたときは、窓で見えていたものの続きを見せる（specs/053 R29）
+    if (fromWindow) setSourceView(isPdf(turns[idx].sources.find((s) => s.id === c.sourceId)?.title ?? "") ? "original" : "html");
     setActiveCiteTurn(idx);
     setActiveSourceId(c.sourceId);
     setHighlightSectionId(c.sectionId);
@@ -566,6 +570,8 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
               activeSourceId={activeSourceId}
               highlightSectionId={highlightSectionId}
               look={look}
+              view={sourceView}
+              onViewChange={setSourceView}
               onSetActive={(id) => {
                 setActiveSourceId(id);
                 setHighlightSectionId(null);

@@ -60,3 +60,4 @@ requirements は EARS（「〜のとき、システムは〜する」）、tasks
 | [052](052-liquid-glass/) | 操作の層だけを液態ガラスにする（会話を入力欄・上部バーの後ろへ通す・サイドバーを浮かせる）— 試作（`feat/liquid-glass`） |
 | [053](053-source-window/) | 回答の横に「原本の窓」（印の文に対応する箇所を原本の見た目で見せる）を置き、重なる文字を減らす — 実装済み（`feat/liquid-glass`） |
 | [054](054-number-check/) | 回答の数字の照合を本文の中で見せ、正しい掛け算・百分率の計算を未確認にしない — 実装済み（`feat/liquid-glass`） |
+| [055](055-office-preview/) | Office の原本（docx・xlsx・pptx など）を PDF に変換して画面で見せ、引用した行と値に印を付ける — 実装済み（`feat/liquid-glass`） |

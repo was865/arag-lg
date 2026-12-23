@@ -231,6 +231,11 @@ export function originalUrl(id: string): string {
   return `/api/v1/documents/${encodeURIComponent(id)}/original`;
 }
 
+/** Office の原本を PDF に変換した、表示用のファイル（specs/055） */
+export function previewUrl(id: string): string {
+  return `/api/v1/documents/${encodeURIComponent(id)}/preview`;
+}
+
 export function doclingJsonUrl(id: string): string {
   return `/api/v1/documents/${encodeURIComponent(id)}/docling`;
 }

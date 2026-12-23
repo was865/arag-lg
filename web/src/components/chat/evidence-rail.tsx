@@ -28,7 +28,8 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
   question: string;
   /** 回答の Markdown（印の付いた文を取り出す） */
   answer: string;
-  onOpen: (ref: EvidenceRef) => void;
+  /** fromWindow: 原本の窓を押した */
+  onOpen: (ref: EvidenceRef, fromWindow?: boolean) => void;
   className?: string;
 }) {
   const { t } = useT();
@@ -81,7 +82,7 @@ export function EvidenceRail({ items, question, answer, onOpen, className }: {
           evidence={shown}
           n={active.n}
           look={look}
-          onOpen={() => onOpen(active)}
+          onOpen={() => onOpen(active, true)}
           className="hidden h-[264px] @[760px]:flex"
         />
         {/* 狭いときは横に滑らせる一列（縦に積むと画面を占めるため） */}

@@ -70,6 +70,8 @@ services:
       ARAG_RERANK_MODEL: ${ARAG_RERANK_MODEL:-cl-nagoya/ruri-v3-reranker-310m}
       ARAG_RERANK_MAX_CHARS: ${ARAG_RERANK_MAX_CHARS:-0}
       ARAG_DOCLING_URL: ${ARAG_DOCLING_URL:-}
+      # Office の原本の表示用 PDF（specs/055）。使わないときは空にする
+      ARAG_OFFICE_URL: ${ARAG_OFFICE_URL-http://office:3000}
       # 認証（specs/006-auth）: Better Auth の JWT。評価・CLI は開発用ヘッダの api-eval を使う
       ARAG_AUTH_MODE: ${ARAG_AUTH_MODE:-jwt}
       ARAG_AUTH_JWKS_URL: http://web:3000/api/auth/jwks
@@ -102,11 +104,38 @@ services:
     # ARAG_INFERENCE_IP に GPU 機の番地を入れるとそちらへ（make infer-win / make infer-mac）
     extra_hosts: &inference-host ["inference:${ARAG_INFERENCE_IP:-host-gateway}"]
     ports: ["${API_PORT:-8100}:8000"]
+    networks: [default, office]
     volumes: [storage:/data/storage]
     depends_on:
       postgres: { condition: service_healthy }
       qdrant: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # Office の原本を表示用の PDF に変換する（specs/055。Gotenberg = LibreOffice）。利用者のファイルを開くので、
+  # 外にもほかのサービスにもつながらないネットワークに置き、api からだけ呼ぶ。止まっていても回答・ingest は動く
+  office:
+    image: gotenberg/gotenberg:9.16.0-libreoffice
+    command:
+      - gotenberg
+      - --api-timeout=55s
+      - --api-disable-download-from
+      - --webhook-disable
+      - --pdf-disable-routes
+      - --libreoffice-auto-start
+      - --libreoffice-deny-public-ips
+      - --libreoffice-deny-private-ips
+    networks: [office]
+    # 使う書体（日本語の字形にする・許諾の基準に合わない書体を使わない）
+    volumes: ["./office/fonts.conf:/etc/fonts/conf.d/101-arag.conf:ro"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: on-failure:3
 
   # 評価・CLI 用の api（arag.eval / arag.cli が X-Dev-User-Id で直接叩く）。`make eval-api` で起動する。
   # 開発用ヘッダは誰でも管理者を名乗れるので、既定では起動せず、ホストの 127.0.0.1 だけで待ち受ける
@@ -251,6 +280,9 @@ services:
     profiles: ["cpu", "parse"]  # parse: 軽量構成（[B]）で解析だけ CPU で動かす
     image: ghcr.io/docling-project/docling-serve-cpu:v1.38.2
     ports: ["${DOCLING_PORT:-5001}:5001"]
+
+networks:
+  office: { internal: true }  # 外へ出られない
 
 volumes:
   pgdata:

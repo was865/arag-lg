@@ -120,6 +120,7 @@ custom イベントの種類（JSON Schema で定義し pydantic / zod を生成
 | `POST /v1/documents/{id}/restore` | 復元 | kb:write | `restore` |
 | `DELETE /v1/documents/{id}/purge` | 完全削除（本人 24h 以内 / admin はいつでも） | 規則による | `purge` |
 | `GET /v1/documents/{id}/original` | 原本ファイル（Range 対応） | kb:read | `raw`（旧は存在確認のみ）+ プレビュー |
+| `GET /v1/documents/{id}/preview` | Office の原本を PDF に変換した表示用のファイル（初回に変換して保存、Range 対応。specs/055） | kb:read | `raw`（旧は `soffice` で変換して保存） |
 | `GET /v1/documents/{id}/rendered` | 解析済み Markdown（表・数式・Mermaid 含む） | kb:read | `rendered` |
 | `GET /v1/documents/{id}/outline` | 見出しツリー（親セクション単位） | kb:read | 無し（新規。`get_outline` ツールと共用） |
 | `GET /v1/documents/{id}/sections/{section_id}` | セクション本文 | kb:read | 無し（新規。`read_section` と共用） |

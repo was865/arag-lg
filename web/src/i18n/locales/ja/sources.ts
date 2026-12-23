@@ -18,6 +18,16 @@ export const sources = {
   viewHtml: "HTML整形",
   viewText: "解析テキスト",
 
+  // 原本（PDF。specs/053 R25〜R27）
+  originalPage: "{page} ページ",
+  zoomIn: "拡大",
+  zoomOut: "縮小",
+  backToCited: "引用箇所へ",
+  // Office の原本（specs/055）
+  converting: "表示用に変換しています…",
+  convertedNote: "変換した表示です。字体や改行は原本と少し違います。",
+  convertedLost: "引用箇所の位置は見つかりませんでした。",
+
   // Citation highlight badge
   citedSection: "引用箇所",
 

@@ -61,7 +61,7 @@
 | clsx / tailwind-merge（旧版 UI から移植） | npm | 2.1.1 / 3.7.0 | MIT | 2026-11-09 | https://www.npmjs.com/package/tailwind-merge |
 | react-markdown / remark-gfm / remark-math / rehype-katex | npm | 10.1.0 / 4.0.1 / 6.0.0 / 7.0.1 | MIT | 2026-11-09 | https://github.com/remarkjs/react-markdown |
 | katex / mermaid（回答中の数式・図） | npm | 0.16.47 / 11.17.2 | MIT | 2026-11-09 | https://github.com/mermaid-js/mermaid |
-| pdfjs-dist（解析の対照で原本の頁を描く。specs/030） | npm | 6.5.438 | Apache-2.0 | 2026-11-18 | https://github.com/mozilla/pdf.js |
+| pdfjs-dist（解析の対照と、出典の原本のページを描く。specs/030・053） | npm | 6.5.438 | Apache-2.0 | 2026-11-18 | https://github.com/mozilla/pdf.js |
 | @fontsource/inter / @fontsource/noto-sans-jp（フォント同梱） | npm | 5.3.0 / 5.3.1 | OFL-1.1 | 2026-11-09 | https://fontsource.org/fonts/noto-sans-jp |
 | @tailwindcss/typography（開発のみ） | npm | — | MIT | 2026-11-09 | https://www.npmjs.com/package/@tailwindcss/typography |
 | PostgreSQL | コンテナ | 17 系 | PostgreSQL | 2026-11-08 | https://www.postgresql.org/about/licence/ |
@@ -70,6 +70,8 @@
 | Valkey（代替） | コンテナ | 9.1.3 | BSD-3-Clause | 2026-11-08 | https://github.com/valkey-io/valkey |
 | text-embeddings-inference | コンテナ | v1.9.4 | Apache-2.0 | 2026-11-08 | https://github.com/huggingface/text-embeddings-inference |
 | Langfuse server（任意、`ee/` 不使用） | コンテナ | v4.76.0 | MIT | 2026-11-08 | https://github.com/langfuse/langfuse |
+| Gotenberg（Office の原本の表示用 PDF。specs/055。別の容器で、改変せずに使う） | コンテナ | 9.16.0-libreoffice | MIT（中の LibreOffice は MPL-2.0） | 2026-12-23 | https://github.com/gotenberg/gotenberg |
+| Gotenberg のイメージに入っている書体 | 書体 | — | 使うもの: Noto CJK・Noto・Liberation・Carlito・Gelasio ほか（OFL-1.1）。**使わないもの: URW base35（AGPL-3.0、文書への埋め込みは例外で可）・Wine Tahoma（LGPL-2.1）。`office/fonts.conf` で外してある** | 2026-12-23 | イメージの `/usr/share/doc/fonts-*` |
 | LibreOffice（旧 Office 形式変換） | コンテナ内バイナリ | — | MPL-2.0 | 2026-11-08 | https://www.libreoffice.org/about-us/licenses/ |
 | BAAI/bge-m3 | モデル重み | — | MIT | 2026-11-08 | https://huggingface.co/BAAI/bge-m3 |
 | BAAI/bge-reranker-v2-m3 | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/BAAI/bge-reranker-v2-m3 |

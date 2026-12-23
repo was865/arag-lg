@@ -374,7 +374,8 @@ export function Transcript({
   onToggleStep: (id: string) => void;
   // どのターンの引用かを特定するため turn index を渡す。
   // ref: どの文の根拠か（無ければ箇所だけを開く）
-  onCite: (n: number, turnIdx: number, ref?: EvidenceRef) => void;
+  /** fromWindow: 原本の窓を押して開いた */
+  onCite: (n: number, turnIdx: number, ref?: EvidenceRef, fromWindow?: boolean) => void;
   citationStyle: CitationStyle;
   onCopy: (turnIdx: number) => Promise<boolean>;
   onDownload: (turnIdx: number) => void;
@@ -532,7 +533,7 @@ export function Transcript({
                       items={evidenceList(turn.citationMap, turn.sources)}
                       question={turn.query}
                       answer={turn.answer}
-                      onOpen={(ref) => onCite(ref.n, idx, ref)}
+                      onOpen={(ref, fromWindow) => onCite(ref.n, idx, ref, fromWindow)}
                       className="@[760px]:col-start-2 @[760px]:row-span-2 @[760px]:row-start-1"
                     />
                     <div className="flex min-w-0 flex-col gap-3.5 empty:hidden max-md:gap-3 @[760px]:col-start-1">{after}</div>
