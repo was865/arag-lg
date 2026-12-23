@@ -124,7 +124,7 @@ arq は redis-py < 6 に固定されており Redis 8 用クライアントと�
 
 ## 5. API（`/v1`、P1 で実装する分）
 
-`specs/000-overview/api.md` §3.3〜3.5 のうち、以下を実装する。
+`specs/000-overview/api.md` §4.3・4.4 のうち、以下を実装する。
 
 - KB: `GET/POST /v1/kbs`, `PATCH/DELETE /v1/kbs/{id}`, `POST /v1/kbs/{id}/{archive,unarchive,restore}`
 - フォルダ: `GET/POST /v1/kbs/{kb_id}/folders`, `PATCH/DELETE /v1/folders/{id}`, `POST /v1/folders/{id}/restore`

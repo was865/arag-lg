@@ -80,10 +80,10 @@
 | Qwen/Qwen2.5-VL-7B-Instruct-AWQ（図の説明、自前構成の既定。specs/016） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct-AWQ |
 | Qwen/Qwen3-VL-8B-Instruct-FP8（図の説明の代替） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-FP8 |
 | vllm/vllm-openai（GPU 機、profile llm） | コンテナ | v0.32.0 | Apache-2.0 | 2026-11-09 | https://github.com/vllm-project/vllm |
-| google/gemma-4-12B-it（会話・補助・contextualization・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
+| google/gemma-4-12B-it（2026-12-05 までの既定。今は使わない） | モデル重み | — | Apache-2.0（Gemma 4 の許諾のページも素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
 | google/gemma-4-26B-A4B-it（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/google/gemma-4-26B-A4B-it |
 | Qwen/Qwen3.6-35B-A3B（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.6-35B-A3B |
-| Qwen/Qwen4-35B-A3B（Mac 1 台の候補。2026-12-03 公開。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |
+| Qwen/Qwen4-35B-A3B（会話・補助・contextualization・図の説明の既定。2026-12-05 から。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |
 | ggml-org/Qwen4-35B-A3B-GGUF（上の GGUF。Q4_K_M・mmproj・MTP） | モデル重み | — | Apache-2.0（元と同じ） | 2026-12-05 | https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF |
 | Qwen/Qwen3.8-27B（Mac 1 台の対照。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.8-27B |
 | llama.cpp（llama-server。Mac の推論、local-inference。製品に含めず HTTP で呼ぶ） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/ggml-org/llama.cpp |
