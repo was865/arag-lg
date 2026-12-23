@@ -10,7 +10,9 @@
 import { TranscriptSkeleton } from "@/components/ui/skeleton";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppShell } from "@/components/shell/app-shell";
+import { AppShell, type AppShellProps } from "@/components/shell/app-shell";
+import { SidebarStateProvider, useSidebarActions, useSidebarCollapsed } from "@/components/shell/sidebar-state";
+import { ConversationColumn } from "@/components/chat/app/conversation-column";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { LibraryView } from "@/components/library/library-view";
 import { TrashView } from "@/components/library/trash-view";
@@ -32,8 +34,9 @@ import { toAppUser } from "@/lib/auth/user";
 import { Composer } from "@/components/chat/composer";
 import { HomeHero, HomeSuggestions } from "@/components/chat/empty-state";
 import { Transcript } from "@/components/chat/messages";
-import { RightPanel, type RightPanelAction } from "@/components/sources/right-panel";
-import { originalUrl } from "@/components/documents/original-preview";
+import { RightPanel, type RightPanelAction, type SourceView } from "@/components/sources/right-panel";
+import { lookAt, type EvidenceRef, type Look } from "@/lib/chat/passage";
+import { originalUrl } from "@/lib/library/api";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useConversations, NEW_THREAD } from "@/hooks/use-conversations";
 import { useKbs } from "@/hooks/use-kbs";
@@ -49,6 +52,7 @@ import { agentCfgPayload } from "@/lib/agent-settings";
 import { isEditable, shortcutAction } from "@/lib/shortcuts";
 import type { AppUser, ScopeValue, Source, ThreadSummary, Turn } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { isPdf } from "@/lib/file-types";
 import { checkImageFile, imageFromUrl, shrinkImage, type QueryImage } from "@/lib/query-image";
 import { EMPTY_STATS, normalizeStats, type WorkspaceStats } from "@/lib/workspace-stats";
 import { useT } from "@/i18n/context";
@@ -73,7 +77,23 @@ const DEV_USER: AppUser = {
   emailVerifiedAt: null,
 };
 
-export function ChatApp({ initialRoute }: { initialRoute: Route }) {
+/** 開閉の状態は外に置く（開閉で会話の画面を描き直さない。components/shell/sidebar-state） */
+export function ChatApp(props: { initialRoute: Route }) {
+  const isMobile = useMediaQuery("(max-width: 768px)");
+  return (
+    <SidebarStateProvider isMobile={isMobile}>
+      <ChatScreen {...props} />
+    </SidebarStateProvider>
+  );
+}
+
+function ChatShell({ isMobile, isWide, ...props }: Omit<AppShellProps, "sidebarCollapsed" | "backdropVisible"> & { isMobile: boolean; isWide: boolean }) {
+  const collapsed = useSidebarCollapsed();
+  const backdropVisible = isWide ? false : isMobile ? !collapsed || props.rightPanelShown : props.rightPanelShown;
+  return <AppShell {...props} sidebarCollapsed={collapsed} backdropVisible={backdropVisible} />;
+}
+
+function ChatScreen({ initialRoute }: { initialRoute: Route }) {
   const { t } = useT();
   const push = useToast();
   const { tweaks, setTweak } = useTweaks();
@@ -128,7 +148,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const [finishedHidden, setFinishedHidden] = useState(false);
   // ⌘K の候補。開いた時点の一覧を持つ（null = 閉じている）
   const [palette, setPalette] = useState<PaletteItem[] | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { setCollapsed: setSidebarCollapsed, toggle: toggleSidebar, isCollapsed } = useSidebarActions();
   const [composerValue, setComposerValue] = useState("");
   // 質問に添える画像（specs/017）。imageInput（use-models）は API が図の説明用モデルを持つときだけ true
   const [queryImage, setQueryImage] = useState<QueryImage | null>(null);
@@ -138,6 +158,9 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const [activeCiteTurn, setActiveCiteTurn] = useState(0);
   const [activeSourceId, setActiveSourceId] = useState("");
   const [highlightSectionId, setHighlightSectionId] = useState<string | null>(null);
+  // 出典パネルの引用箇所の中で、印を付ける回答の文（specs/053 R16）
+  const [look, setLook] = useState<Look | null>(null);
+  const [sourceView, setSourceView] = useState<SourceView>("html");
   const [stats, setStats] = useState<WorkspaceStats | null>(null);
   const [scope, setScope] = useState<ScopeValue>({
     id: "kb:all",
@@ -178,7 +201,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
 
   const conv = convs[activeId ?? NEW_THREAD];
   const turns: Turn[] = useMemo(() => conv?.turns ?? [], [conv]);
-  const { scrollRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset: resetScroll } = useChatScroll(turns, turns.at(-1)?.status === "running");
+  const { scrollRef, dockRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset: resetScroll } = useChatScroll(turns, turns.at(-1)?.status === "running");
   const answer = useAnswerActions({ turns, threadId: activeId, setFeedback, markUnsaved });
 
   const markRead = (id: string | null) =>
@@ -249,13 +272,6 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
   const rightPanelShown = rightPanelOpen && phase !== "empty" && page.view === "chat";
   // 首ページ: スレッドが空で、開こうとしているスレッドの読み込み中でもないとき
   const home = phase === "empty" && !(activeId && !conv?.loaded);
-
-  // モバイルに切り替わったらサイドバーを閉じる
-  const [wasMobile, setWasMobile] = useState(isMobile);
-  if (wasMobile !== isMobile) {
-    setWasMobile(isMobile);
-    if (isMobile) setSidebarCollapsed(true);
-  }
 
   // ── 操作 ─────────────────────────────────────────────────────────────
   const selectThread = (id: string | null) => {
@@ -404,12 +420,15 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     cancel(runId).catch(() => push(t.feedback.runFailed, "error"));
   };
 
-  const openCitation = (n: number, idx: number) => {
+  const openCitation = (n: number, idx: number, ref?: EvidenceRef, fromWindow = false) => {
     const c = turns[idx]?.citationMap[n];
     if (!c) return;
+    // 原本の窓から開いたときは、窓で見えていたものの続きを見せる（specs/053 R29）
+    if (fromWindow) setSourceView(isPdf(turns[idx].sources.find((s) => s.id === c.sourceId)?.title ?? "") ? "original" : "html");
     setActiveCiteTurn(idx);
     setActiveSourceId(c.sourceId);
     setHighlightSectionId(c.sectionId);
+    setLook(ref ? lookAt(turns[idx].answer, turns[idx].query, ref) : null);
     setRightPanelOpen(true);
   };
 
@@ -468,7 +487,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         setRightPanelOpen(false);
         return;
       }
-      if (e.key === "Escape" && isMobile && !sidebarCollapsed) {
+      if (e.key === "Escape" && isMobile && !isCollapsed()) {
         setSidebarCollapsed(true);
         return;
       }
@@ -481,7 +500,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
       if (action === "new-thread") {
         selectThread(null);
         setComposerValue("");
-      } else if (action === "toggle-sidebar") setSidebarCollapsed((c) => !c);
+      } else if (action === "toggle-sidebar") toggleSidebar();
       else if (action === "open-settings") setSettingsOpen(true);
       else if (action === "open-help") setHelpOpen(true);
       else if (action === "command-palette") setPalette((p) => (p ? null : paletteItems()));
@@ -500,25 +519,22 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
     running: convs[th.id]?.turns.at(-1)?.status === "running",
     unread: unread.has(th.id),
   }));
-  const backdropVisible = isWide ? false : isMobile ? !sidebarCollapsed || rightPanelShown : rightPanelShown;
 
   return (
     <>
-      <AppShell
-        sidebarCollapsed={sidebarCollapsed}
+      <ChatShell
+        isMobile={isMobile}
+        isWide={isWide}
         rightPanelShown={rightPanelShown}
         panelWidth={panelWidth}
         compact={tweaks.density === "compact"}
-        backdropVisible={backdropVisible}
         onBackdropClick={() => {
           setSidebarCollapsed(true);
           setRightPanelOpen(false);
         }}
         sidebar={
           <Sidebar
-            collapsed={sidebarCollapsed}
-            drawerOpen={isMobile && !sidebarCollapsed}
-            onToggle={() => setSidebarCollapsed((c) => !c)}
+            isMobile={isMobile}
             threads={threadList}
             activeThreadId={page.view === "chat" ? (activeId ?? "") : ""}
             onOpenLibrary={(kbId) => openPage({ view: "library", kbId })}
@@ -553,6 +569,9 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
               messageId={citeTurn?.status === "done" ? citeTurn.messageId : undefined}
               activeSourceId={activeSourceId}
               highlightSectionId={highlightSectionId}
+              look={look}
+              view={sourceView}
+              onViewChange={setSourceView}
               onSetActive={(id) => {
                 setActiveSourceId(id);
                 setHighlightSectionId(null);
@@ -582,9 +601,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         ) : (
         <main
           className={cn(
-            "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden bg-bg",
-            // 首ページでは地を透かして、後ろで漂う光（AmbientGlow）を見せる
-            home && "bg-transparent",
+            "grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden",
           )}
         >
           {/* 首ページの後ろでゆっくり漂う光。サイドバーの下まで広げ、半透明のサイドバー越しにも見せる */}
@@ -611,16 +628,20 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
               狭い画面では挨拶のすぐ下に入力欄を置く（キーボードに隠れない）。会話になると入力欄は下端へ滑る。 */}
           <div
             className={cn(
-              "relative grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden",
+              "relative col-start-1 row-end-3 grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden",
               home
-                ? "grid-rows-[minmax(0,1fr)_auto_minmax(0,1.2fr)] max-md:grid-rows-[auto_auto_minmax(0,1fr)]"
-                : "grid-rows-[1fr_auto]",
+                ? "row-start-2 grid-rows-[minmax(0,1fr)_auto_minmax(0,1.2fr)] max-md:grid-rows-[auto_auto_minmax(0,1fr)]"
+                : // 会話は上部バーと入力欄の後ろを通す（specs/052 R5）
+                  "row-start-1 grid-rows-[minmax(0,1fr)_auto]",
             )}
           >
             <div
               ref={scrollRef}
               onScroll={onScroll}
-              className={cn("overflow-x-hidden overflow-y-auto", home && "flex items-end justify-center")}
+              className={cn(
+                "overflow-x-hidden overflow-y-auto",
+                home ? "flex items-end justify-center" : "col-start-1 row-start-1 row-end-3 min-h-0 scroll-pb-(--dock-h) scroll-pt-[60px]",
+              )}
             >
               {phase === "empty" ? (
                 activeId && !conv?.loaded ? (
@@ -629,12 +650,12 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
                   <HomeHero user={user} />
                 )
               ) : (
-                <div
+                <ConversationColumn
                   // スレッドを切り替えたら、中身を短く淡く出す（specs/025 R30）
                   key={opened}
                   className={cn(
-                    "mx-auto flex max-w-[1020px] animate-fade-in flex-col gap-6 px-8 pb-[60px] pt-7 motion-reduce:animate-none max-md:max-w-none max-md:gap-[18px] max-md:px-3.5 max-md:pb-20 max-md:pt-[18px]",
-                    tweaks.density === "compact" && "gap-4 px-5 pb-10 pt-[18px]",
+                    "mx-auto flex max-w-[1020px] animate-fade-in flex-col gap-6 px-8 pb-[calc(var(--dock-h,130px)+28px)] pt-20 motion-reduce:animate-none max-md:max-w-none max-md:gap-[18px] max-md:px-3.5 max-md:pt-[68px]",
+                    tweaks.density === "compact" && "gap-4 px-5 pt-[70px]",
                   )}
                 >
                   <Transcript
@@ -657,13 +678,23 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
                     liveAttachments={[]}
                     isLiveLastTurn={false}
                   />
-                </div>
+                </ConversationColumn>
               )}
             </div>
 
             <JumpToLatest visible={awayFromBottom && phase !== "empty"} running={running} onJump={jumpToLatest} />
 
-            <m.div layout="position" className={cn("min-w-0", home && "mx-auto w-full max-w-[760px]")}>
+            <m.div
+              ref={dockRef}
+              layout="position"
+              className={cn(
+                "min-w-0",
+                home
+                  ? "mx-auto w-full max-w-[760px]"
+                  : // 入力欄の下へ抜けた会話は、面を作らず地に溶かす
+                    "pointer-events-none relative z-[2] col-start-1 row-start-2 before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-[84px] before:bg-linear-to-t before:from-bg before:from-55% before:to-transparent",
+              )}
+            >
             <Composer
               value={composerValue}
               onChange={setComposerValue}
@@ -676,7 +707,6 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
               running={running}
               scope={scope}
               focusKey={composerFocus}
-              quiet={home}
               image={queryImage}
               imageBusy={imageBusy}
               onPickImage={imageInput ? (f) => void pickImage(f) : undefined}
@@ -722,7 +752,7 @@ export function ChatApp({ initialRoute }: { initialRoute: Route }) {
         </main>
         )}
         </div>
-      </AppShell>
+      </ChatShell>
       {confirmDialog}
       <AnimatePresence>{palette && <CommandPalette items={palette} onClose={() => setPalette(null)} />}</AnimatePresence>
       <AnimatePresence>

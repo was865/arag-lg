@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactRows, groupArgs, systemCallSummary } from "@/lib/chat/step-rows";
+import { compactRows, groupArgs, mergeTargets, needsAttention, systemCallSummary } from "@/lib/chat/step-rows";
 import type { ToolCall } from "@/lib/types";
 
 let id = 0;
@@ -69,5 +69,38 @@ describe("社内システムの行の言葉", () => {
   it("まとめた行の引数: 3 つまでは並べ、それより多いときは最初〜最後", () => {
     expect(groupArgs([stock("P-1"), stock("P-2")])).toBe("P-1・P-2");
     expect(groupArgs(["P-1042", "P-1043", "P-2010", "P-4002"].map((p) => stock(p)))).toBe("P-1042〜P-4002");
+  });
+});
+
+const down = (system: string) =>
+  step({ name: "system", label: "社内システムが応答しない", input: { kind: "mcp_unavailable", server: system, system }, output: { reason: "接続できません" }, durationMs: 0 });
+
+describe("相手だけが違う同じ記録（specs/042 R20）", () => {
+  it("続いていれば 1 行にまとめ、元の記録をすべて持つ", () => {
+    const a = down("保全システム");
+    const b = down("ERP");
+    const d = decide("回答を書いた");
+    expect(compactRows([a, b, d])).toEqual([{ kind: "targets", steps: [a, b], names: ["保全システム", "ERP"] }, { kind: "step", step: d }]);
+  });
+  it("1 件だけ・種類が違う・相手の名前が無い記録はまとめない", () => {
+    const off = { ...down("名簿"), input: { kind: "mcp_off", system: "名簿" } };
+    const list = [down("ERP"), off, budget(), budget()];
+    expect(mergeTargets(list)).toEqual(list.map((s) => ({ kind: "step", step: s })));
+  });
+});
+
+describe("注意の印（specs/042 R19）", () => {
+  const sys = (kind: string, output: Record<string, unknown> | null = null) => step({ name: "system", input: { kind }, output });
+  it("できなかった記録は注意、設定どおりに外したものと通過は注意にしない", () => {
+    expect(needsAttention(down("ERP"))).toBe(true);
+    expect(needsAttention(sys("mcp_denied"))).toBe(true);
+    expect(needsAttention(sys("mcp_denied", { restricted: ["単価"] }))).toBe(false);
+    expect(needsAttention(sys("mcp_off"))).toBe(false);
+    expect(needsAttention(sys("guard_passed"))).toBe(false);
+  });
+  it("続けて聞く候補は、作る途中の失敗だけを注意にする（候補が無かっただけなら普通）", () => {
+    expect(needsAttention(sys("followups", { error: "時間切れ" }))).toBe(true);
+    expect(needsAttention(sys("followups", { error: "候補が無かった" }))).toBe(false);
+    expect(needsAttention(sys("followups", { questions: ["a"] }))).toBe(false);
   });
 });

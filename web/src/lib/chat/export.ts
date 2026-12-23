@@ -69,11 +69,11 @@ const KATEX_CSS = "https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.css"
 
 // 配色は画面と同じ「朱印」（globals.css の .theme-light / .theme-dark。specs/025 R47）
 const STYLE = `
-:root{--bg:#f5f4f1;--fg:#17181a;--fg2:#2b2d31;--muted:#6c7078;--line:rgba(23,24,26,.12);--soft:#eeede9;--accent:#b93321;--accent-soft:rgba(210,64,43,.10)}
+:root{--bg:#f5f4f1;--fg:#17181a;--fg2:#2b2d31;--muted:#6c7078;--line:rgba(23,24,26,.12);--soft:#eeede9;--accent:#b93321;--accent-soft:rgba(210,64,43,.10);--sans:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Segoe UI",sans-serif}
 @media (prefers-color-scheme: dark){:root{--bg:#111214;--fg:#ecebe7;--fg2:#d2d1cc;--muted:#9a9ca2;--line:rgba(255,255,255,.1);--soft:#1a1b1e;--accent:#f0806e;--accent-soft:rgba(238,100,80,.16)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.8 var(--sans);-webkit-font-smoothing:antialiased}
 main{max-width:720px;margin:0 auto;padding:56px 24px 72px}
 .meta{font-size:12px;color:var(--muted);letter-spacing:.02em}
 h1{font-size:24px;line-height:1.45;letter-spacing:-.01em;margin:10px 0 32px;font-weight:700}
@@ -90,6 +90,13 @@ th,td{border-bottom:.5px solid var(--line);padding:7px 12px;text-align:left;vert
 th{font-weight:600;color:var(--fg);border-bottom-color:var(--muted)}
 a{color:var(--accent);text-decoration:none}
 a[href^="#src-"]{display:inline-block;min-width:1.5em;margin:0 1px;padding:0 5px;border-radius:5px;background:var(--accent-soft);font-size:11px;font-weight:600;line-height:1.7;text-align:center;vertical-align:2px;font-variant-numeric:tabular-nums}
+.katex{font-size:1.14em;color:var(--fg)}
+.katex .text{font-family:var(--sans);font-size:.86em}
+.katex .mord:not(.text)+.text{font-size:.8em;color:var(--muted)}
+.katex:not(:has(.mathnormal)) :is(.mbin,.mrel){color:var(--muted)}
+.answer :not(.katex-display)>.katex:has(.mrel){padding:2px 7px;border-radius:6px;background:var(--soft);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.answer .katex-display{margin:12px 0;padding:14px 16px;border-radius:10px;background:var(--soft)}
 hr{border:0;border-top:.5px solid var(--line);margin:44px 0 24px}
 h2.sources{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;margin:0 0 14px}
 ol.sources{list-style:none;margin:0;padding:0}

@@ -107,26 +107,35 @@ export function DialogContent({
 /**
  * 見出しなどを自前で組む大きなダイアログ用（ヘルプなど）。暗転・フォーカス・Esc だけを受け持つ。
  * title は読み上げ用（画面には出さない）。
+ * glass は、読むものでなく操作を選ぶ面（⌘K）だけに使う。暗転を淡くして、後ろの画面を透かす（specs/052）。
  */
 export function DialogFrame({
   title,
   layer = "base",
+  glass,
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof D.Content>, "title"> & { title: string; layer?: "base" | "top" }) {
+}: Omit<React.ComponentProps<typeof D.Content>, "title"> & { title: string; layer?: "base" | "top"; glass?: boolean }) {
   return (
     <D.Portal>
       <D.Overlay
         className={cn(
-          "fixed inset-0 grid place-items-center data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out bg-[rgba(20,18,15,0.35)] p-6 motion-reduce:animate-none! max-md:p-0",
+          "fixed inset-0 grid place-items-center p-6 motion-reduce:animate-none! max-md:p-0",
+          glass
+            ? "bg-(--glass-scrim) data-[state=open]:animate-scrim-in data-[state=closed]:animate-scrim-out"
+            : "bg-[rgba(20,18,15,0.35)] data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out",
           layer === "top" ? "z-[250]" : "z-[230]",
         )}
       >
         <D.Content
           aria-describedby={undefined}
           className={cn(
-            "max-w-full overflow-hidden rounded-sheet border-[0.5px] border-divider-strong bg-surface shadow-e3 outline-none data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out motion-reduce:animate-none!",
+            "max-w-full overflow-hidden outline-none",
+            glass
+              ? "rounded-[22px] glass [--glass-blur:24px] shadow-[var(--glass-rim),var(--shadow-3)]"
+              : "rounded-sheet border-[0.5px] border-divider-strong bg-surface shadow-e3",
+            "data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out motion-reduce:animate-none!",
             className,
           )}
           {...props}

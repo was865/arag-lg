@@ -25,13 +25,12 @@ Better Auth 標準表 + 追加列。
 | `account` | id, userId, providerId, accountId, password(hash), … | |
 | `verification` | id, identifier, value, expiresAt | メール検証・パスワード再設定 |
 | `jwks` | id, publicKey, privateKey, createdAt | jwt プラグイン（Python 検証用） |
-| （後続）`organization` / `member` / `team` / `teamMember` / `invitation` | | チーム機能を入れるとき organization プラグインで追加 |
 
 旧版との対応: `users.first_name / initials / org` は表示用の派生値なので保存しない（name から算出、組織名は設定値）。`users.disabled_at` → `banned`。`users.onboarded_at` は後続。`session_tokens`（自前 jti 失効表）→ `session`。`auth_tokens` → `verification`。
 
 ## 3. Python（`app` スキーマ）
 
-### 3.1 知識ベースと文書（旧版の内容寻址をそのまま継承）
+### 3.1 ナレッジベースと文書（内容のハッシュで持つ）
 
 ```
 knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
@@ -41,13 +40,16 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 
 | 表 | 列 | 備考 |
 |---|---|---|
-| `knowledge_bases` | id, **kind**（personal / org）, owner_user_id（personal のみ）, name, status（active / archived）, deleted_at, deleted_by, created_at | 個人 KB はユーザーごとに 1 つ（部分 UNIQUE）。後続で kind=team と `kb_grants` を追加 |
-| `folders` | id, kb_id, parent_id, name, deleted_at, deleted_by, created_at | 表示専用ツリー。生存行だけの兄弟名 UNIQUE（部分 index） |
-| `contents` | **content_hash**（PK, sha256）, mime, size, page_count, status, error, raw_path, parsed_path, ref_count, indexed_at, parser_version, chunker_version, embed_model, created_at | 同一バイトは 1 回だけ解析。`*_version` / `embed_model` は reindex 判定用（新規） |
+| `knowledge_bases` | id, **kind**（personal / org）, owner_user_id（personal のみ）, name, status（active / archived）, deleted_at, deleted_by, created_at | 個人のナレッジベースは利用者ごとに 1 つ。共有のもの（org）を見られる人は `kb_shares` で決める |
+| `kb_shares` | id, kb_id, subject_type（everyone / department / user）, subject_id, role, created_by, created_at | 共有リスト（024）。UNIQUE(kb_id, subject_type, subject_id) |
+| `departments` | id, name, created_at | 部門（024） |
+| `department_members` | department_id, user_id, role | 部門の所属と部門管理者 |
+| `folders` | id, kb_id, parent_id, name, deleted_at, deleted_by, created_at | 表示専用のツリー。検索に影響しない |
+| `contents` | **content_hash**（PK, sha256）, mime, ext, size, page_count, status, error, ref_count, parser, chunker_version, embed_model, sparse_version, parse_warnings, indexed_at, created_at | 同じ内容は 1 回だけ解析する。版の列は reindex の判定に使う |
 | `documents` | id, kb_id, content_hash, folder_id, filename, uploaded_by, deleted_at, deleted_by, created_at | UNIQUE(kb_id, content_hash)。引用・URL の識別子 |
-| `sections` | id, content_hash, ordinal, heading_path, level, page_start, page_end, text, token_len | **新規**: 親チャンク（章・節）。`read_section` / `get_outline` / 引用表示に使う |
-| `chunks` | id, content_hash, section_id, ordinal, block_type（text / table / figure_caption …）, page_start, page_end, text, **context**（contextualization 文）, token_len | 子チャンク。ベクトル化する本文は `context + text` |
-| `ingest_jobs` | id, content_hash, status, stage, progress, stage_detail, error, attempts, created_at, updated_at | 段階: parsing → chunking → contextualizing → embedding → indexing → ready |
+| `sections` | id, content_hash, ordinal, heading_path, level, page_start, page_end, text, token_len | 親チャンク（章・節）。`read_section`・`get_outline`・出典の表示に使う |
+| `chunks` | id, content_hash, section_id, ordinal, block_type, heading_path, page_start, page_end, text, **context**, context_source, token_len, boxes(jsonb), asset | 子チャンク。`boxes` はページの中の枠（原本の印）、`asset` は図の原図の名前（044） |
+| `ingest_jobs` | id, content_hash, status, stage, progress, stage_detail, error, error_detail, attempts, run_after, locked_by, heartbeat_at, cancel_requested, usage(jsonb), created_at, started_at, finished_at | ingest のキューの本体 |
 
 削除と GC: 文書・フォルダ・KB は `deleted_at` で論理削除 → 30 日後にワーカーが物理削除し、`contents.ref_count` が 0 になった実体（ファイル・行・Qdrant 点）を GC。
 
@@ -55,11 +57,11 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 
 | 表 | 列 | 備考 |
 |---|---|---|
-| `threads` | id, user_id, title, pinned, created_at, updated_at | LangGraph の `thread_id` と同じ値 |
-| `messages` | id, thread_id, ordinal, query, answer_text, model_id, tokens_in, tokens_out, duration_ms, steps(jsonb), no_answer_reason, suggestions(jsonb、続けて聞く候補。specs/028), checkpoint_id, run_id, created_at | 1 ターン = 1 行。run 完了時に確定。`steps` は旧 `ToolCall[]` 形式（履歴表示用）。`checkpoint_id` は分岐（再生成・質問編集）の起点 |
+| `threads` | id, user_id, title, pinned, visibility（private / org / public）, share_token, created_at, updated_at | LangGraph の `thread_id` と同じ値。共有は 008 |
+| `messages` | id, thread_id, ordinal, query, answer_text, status, model_id, tokens_in, tokens_out, duration_ms, steps(jsonb), sources(jsonb), citation_map(jsonb), no_answer_reason, request(jsonb), suggestions(jsonb), checkpoint_id, run_id, created_at | 1 ターン = 1 行。`steps` は実行の記録、`request` は送ったときの設定（画像・モードを含む）。`checkpoint_id` は分岐（再生成・質問の編集）の起点 |
 | `citations` | id, message_id, ordinal(n), document_id, chunk_id, section_id, document_title, heading_path, snippet, block_type, page, score | 旧版と同じ。文書削除後も表示できるようスナップショットを保持 |
-| `message_feedback` | id, message_id(UNIQUE), user_id, rating（up / down）, reason_tags[]（error を含む。specs/028）, comment, trace_id, status（open / resolved）, resolved_by, resolved_at, created_at, updated_at | `trace_id` は Langfuse（任意）との突合用 |
-| `runs` | id, thread_id, message_id, user_id, status（running / completed / failed / cancelled）, started_at, finished_at, error | 実行中 run の検出・再接続。イベント本体は Redis Stream（TTL 1 時間） |
+| `message_feedback` | id, message_id, user_id, rating（up / down）, reason_tags(jsonb), comment, trace_id, status（open / resolved）, resolved_by, resolved_at, created_at, updated_at | 評価と技術者への報告（028） |
+| `runs` | id, thread_id, message_id, user_id, status（queued / running / completed / failed / cancelled）, request(jsonb), model_id, locked_by, heartbeat_at, error_code, error, created_at, started_at, finished_at | run のキューの本体で、再接続にも使う。イベントは Redis Stream |
 
 **checkpoint と `messages` の関係**: LangGraph の checkpoint が**エージェント状態の正**（再開・分岐・interrupt に使う）。`messages` / `citations` は一覧・履歴表示・分析のための**確定済みビュー**で、run 完了時に 1 トランザクションで書く。履歴表示で checkpoint を読む必要は無い。
 
@@ -67,10 +69,14 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 
 | 表 | 列 | 備考 |
 |---|---|---|
-| `audit_logs` | id, ts, actor_id, actor_email, action, resource_type, resource_id, result（ok / denied / error）, ip, request_id, detail(jsonb) | 追記専用（旧版 web の `audit_logs` と rag の `audit_events` を統合）。認証イベントは Better Auth の hook から Python に送るか、Next 側で同じ形式に書く（P4 で決定） |
-| `llm_provider_keys` | provider（PK）, encrypted_key, key_last4, updated_at, updated_by | AES-256-GCM。env が設定されていれば env 優先（旧版どおり） |
-| `llm_model_config` | id（'default' 固定）, config(jsonb), updated_at, updated_by | 内置目録への差分 |
-| `usage_monthly` | user_id, month, tokens | 月次トークン上限の判定用（旧版は messages を集計していた） |
+| `audit_logs` | id, ts, actor_id, actor_email, action, resource_type, resource_id, result, ip, request_id, detail(jsonb) | 追記専用（011）。Next の側で起きたことは `POST /v1/admin/audit` で書く |
+| `llm_credentials` | id, provider, label, secret_enc, key_hint, base_url, created_by, created_at, updated_at | モデルの接続（013）。API キーは暗号化し、画面には末尾だけを出す |
+| `llm_models` | id, label, model, credential_id, kwargs(jsonb), tags(jsonb), enabled, position, created_at, updated_at | 会話で選べるモデル。`.env` の `ARAG_CHAT_MODELS` より前に並び、使える先頭が既定になる |
+| `mcp_servers` | id, name, label, description, url, auth_kind（none / identity / bearer）, secret_enc, enabled, timeout_sec, checked_at, check_error, created_by, created_at, updated_at | 社内システム（032） |
+| `mcp_server_shares` | server_id, subject_type（everyone / department）, subject_id | 使える範囲 |
+| `mcp_tools` | server_id, name, description, input_schema(jsonb), read_only, enabled, fetched_at, def_hash, side_effect（read / write）, approved_hash, approved_description, approved_input_schema, approved_read_only, approved_by, approved_at, model_description | ツールの今の定義と、審査した定義（038）。有効で、読み取りで、審査済みのものだけを使う |
+
+月ごとのトークンは表を持たず、`messages` を集計して上限と比べる。
 
 ## 4. Qdrant
 
@@ -81,7 +87,7 @@ collection `chunks`（embedding モデルを切り替えるときは `chunks__<m
 | point id | `chunks.id` |
 | named vector `dense` | bge-m3（1024 次元, cosine）／比較候補 ruri-v3-310m（768 次元） |
 | sparse vector `bm25` | Sudachi（モード C + 正規化形）で分かち書きした語の出現数、`modifier: idf` |
-| payload | content_hash, section_id, document_ids[]（参照中の文書）, kb_ids[]（参照中の KB）, block_type, page_start, heading_path, lang |
+| payload | content_hash, section_id, document_ids[]（参照中の文書）, kb_ids[]（参照中のナレッジベース）, block_type, page_start, heading_path |
 | payload index | content_hash, kb_ids, document_ids, block_type（keyword） |
 
 - 旧版は検索時に SQL で可視 KB の content_hash 一覧を解決して渡していた。新版は payload に `kb_ids` / `document_ids` を持たせ、**文書の追加・移管・削除のたびに set_payload で更新**する（Qdrant フィルタで完結し、KB が大きくても検索リクエストが肥大しない）。整合性はワーカーの定期照合で担保する。
@@ -94,7 +100,8 @@ collection `chunks`（embedding モデルを切り替えるときは `chunks__<m
 | `run:{run_id}:events` | Stream | SSE 中継（entry id = `Last-Event-ID`） | 完了後 1 時間 |
 | `run:{run_id}:cancel` | String | 取消フラグ | 1 時間 |
 | `ingest:job:{id}` | Pub/Sub | ingest 進捗の通知（キュー本体は Postgres の `ingest_jobs`） | — |
-| `rl:{scope}:{key}` | String/ZSet | レート制限 | 窓長 |
+| `rl:runs:{user_id}:{分}` | String | 1 分あたりの質問の数 | 窓の長さ |
+| `arag:mcp:health:{name}` | String | 社内システムの接続の状態 | 30 秒 |
 
 ## 6. ファイルストレージ
 
@@ -103,7 +110,8 @@ collection `chunks`（embedding モデルを切り替えるときは `chunks__<m
   original.<ext>         原本
   docling.json           Docling の DoclingDocument（再チャンク用に保存）
   rendered.md            プレビュー用 Markdown
-  layout.json            ページ座標（引用ハイライト用）
+  parse_report.json      解析の記録と警告（specs/030）
+  preview.v1.pdf         Office の原本を変換した表示用の PDF（初回の表示で作る。specs/055）
   assets/                抽出画像
 ```
 

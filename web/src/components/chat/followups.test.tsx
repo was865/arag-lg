@@ -105,7 +105,7 @@ describe("followups の記録の表示", () => {
     const dropped = render(
       <SystemFields data={{ kind: "followups", history_turns: 2, dropped: [{ question: "在庫数は？", reason: "これまでの質問と同じ" }] }} t={ja} />,
     );
-    expect(dropped).toContain("落とした候補");
+    expect(dropped).toContain("除外した候補");
     expect(dropped).toContain("在庫数は？（これまでの質問と同じ）");
     expect(dropped).toContain("渡した前のターンの数");
     // 利用者の設定で作らなかった（specs/028 R7）

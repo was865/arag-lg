@@ -51,7 +51,7 @@ export function attentionItems({ openFeedback, llm, mcp, systems }: AdminStatus)
     if (!llm.encryption_ready) conn("secret-key", 1, "API キーを登録できません", "/admin/models", "暗号化の鍵 ARAG_SECRET_KEY がありません");
   }
   if (mcp && !mcp.identity_ready && mcp.servers.some((s) => s.enabled && s.auth_kind === "identity")) {
-    conn("identity-key", 1, "利用者の身元を社内システムに渡せません", "/admin/systems", "署名の鍵 ARAG_MCP_IDENTITY_KEY がありません");
+    conn("identity-key", 1, "利用者情報を社内システムに渡せません", "/admin/systems", "署名鍵 ARAG_MCP_IDENTITY_KEY がありません");
   }
   const down = (systems ?? []).filter((s) => s.state === "down");
   if (down.length) conn("systems-down", down.length, `社内システム ${down.length} 件が停止しています`, "/admin/systems", names(down));

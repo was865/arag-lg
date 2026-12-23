@@ -8,7 +8,8 @@ import { interpolate } from "@/i18n/interpolate";
 import { groupArgs, groupMs, type StepRow } from "@/lib/chat/step-rows";
 import { cn, formatMs } from "@/lib/utils";
 import { SubStepRow } from "./index";
-import { StatusIcon, TOOL_ICONS, sectionLabelCls } from "./shared";
+import { LeadIcon, StepTime, sectionLabelCls } from "./shared";
+import { DecideNote, stepBodyCls, stepRowCls } from "./step-views";
 import { recordFromOutput } from "./system-record";
 import { DataTable } from "./table-result";
 
@@ -46,7 +47,7 @@ export function GroupBody({ row, expandedMap, onToggleStep, t }: { row: GroupRow
       )}
       <section>
         <div className={sectionLabelCls}>{interpolate(t.chat.groupCalls, { n: String(row.steps.length) })}</div>
-        <div className="flex flex-col gap-px">
+        <div className="-mx-2 flex flex-col gap-px">
           {row.steps.map((s) => (
             <SubStepRow key={s.id} step={s} expanded={!!expandedMap[s.id]} onToggle={() => onToggleStep(s.id)} t={t} bare />
           ))}
@@ -58,7 +59,7 @@ export function GroupBody({ row, expandedMap, onToggleStep, t }: { row: GroupRow
             <span className="mr-1 inline-block transition-transform group-open/dec:rotate-90">›</span>
             {interpolate(t.chat.groupDecides, { n: String(row.decides.length) })}
           </summary>
-          <div className="mt-1 flex flex-col gap-px">
+          <div className="-mx-2 mt-1 flex flex-col gap-px">
             {row.decides.map((d) => (
               <SubStepRow key={d.id} step={d} expanded={!!expandedMap[d.id]} onToggle={() => onToggleStep(d.id)} t={t} />
             ))}
@@ -85,35 +86,23 @@ export function GroupCard({
   onToggleStep: (id: string) => void;
   t: Dictionary;
 }) {
-  const decideMs = row.decides.reduce((a, d) => a + (d.durationMs || 0), 0);
   return (
-    <div data-step={row.steps[0]!.id} data-group={row.steps.length} className="border-b-[0.5px] border-divider last:border-b-0">
+    <div data-step={row.steps[0]!.id} data-group={row.steps.length}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
         title={`${row.server}__${row.tool}`}
         className={cn(
-          "grid w-full cursor-pointer grid-cols-[16px_16px_auto_1fr_auto_auto_16px] items-center gap-2.5 border-0 px-3.5 py-[9px] text-left text-footnote text-fg hover:bg-surface",
-          "max-md:grid-cols-[16px_16px_1fr_auto_16px] max-md:gap-2 max-md:px-3",
+          stepRowCls(true),
+          "cursor-pointer hover:bg-surface",
         )}
       >
-        <StatusIcon status={groupStatus(row)} t={t} name="system_query" />
-        <span className="grid place-items-center text-muted">
-          <svg viewBox="0 0 16 16" width="13" height="13">
-            {TOOL_ICONS.system_query}
-          </svg>
-        </span>
+        <LeadIcon step={row.steps[0]!} status={groupStatus(row)} t={t} />
         <span className="truncate text-footnote font-semibold text-fg">{row.system}</span>
         <span className="min-w-0 truncate text-footnote text-muted max-md:hidden">{groupSummary(row, t)}</span>
-        {decideMs > 0 ? (
-          <span className="whitespace-nowrap font-mono text-mini tabular-nums text-muted-2 max-md:hidden">
-            {interpolate(t.chat.decideNote, { ms: formatMs(decideMs) })}
-          </span>
-        ) : (
-          <span aria-hidden className="max-md:hidden" />
-        )}
-        <span className="font-mono text-caption tabular-nums text-muted">{formatMs(groupMs(row.steps))}</span>
+        <DecideNote decides={row.decides} t={t} />
+        <StepTime steps={row.steps} ms={groupMs(row.steps)} className="text-caption text-muted" t={t}>{formatMs(groupMs(row.steps))}</StepTime>
         <span className={cn("text-muted transition-transform", expanded && "rotate-180")}>
           <svg viewBox="0 0 16 16" width="11" height="11">
             <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -121,7 +110,7 @@ export function GroupCard({
         </span>
       </button>
       {expanded && (
-        <div className="mb-3 ml-[45px] mr-3.5 border-l-[1.5px] border-divider pl-3.5 pt-0.5 max-md:ml-5">
+        <div className={stepBodyCls(true)}>
           <div className="mb-2 text-caption text-muted md:hidden">{groupSummary(row, t)}</div>
           <GroupBody row={row} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />
         </div>

@@ -5,11 +5,14 @@ from collections.abc import Awaitable, Callable
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from arag.db.models import Chunk, Content, Document
 from arag.ingest.index import QdrantIndex
 from arag.ingest.pipeline import run_ingest
+from arag.kb.office import PREVIEW_NAME
+from arag.storage import LocalStorage, content_prefix
 
 from .conftest import ADMIN, ALICE, BOB, RecordingSync, as_user
 from .ingest_helpers import make_deps
@@ -207,6 +210,23 @@ async def test_previews(
     assert (await client.get(f"/v1/documents/{doc}/sections", headers=BOB)).status_code == 404
     chunks = (await client.get(f"/v1/documents/{doc}/chunks", headers=ALICE)).json()
     assert chunks[0]["context"].startswith("規程 >") and chunks[0]["section_id"] == outline[0]["id"]
+    # 引用した箇所の位置（specs/053 R8）。チャンクの id でも章の id でも引ける。md には枠が無い
+    for item in (chunks[0]["id"], outline[1]["id"]):
+        res = await client.get(f"/v1/documents/{doc}/passages/{item}", headers=ALICE)
+        assert res.status_code == 200 and res.json() == {"page": None, "boxes": []}
+        assert (await client.get(f"/v1/documents/{doc}/passages/{item}", headers=BOB)).status_code == 404
+    missing = await client.get(f"/v1/documents/{doc}/passages/{uuid.uuid4()}", headers=ALICE)
+    assert missing.status_code == 404
+    box = {"page": 3, "bbox": [1.0, 2.0, 3.0, 4.0], "origin": "BOTTOMLEFT"}
+    async with sessionmaker() as s:
+        first = update(Chunk).where(Chunk.id == uuid.UUID(chunks[0]["id"]))
+        await s.execute(first.values(boxes=[box], page_start=3))
+        await s.commit()
+    for item in (chunks[0]["id"], chunks[0]["section_id"]):
+        assert (await client.get(f"/v1/documents/{doc}/passages/{item}", headers=ALICE)).json() == {
+            "page": 3,
+            "boxes": [box],
+        }
     for bad in ["..%2Fdocling.json", ".hidden", "x"]:
         assert (await client.get(f"/v1/documents/{doc}/assets/{bad}", headers=ALICE)).status_code == 404
     # 他人は参照できない
@@ -276,3 +296,33 @@ async def test_overview_counts_formats_failures_and_citations(
     # 他人の個人 KB の文書は、引用されていても出さない
     bob = (await client.get("/v1/documents/overview", headers=BOB)).json()
     assert bob["documents"] == 0 and bob["top_cited"] == [] and bob["recent"] == []
+
+
+async def test_office_preview(
+    make_client: Callable[..., Awaitable[httpx.AsyncClient]],
+    sessionmaker: async_sessionmaker[AsyncSession],
+    qdrant_index: QdrantIndex,
+    storage_root: str,
+) -> None:
+    """表示用 PDF（specs/055）。保存済みのものを、原本と同じ権限と Range で返す。"""
+    client = await make_client(index=qdrant_index, office_url="")
+    _, items = await _ingested(client, sessionmaker, qdrant_index, storage_root, [("規程.md", MD.encode())])
+    doc = items[0]["document_id"]
+    assert (await client.get(f"/v1/documents/{doc}/preview", headers=ALICE)).status_code == 415
+    async with sessionmaker() as s:
+        found = await s.scalar(select(Document).where(Document.id == uuid.UUID(doc)))
+        assert found is not None
+        await s.execute(update(Content).where(Content.content_hash == found.content_hash).values(ext="docx"))
+        await s.commit()
+    prefix = content_prefix(found.content_hash)
+    storage = LocalStorage(storage_root)
+    await storage.put(f"{prefix}/original.docx", b"office")
+    # 変換の容器が無い構成
+    assert (await client.get(f"/v1/documents/{doc}/preview", headers=ALICE)).status_code == 503
+    await storage.put(f"{prefix}/{PREVIEW_NAME}", b"%PDF-1.7 x")
+    res = await client.get(f"/v1/documents/{doc}/preview", headers=ALICE)
+    assert (res.status_code, res.content) == (200, b"%PDF-1.7 x")
+    assert res.headers["content-type"] == "application/pdf"
+    res = await client.get(f"/v1/documents/{doc}/preview", headers={**ALICE, "Range": "bytes=0-3"})
+    assert (res.status_code, res.content) == (206, b"%PDF")
+    assert (await client.get(f"/v1/documents/{doc}/preview", headers=BOB)).status_code == 404

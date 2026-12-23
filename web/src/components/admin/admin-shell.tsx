@@ -30,11 +30,11 @@ function Frame({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] bg-bg tablet:grid-cols-[260px_minmax(0,1fr)] tablet:grid-rows-1">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] bg-bg bg-wash tablet:grid-cols-[268px_minmax(0,1fr)] tablet:grid-rows-1">
       <SideNav current={section.key} />
       <main
         ref={main}
-        className={cn("relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-bg", section.fill && "tablet:overflow-hidden")}
+        className={cn("relative flex min-h-0 min-w-0 flex-col overflow-y-auto", section.fill && "tablet:overflow-hidden")}
       >
         <header className="mx-auto w-full max-w-[1120px] shrink-0 px-9 pb-5 pt-9 max-tablet:px-4 max-tablet:pb-4 max-tablet:pt-5">
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -75,7 +75,7 @@ function SideNav({ current }: { current: AdminSection["key"] }) {
   }, [current, badges]);
 
   return (
-    <aside className="flex min-w-0 border-divider bg-bg-2/65 tablet:flex-col tablet:border-r-[0.5px] tablet:px-2.5 tablet:py-3 max-tablet:items-center max-tablet:gap-1 max-tablet:border-b-[0.5px] max-tablet:px-2 max-tablet:py-2">
+    <aside className="flex min-w-0 border-divider tablet:my-2 tablet:ml-2 tablet:flex-col tablet:rounded-[18px] tablet:glass-still tablet:px-2.5 tablet:py-3 max-tablet:items-center max-tablet:gap-1 max-tablet:border-b-[0.5px] max-tablet:px-2 max-tablet:py-2">
       <Link
         href="/"
         aria-label="チャットへ戻る"

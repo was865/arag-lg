@@ -41,6 +41,7 @@ const themeBootstrap = `
     dark = !!t.dark;
     var el = document.documentElement;
     el.classList.add(dark ? 'theme-dark' : 'theme-light');
+    if (t.glass === false) el.classList.add('glass-off');
     // 版の印が無い保存値の旧既定（橙）は使わず、CSS の既定（朱）に任せる（lib/tweaks-migrate と同じ判定）
     var legacy = !(t.v >= ${TWEAKS_VERSION}) && String(t.accent).toLowerCase() === '${LEGACY_DEFAULT_ACCENT}';
     // 選べなくなった色は近い色へ（lib/tweaks-migrate と同じ）

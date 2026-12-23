@@ -1,7 +1,7 @@
 "use client";
 
-// ModelPicker：Composer の「モデル」ボタンに錨定するモデル選択ポップオーバー。
-// 設定モーダルを開かずその場で切替できる軽量経路として、chat / agents の双方から使う。
+// ModelPicker: Composer の「モデル」ボタンから開く、モデル選択のポップオーバー。
+// 設定を開かずに、その場で切り替えられる。
 
 import { Popover, PopoverContent, PopoverOption, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";

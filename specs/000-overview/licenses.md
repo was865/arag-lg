@@ -61,7 +61,7 @@
 | clsx / tailwind-merge（旧版 UI から移植） | npm | 2.1.1 / 3.7.0 | MIT | 2026-11-09 | https://www.npmjs.com/package/tailwind-merge |
 | react-markdown / remark-gfm / remark-math / rehype-katex | npm | 10.1.0 / 4.0.1 / 6.0.0 / 7.0.1 | MIT | 2026-11-09 | https://github.com/remarkjs/react-markdown |
 | katex / mermaid（回答中の数式・図） | npm | 0.16.47 / 11.17.2 | MIT | 2026-11-09 | https://github.com/mermaid-js/mermaid |
-| pdfjs-dist（解析の対照で原本の頁を描く。specs/030） | npm | 6.5.438 | Apache-2.0 | 2026-11-18 | https://github.com/mozilla/pdf.js |
+| pdfjs-dist（解析の対照と、出典の原本のページを描く。specs/030・053） | npm | 6.5.438 | Apache-2.0 | 2026-11-18 | https://github.com/mozilla/pdf.js |
 | @fontsource/inter / @fontsource/noto-sans-jp（フォント同梱） | npm | 5.3.0 / 5.3.1 | OFL-1.1 | 2026-11-09 | https://fontsource.org/fonts/noto-sans-jp |
 | @tailwindcss/typography（開発のみ） | npm | — | MIT | 2026-11-09 | https://www.npmjs.com/package/@tailwindcss/typography |
 | PostgreSQL | コンテナ | 17 系 | PostgreSQL | 2026-11-08 | https://www.postgresql.org/about/licence/ |
@@ -70,6 +70,8 @@
 | Valkey（代替） | コンテナ | 9.1.3 | BSD-3-Clause | 2026-11-08 | https://github.com/valkey-io/valkey |
 | text-embeddings-inference | コンテナ | v1.9.4 | Apache-2.0 | 2026-11-08 | https://github.com/huggingface/text-embeddings-inference |
 | Langfuse server（任意、`ee/` 不使用） | コンテナ | v4.76.0 | MIT | 2026-11-08 | https://github.com/langfuse/langfuse |
+| Gotenberg（Office の原本の表示用 PDF。specs/055。別の容器で、改変せずに使う） | コンテナ | 9.16.0-libreoffice | MIT（中の LibreOffice は MPL-2.0） | 2026-12-23 | https://github.com/gotenberg/gotenberg |
+| Gotenberg のイメージに入っているフォント | フォント | — | 使うもの: Noto CJK・Noto・Liberation・Carlito・Gelasio ほか（OFL-1.1）。**使わないもの: URW base35（AGPL-3.0、文書への埋め込みは例外で可）・Wine Tahoma（LGPL-2.1）。`office/fonts.conf` で外してある** | 2026-12-23 | イメージの `/usr/share/doc/fonts-*` |
 | LibreOffice（旧 Office 形式変換） | コンテナ内バイナリ | — | MPL-2.0 | 2026-11-08 | https://www.libreoffice.org/about-us/licenses/ |
 | BAAI/bge-m3 | モデル重み | — | MIT | 2026-11-08 | https://huggingface.co/BAAI/bge-m3 |
 | BAAI/bge-reranker-v2-m3 | モデル重み | — | Apache-2.0 | 2026-11-08 | https://huggingface.co/BAAI/bge-reranker-v2-m3 |
@@ -78,10 +80,10 @@
 | Qwen/Qwen2.5-VL-7B-Instruct-AWQ（図の説明、自前構成の既定。specs/016） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct-AWQ |
 | Qwen/Qwen3-VL-8B-Instruct-FP8（図の説明の代替） | モデル重み | — | Apache-2.0 | 2026-11-09 | https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-FP8 |
 | vllm/vllm-openai（GPU 機、profile llm） | コンテナ | v0.32.0 | Apache-2.0 | 2026-11-09 | https://github.com/vllm-project/vllm |
-| google/gemma-4-12B-it（会話・補助・contextualization・図の説明の既定。GPU 機は QAT INT4） | モデル重み | — | Apache-2.0（Gemma 4 の許諾の頁も素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
+| google/gemma-4-12B-it（2026-12-05 までの既定。今は使わない） | モデル重み | — | Apache-2.0（Gemma 4 の許諾のページも素の Apache-2.0） | 2026-12-05 | https://huggingface.co/google/gemma-4-12B-it |
 | google/gemma-4-26B-A4B-it（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/google/gemma-4-26B-A4B-it |
 | Qwen/Qwen3.6-35B-A3B（Mac 1 台の候補。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.6-35B-A3B |
-| Qwen/Qwen4-35B-A3B（Mac 1 台の候補。2026-12-03 公開。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |
+| Qwen/Qwen4-35B-A3B（会話・補助・contextualization・図の説明の既定。2026-12-05 から。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen4-35B-A3B |
 | ggml-org/Qwen4-35B-A3B-GGUF（上の GGUF。Q4_K_M・mmproj・MTP） | モデル重み | — | Apache-2.0（元と同じ） | 2026-12-05 | https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF |
 | Qwen/Qwen3.8-27B（Mac 1 台の対照。specs/041） | モデル重み | — | Apache-2.0 | 2026-12-05 | https://huggingface.co/Qwen/Qwen3.8-27B |
 | llama.cpp（llama-server。Mac の推論、local-inference。製品に含めず HTTP で呼ぶ） | ネイティブ | — | MIT | 2026-12-05 | https://github.com/ggml-org/llama.cpp |

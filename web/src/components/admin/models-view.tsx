@@ -647,7 +647,7 @@ function ModelDialog({
           <option value="">{creating ? `新規作成（${creating.base_url}）` : "なし（環境変数のキー）"}</option>
         </Select>
       </Field>
-      <Field label="モデル" hint="「provider:モデル名」の形です。">
+      <Field label="モデル" hint="「provider:モデル名」の形式で入力します。">
         <Input
           value={model}
           required

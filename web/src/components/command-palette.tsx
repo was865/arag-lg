@@ -48,7 +48,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogFrame title="検索して移動" className="w-[560px] self-start mt-[12vh] max-md:mt-0 max-md:w-full max-md:self-end max-md:rounded-b-none">
+      <DialogFrame glass title="検索して移動" className="w-[560px] self-start mt-[12vh] max-md:mt-0 max-md:w-full max-md:self-end max-md:rounded-b-none">
         <div className="flex items-center gap-2.5 border-b-[0.5px] border-divider px-4">
           <span className="text-muted">
             <Icon name="search" size={14} />
@@ -100,7 +100,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
                   if (el && i === active) el.scrollIntoView({ block: "nearest" });
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-2 text-body",
+                  "flex cursor-pointer items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-body",
                   i === active ? "bg-fg text-bg" : "text-fg-2",
                 )}
               >

@@ -569,7 +569,8 @@ async def _followups(
         output["error"] = out.error or "候補が無かった"
         if out.raw:
             output["raw"] = out.raw
-        summary = f"候補を作れなかった（{output['error']}）"
+        # 出せる候補が無かっただけのときは、失敗のように書かない
+        summary = f"候補を作れなかった（{out.error}）" if out.error else output["error"]
     events: list[dict[str, Any]] = []
     record_system(
         tag_node(events.append, "followups"),

@@ -27,7 +27,7 @@ export const MenuGroup = M.Group;
  * 開くときは開いた位置（ボタンの角）から広がり、閉じるときは縮んで消える（specs/025 R11）。
  */
 export const floatingSurface =
-  "z-[260] rounded-card border-[0.5px] border-divider-strong bg-surface shadow-e3 outline-none data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out motion-reduce:animate-none!";
+  "z-[260] rounded-[14px] glass [--glass-blur:22px] shadow-[var(--glass-rim),var(--shadow-3)] outline-none data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out motion-reduce:animate-none!";
 
 export function MenuContent({
   className,
@@ -71,7 +71,7 @@ export function MenuItem({
   return (
     <M.Item
       className={cn(
-        "group/mi flex cursor-default select-none items-center gap-2.5 rounded-control px-2.5 py-1.5 text-body text-fg outline-none",
+        "group/mi flex cursor-default select-none items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-body text-fg outline-none",
         "data-[highlighted]:bg-divider data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
         danger && "text-danger data-[highlighted]:bg-danger-soft",
         hint && "items-start",

@@ -43,7 +43,7 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain("46%");
     expect(html).toContain('aria-valuenow="46"');
-    expect(html).toContain("子の調査 2 件");
+    expect(html).toContain("サブエージェントの調査 2 件");
   });
 
   it("終わった後は済みの数を見出しに出して畳み、予算は出さない。済まなかった項目は知らせる", () => {
@@ -92,14 +92,14 @@ describe("深く調べるの部品（specs/039）", () => {
     expect(html).not.toContain("予算");
   });
 
-  it("見られなかったものを計画の下に出し、調べないまま回答した項目の数を正しく言う（specs/039 R30）", () => {
+  it("確認できなかったものを計画の下に出し、調べないまま回答した項目の数を正しく言う（specs/039 R30）", () => {
     const html = r(
       <DeepProgressPanel
         running={false}
         progress={{ plan: [{ text: "a", status: "done" }], budget: null, delegates: 0, unfinished: ["b"], unseen: ["保全システム: 作業指示は保全課・製造課の人だけが見られます"] }}
       />,
     );
-    expect(html).toContain("見られなかったもの");
+    expect(html).toContain("確認できなかったもの");
     expect(html).toContain("作業指示は保全課・製造課の人だけが見られます");
     expect(html).toContain("1 項目は調べないまま回答しました");
   });

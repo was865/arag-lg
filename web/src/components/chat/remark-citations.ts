@@ -17,6 +17,7 @@ interface MdNode {
   value?: string;
   url?: string;
   children?: MdNode[];
+  data?: { hProperties?: Record<string, unknown> };
 }
 
 function splitCitations(value: string): MdNode[] {
@@ -50,9 +51,34 @@ function transform(node: MdNode): void {
   node.children = next;
 }
 
+/**
+ * 印の並び（specs/053 R2・R12）。
+ * - data-occ: 同じ番号の何度目か（0 始まり）。原本の窓が、どの文の印かを見分けるのに使う。
+ * - data-quiet: 直前の印と同じ番号（色を付けない）。見出しをまたいだら、また色を付ける。
+ */
+function annotate(tree: MdNode): void {
+  const seen = new Map<string, number>();
+  let prev = "";
+  const walk = (node: MdNode): void => {
+    if (node.type === "heading") prev = "";
+    if (node.type === "link" && node.url?.startsWith("#cite-")) {
+      const occ = seen.get(node.url) ?? 0;
+      seen.set(node.url, occ + 1);
+      node.data = { hProperties: { "data-occ": occ, ...(prev === node.url ? { "data-quiet": true } : {}) } };
+      prev = node.url;
+      return;
+    }
+    node.children?.forEach(walk);
+  };
+  walk(tree);
+}
+
 /** remark プラグイン本体。mdast を破壊的に書き換える。 */
 export function remarkCitations() {
-  return (tree: MdNode): void => transform(tree);
+  return (tree: MdNode): void => {
+    transform(tree);
+    annotate(tree);
+  };
 }
 
 // テスト用に内部関数を公開する。

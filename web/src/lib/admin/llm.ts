@@ -70,7 +70,7 @@ export function validateModelForm(f: {
 }): string | null {
   if (!MODEL_ID.test(f.id)) return "id は英小文字・数字・-・_ で 64 文字までにしてください";
   if (!f.label.trim()) return "表示名を入力してください";
-  if (!f.model.includes(":")) return "モデルは「provider:モデル名」の形で入力してください";
+  if (!f.model.includes(":")) return "モデルは「provider:モデル名」の形式で入力してください";
   const prefix = modelPrefix(f.provider);
   if (prefix && f.model.split(":", 1)[0] !== prefix) return `この接続のモデルは「${prefix}:」で始めてください`;
   const k = parseKwargs(f.kwargs);

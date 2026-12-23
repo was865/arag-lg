@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,9 @@ from arag.logging import get_logger
 from arag.storage import Storage, content_prefix
 
 log = get_logger("arag.ingest.gc")
+
+# 監査に残すファイル名の上限（KB ごと）。超えた分は件数だけ
+AUDIT_FILES_MAX = 100
 
 
 async def delete_documents(session: AsyncSession, doc_ids: list[uuid.UUID]) -> set[str]:
@@ -33,8 +37,37 @@ async def delete_documents(session: AsyncSession, doc_ids: list[uuid.UUID]) -> s
     return set(hashes)
 
 
-async def purge_expired(session: AsyncSession, now: datetime, retention: timedelta) -> dict[str, int]:
-    """保持期間を過ぎたごみ箱の文書・フォルダ・KB を物理削除する。"""
+async def _describe_purge(
+    session: AsyncSession, kb_ids: list[uuid.UUID], doc_ids: list[uuid.UUID]
+) -> list[dict[str, Any]]:
+    """これから消すものを KB ごとにまとめる。ファイル名は公開の範囲によらず残す（specs/011 R6・R7）。"""
+    files: dict[uuid.UUID, list[str]] = {}
+    for kb_id, filename in await session.execute(
+        select(Document.kb_id, Document.filename)
+        .where(Document.id.in_(doc_ids))
+        .order_by(Document.filename, Document.id)
+    ):
+        files.setdefault(kb_id, []).append(filename)
+    rows = await session.execute(
+        select(KnowledgeBase.id, KnowledgeBase.name)
+        .where(KnowledgeBase.id.in_({*kb_ids, *files}))
+        .order_by(KnowledgeBase.name, KnowledgeBase.id)
+    )
+    return [
+        {
+            "kb": name,
+            "kb_deleted": kb_id in kb_ids,
+            "documents": len(files.get(kb_id, [])),
+            "files": files.get(kb_id, [])[:AUDIT_FILES_MAX],
+        }
+        for kb_id, name in rows
+    ]
+
+
+async def purge_expired(
+    session: AsyncSession, now: datetime, retention: timedelta
+) -> tuple[dict[str, int], list[dict[str, Any]]]:
+    """保持期間を過ぎたごみ箱の文書・フォルダ・KB を物理削除する。件数と、消したものの名前を返す。"""
     cutoff = now - retention
     expired_kbs = list(
         await session.scalars(select(KnowledgeBase.id).where(KnowledgeBase.deleted_at < cutoff))
@@ -44,16 +77,18 @@ async def purge_expired(session: AsyncSession, now: datetime, retention: timedel
             select(Document.id).where(or_(Document.deleted_at < cutoff, Document.kb_id.in_(expired_kbs)))
         )
     )
+    items = await _describe_purge(session, expired_kbs, doc_ids)  # 消した後は名前を引けない
     await delete_documents(session, doc_ids)
     folders = await session.execute(
         delete(Folder).where(or_(Folder.deleted_at < cutoff, Folder.kb_id.in_(expired_kbs)))
     )
     kbs = await session.execute(delete(KnowledgeBase).where(KnowledgeBase.id.in_(expired_kbs)))
-    return {
+    counts = {
         "documents": len(doc_ids),
         "folders": folders.rowcount or 0,  # type: ignore[attr-defined]
         "kbs": kbs.rowcount or 0,  # type: ignore[attr-defined]
     }
+    return counts, items
 
 
 async def collect_orphans(
@@ -75,11 +110,11 @@ async def collect_orphans(
 async def run_gc(
     session: AsyncSession, storage: Storage, index: Index, *, now: datetime, retention: timedelta
 ) -> dict[str, int]:
-    counts = await purge_expired(session, now, retention)
+    counts, items = await purge_expired(session, now, retention)
     orphans = await collect_orphans(session, storage, index)
     counts["contents"] = len(orphans)
     if any(counts.values()):
-        await write_audit(session, AuditEvent(action="gc.purge", detail=counts))
+        await write_audit(session, AuditEvent(action="gc.purge", detail={**counts, "items": items}))
     await session.commit()
     if any(counts.values()):
         log.info("gc_done", **counts)

@@ -26,9 +26,9 @@ export const admin = {
   tokens: "トークン",
   noAnswerReason: "回答なしの理由",
   thread: "スレッド",
-  selectHint: "報告を選ぶと、ここに中身が出ます。",
+  selectHint: "報告を選ぶと、ここに内容が表示されます。",
   loadFailed: "報告を取得できませんでした",
-  updateFailed: "状態を変えられませんでした",
+  updateFailed: "状態を変更できませんでした",
   loadMore: "さらに読み込む",
   loading: "読み込み中…",
 };

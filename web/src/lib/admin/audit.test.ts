@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionLabel, describeTarget, groupByDay, resultLabel, toRangeQuery } from "@/lib/admin/audit";
+import { actionLabel, describeTarget, groupByDay, purgeLines, resultLabel, toRangeQuery } from "@/lib/admin/audit";
 
 describe("actionLabel", () => {
   it("既知の操作は日本語、未知はそのまま", () => {
@@ -69,5 +69,39 @@ describe("監査ログの日ごとの区切りと結果（specs/051 R13）", () 
   });
   it("結果を日本語にし、知らない値はそのまま出す", () => {
     expect(["ok", "denied", "error", "partial"].map(resultLabel)).toEqual(["成功", "拒否", "失敗", "partial"]);
+  });
+});
+
+describe("期限切れの完全削除（specs/011 R6〜R8）", () => {
+  const detail = {
+    kbs: 1,
+    folders: 2,
+    documents: 4,
+    contents: 3,
+    items: [
+      { kb: "旧規程", kb_deleted: true, documents: 3, files: ["a.pdf", "b.pdf"] },
+      { kb: "人事", kb_deleted: false, documents: 1, files: ["評価表.xlsx"] },
+      { kb: "空の箱", kb_deleted: true, documents: 0, files: [] },
+    ],
+  };
+  const row = (d: Record<string, unknown> | null) => ({ resource_type: null, resource_id: null, action: "gc.purge", detail: d });
+  it("一覧の対象は、名前と件数にする", () => {
+    expect(describeTarget(row(detail))).toBe("旧規程・人事・空の箱（ナレッジベース 1 件、フォルダ 2 件、文書 4 件）");
+    expect(describeTarget(row({ kbs: 1, folders: 0, contents: 1, documents: 1 }))).toBe("ナレッジベース 1 件、文書 1 件");
+    expect(describeTarget(row({ kbs: 0, folders: 0, contents: 2, documents: 0 }))).toBe("使われていない内容 2 件");
+  });
+  it("詳細は、ナレッジベースごとに消したファイルを書く。上限を超えた分は件数で補う", () => {
+    expect(purgeLines(detail)).toEqual([
+      "ナレッジベース「旧規程」を中の文書ごと削除: a.pdf、b.pdf、ほか 1 件",
+      "「人事」の文書: 評価表.xlsx",
+      "ナレッジベース「空の箱」を削除（文書なし）",
+      "フォルダ 2 件",
+    ]);
+  });
+  it("名前の無い古い記録は、そのことを書く", () => {
+    expect(purgeLines({ kbs: 1, folders: 0, contents: 1, documents: 1 })).toEqual([
+      "ナレッジベース 1 件、文書 1 件（この記録には名前が残っていません）",
+    ]);
+    expect(purgeLines({ kbs: 0, folders: 0, contents: 2, documents: 0, items: [] })).toEqual(["使われていない内容 2 件"]);
   });
 });

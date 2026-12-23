@@ -105,6 +105,32 @@ export function answerTimeMs(steps: FlowStep[], durationMs?: number): number {
     .reduce((a, s) => a + (s.durationMs || 0), 0);
 }
 
+export interface Slowest {
+  id: string;
+  /** 回答までの時間（割合の分母） */
+  totalMs: number;
+}
+
+/** これより短い・割合の小さいものは「いちばん長い」と言わない */
+const SLOWEST_MIN_MS = 1000;
+const SLOWEST_MIN_SHARE = 0.3;
+
+/**
+ * 回答までの時間の中で、いちばん長くかかった処理（specs/042 R25）。
+ * 回答を送った後の処理と、理解と並行に動く質問文での検索（回答を遅らせていない）は数えない。子は親の時間に入っている。
+ */
+export function slowestStep(steps: FlowStep[], totalMs: number): Slowest | null {
+  let top: FlowStep | null = null;
+  for (const s of steps) {
+    if (s.parentId || s.node === "followups" || s.node === "refresh") continue;
+    if (kindOf(s) === "followups" || kindOf(s) === "mcp_refresh") continue;
+    if (s.node === "understand" && s.input?.by === "system") continue;
+    if ((s.durationMs || 0) > (top?.durationMs ?? 0)) top = s;
+  }
+  if (!top || !totalMs || top.durationMs < SLOWEST_MIN_MS || top.durationMs / totalMs < SLOWEST_MIN_SHARE) return null;
+  return { id: top.id, totalMs };
+}
+
 /** ノードの名前の無いステップのノードを、ステップの種類から推定する（古い記録用）。 */
 export function inferNode(step: FlowStep, firstTurn: boolean): FlowNodeId {
   if (step.name === "read_image") return "read_image";
@@ -420,12 +446,20 @@ export function routeOf(steps: FlowStep[], opts: { running?: boolean; deep?: boo
   let usedDraft = false;
   rounds.forEach((r, i) => {
     const n = i + 1;
-    stops.push(stop("investigate", n, r.inv));
-    for (const g of r.guard) {
+    // 見張りの前に同じノードで行った処理（値の差し込みなど。outcome が無い）は、続く見張りの停留所に起きた順で入れる。
+    // 落とすと経路の外の行になり、回答を送った後に起きたように見える（specs/042 R23）。続く見張りがまだ無ければ調査に
+    const decided = r.guard.findLastIndex((g) => guardOutcome(g));
+    stops.push(stop("investigate", n, [...r.inv, ...r.guard.slice(decided + 1)]));
+    let before: FlowStep[] = [];
+    for (const g of r.guard.slice(0, decided + 1)) {
       const outcome = guardOutcome(g);
-      if (!outcome) continue;
+      if (!outcome) {
+        before.push(g);
+        continue;
+      }
       if (outcome === "used_draft") usedDraft = true;
-      stops.push({ ...stop("guard", n, [g], { outcome }), key: `guard-${n}-${g.id}` });
+      stops.push({ ...stop("guard", n, [...before, g], { outcome }), key: `guard-${n}-${g.id}` });
+      before = [];
     }
     if (r.review) {
       if (r.review.name === "review") sentBack += 1;

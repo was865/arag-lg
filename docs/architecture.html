@@ -93,9 +93,9 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-2); pad
 
 <div class="wrap">
   <header class="lede">
-    <div class="eyebrow">arag-lg · 2026-12-09</div>
+    <div class="eyebrow">arag-lg · 2026-12-23</div>
     <h1>ARag 当前架构</h1>
-    <p>应用跑在 Mac（M5 Pro · 48GB）的 Docker 里；模型跑在 local-inference 里，同一套 local-inference 在 Mac 和 GPU 机（Windows + RTX 4090）上各有一份，模型名、权重和端口完全相同，用 <code>make infer-mac</code> / <code>make infer-win</code> 二选一（specs/041、047，见第 4 节）。云端 API 作为可选项。下面先回答两个问题，再用三张图说明：各个组件在哪里、文档怎么入库、提问怎么得到回答。回答内部的流程（理解 → 检索 → 调查 → 确认 → 确定）不在这里手画，以从代码生成的 <code>docs/agent-graph.md</code> 为准。</p>
+    <p>应用跑在 Mac（M5 Pro · 48GB）的 Docker 里；模型跑在 local-inference 里，同一套 local-inference 在 Mac 和 GPU 机（Windows + RTX 4090）上各有一份，模型名和端口相同，向量化和重排序的权重也相同（只有会话模型的引擎和权重不同，见第 4 节），用 <code>make infer-mac</code> / <code>make infer-win</code> 二选一（specs/041、047，见第 4 节）。云端 API 作为可选项。下面先回答两个问题，再用三张图说明：各个组件在哪里、文档怎么入库、提问怎么得到回答。回答内部的流程（理解 → 检索 → 调查 → 确认 → 确定）不在这里手画，以从代码生成的 <code>docs/agent-graph.md</code> 为准。</p>
   </header>
 
   <section>
@@ -176,6 +176,7 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-2); pad
         <text x="190" y="440" class="t2">Redis：回答过程的事件，经 SSE 实时推给浏览器</text>
         <text x="190" y="478" class="t2">runner 和 worker 读写这三个库，</text>
         <text x="190" y="498" class="t2">需要模型时经主机名 inference 调用右侧的服务。</text>
+        <text x="190" y="528" class="t2">office：把 Word / Excel / PPT 转成 PDF 供预览</text>
 
         <!-- Mac → GPU / 云 -->
         <path d="M520 209 H572" class="edge" marker-end="url(#a)"/>
@@ -203,7 +204,7 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-2); pad
         <text x="616" y="304" class="t2">写回答 · 理解问题 · 补充上下文 · 看图</text>
         <text x="600" y="346" class="t2">入口 :8090 按模型名转发；嵌入和重排序常驻。</text>
         <text x="600" y="366" class="t2">Mac：launchd · 只听本机 · 会话可同时 2 个请求</text>
-        <text x="600" y="386" class="t2">GPU 机：经 Tailscale · 会话可同时 2 个请求</text>
+        <text x="600" y="386" class="t2">GPU 机：经 Tailscale · 会话一次处理 1 个请求，其余排队</text>
         <text x="600" y="406" class="t2">切换：make infer-mac / make infer-win</text>
 
         <!-- 云 -->
@@ -214,7 +215,7 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-2); pad
         <text x="616" y="517" class="t2">在管理页面登记 key 后出现在模型选择器</text>
       </svg>
     </div>
-    <p class="cap">虚线表示可选路径：只有在选择器里选了云端模型，回答才走这条线。右侧的服务在 Mac 和 GPU 机上是同名、同权重的同一套，切换只改主机名 inference 指向哪台机器，索引不用重建。</p>
+    <p class="cap">虚线表示可选路径：只有在选择器里选了云端模型，回答才走这条线。右侧的服务在 Mac 和 GPU 机上同名（向量化和重排序的权重也相同），切换只改主机名 inference 指向哪台机器，索引不用重建。</p>
   </section>
 
   <section>

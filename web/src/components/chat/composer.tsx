@@ -19,8 +19,8 @@ import type { ModelOption, ScopeValue, StagedFile } from "@/lib/types";
 import { imageFromClipboard, QUERY_IMAGE_ACCEPT, type QueryImage } from "@/lib/query-image";
 import { useT } from "@/i18n/context";
 
-/** 快捷条件チップ挿入: 末尾に snippet を追記する。空入力ならそのまま、既に区切り(，/、/,/空白)で
- *  終わっていなければ全角読点で連結する。追問「追加条件继续」の導線で用いる。 */
+/** 追加条件チップの挿入: 末尾に snippet を追記する。空の入力ならそのまま、末尾が区切り（，、, 空白）で
+ *  なければ全角カンマ（，）でつなぐ。 */
 export function appendSnippet(value: string, snippet: string): string {
   const base = value.replace(/\s+$/, "");
   if (!base) return snippet;
@@ -51,39 +51,37 @@ interface Props {
   onSubmit: () => void;
   onStop: () => void;
   model: ModelOption;
-  /** 外部のモデル変更経路（chat は設定モーダル）。models 指定時は不要。 */
+  /** モデルボタンを押したときの動作。models を渡して内蔵の ModelPicker を使うなら不要。 */
   onChangeModel?: () => void;
-  /** 指定するとモデルボタンが内蔵 ModelPicker ポップオーバーを開く（agents 経路）。 */
+  /** onSelectModel と一緒に渡すと、モデルボタンが内蔵の ModelPicker を開く。 */
   models?: ModelOption[];
   /** 内蔵 ModelPicker での選択コールバック（models とセットで指定）。 */
   onSelectModel?: (m: ModelOption) => void;
   /** モデルの一覧を読み込み中（送信を止める） */
   modelLoading?: boolean;
   running: boolean;
-  /** 添付一式は任意。onAttachFiles 未指定なら添付ボタン・トレイごと非表示（agents 経路）。 */
+  /** 添付一式は任意。onAttachFiles 未指定なら添付ボタンを出さない。 */
   attachments?: StagedFile[];
   onAttachFiles?: (files: FileList | null) => void;
   onRemoveAttachment?: (id: string) => void;
   onRetryAttachment?: (id: string) => void;
-  /** file input の accept 上書き（agents 経路の能力包附件用）。未指定は chat 既定の文書型。 */
+  /** ファイル選択の accept の上書き。未指定なら既定の文書の形式。 */
   attachAccept?: string;
-  /** 検索範囲は任意。未指定ならスコープボタン非表示（agents 経路）。 */
+  /** 検索範囲は任意。未指定ならスコープボタンを出さない。 */
   scope?: ScopeValue;
   onChangeScope?: (s: ScopeValue) => void;
   /** プレースホルダの上書き（running 状態も呼び出し側で織り込んで渡す）。 */
   placeholder?: string;
-  /** agents 経路の書式ヒント（識別码アイコン + 文言）。空白态で「何を入力するか」を提示。 */
+  /** 書式のヒント（# のアイコン + 文言）。何を入力するかを示す。追加条件チップがあるときと実行中は出さない。 */
   leadingHint?: string;
-  /** agents 経路の追加条件チップ。点选で snippet を末尾に追記しフォーカス。 */
+  /** 追加条件チップ。押すと snippet を入力の末尾に足し、入力欄にフォーカスする。 */
   quickInserts?: { label: string; snippet: string }[];
-  /** agents 経路の「最近」候補（新しい順）。空なら「最近」ボタン非表示。 */
+  /** 「最近」の候補（新しい順）。空なら「最近」ボタンを出さない。 */
   recentQueries?: string[];
   /** 「最近」候補の選択（入力欄へ投入）。recentQueries とセットで指定。 */
   onPickRecent?: (query: string) => void;
   /** 変わるたびに入力欄へフォーカスする（ライブラリから「質問」で戻ったときなど）。0 は何もしない。 */
   focusKey?: number;
-  /** 首ページ用: 入力欄の下のキー操作の案内を出さない（実行中・保留中の案内は出す） */
-  quiet?: boolean;
   /** 質問に添える画像（specs/017）。onPickImage 未指定なら画像ボタン・貼り付け・ドロップは無効。 */
   image?: QueryImage | null;
   /** 縮小などの処理中（送信不可） */
@@ -121,7 +119,6 @@ export function Composer({
   recentQueries = [],
   onPickRecent,
   focusKey = 0,
-  quiet = false,
   image = null,
   imageBusy = false,
   onPickImage,
@@ -138,7 +135,7 @@ export function Composer({
   const [modelOpen, setModelOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
   const { t } = useT();
-  // 内蔵 ModelPicker を使うか（agents）／外部経路に委ねるか（chat=設定モーダル）
+  // 内蔵の ModelPicker を使うか（使わなければ onChangeModel に任せる）
   const hasInlineModelPicker = Boolean(models && onSelectModel);
   // 検索範囲を絞っているか（既定の「すべて」なら、狭いときに文字を畳んでよい）
   const scoped = Boolean(scope?.kbId || scope?.documentIds?.length);
@@ -228,7 +225,7 @@ export function Composer({
       <div
         data-tour="composer"
         className={cn(
-          "@container/composer rounded-[16px] border border-divider-strong bg-surface shadow-e2 transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--shadow-2)] max-md:rounded-sheet",
+          "@container/composer pointer-events-auto rounded-[22px] glass transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--glass-rim),var(--shadow-2)]",
           // 回答を作っている間は、ふちを光が回る
           running && "composer-glow",
         )}
@@ -360,14 +357,14 @@ export function Composer({
           )}
           {/* 社内システム: 検索範囲の隣（どこから答えを探すか）。押すと 1 件ずつの状態 */}
           {systems ? <SystemsChipView systems={systems} /> : <SystemsChip running={running} />}
-          {/* 书式ヒント（空白态・agents）: 識別码アイコン + 対応する入力種別。 */}
+          {/* 書式のヒント: # のアイコン + 入力するものの案内。 */}
           {showLeadingHint && (
             <span className="inline-flex h-7 min-w-0 shrink items-center gap-1.5 rounded-control px-2 text-footnote font-medium text-muted-2 max-md:hidden">
               <Icon name="hash" size={13} />
               <span className="truncate">{leadingHint}</span>
             </span>
           )}
-          {/* 追加条件チップ（対話中・agents）: 点选で snippet を末尾に追記。 */}
+          {/* 追加条件チップ: 押すと snippet を末尾に足す。 */}
           {showQuickInserts &&
             quickInserts!.map((qi) => (
               <button
@@ -381,7 +378,7 @@ export function Composer({
                 {qi.label}
               </button>
             ))}
-          {/* 最近（agents）: 直近クエリのポップオーバー。行を増やさず高さ固定。 */}
+          {/* 最近: 直近の質問のポップオーバー。行を増やさず高さを保つ。 */}
           {showRecent && (
             <>
               <RecentPopover
@@ -430,7 +427,7 @@ export function Composer({
             title={running ? t.chat.stopTitle : pending ? t.chat.pendingSubmitTitle : undefined}
             aria-label={running ? t.chat.stopTitle : t.chat.sendTitle}
             className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-control border-0 outline-none transition-[background-color,color,filter,scale] duration-(--duration-mid) active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:h-[34px] max-md:w-[34px]",
+              "grid h-8 w-8 shrink-0 place-items-center rounded-full border-0 outline-none transition-[background-color,color,filter,scale] duration-(--duration-mid) active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-accent/50 max-md:h-[34px] max-md:w-[34px]",
               running || canSubmit ? "bg-accent-fill text-white hover:brightness-105" : "cursor-not-allowed bg-divider text-muted-2",
             )}
           >
@@ -449,10 +446,8 @@ export function Composer({
         </div>
       </div>
       <div
-        className={cn(
-          "flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden [&_kbd]:mr-1",
-          quiet && !running && !pending && "invisible",
-        )}
+        // 案内が無いときも高さは取っておく（生成の始めと終わりに入力欄を動かさない）
+        className="flex min-h-[26px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-center text-caption text-muted-2 max-md:hidden [&_kbd]:mr-1"
       >
         {running && value.trim() ? (
           <span>{t.chat.draftHint}</span>
@@ -460,22 +455,7 @@ export function Composer({
           <span><kbd>{SHORTCUT_LABEL.stop}</kbd>{t.chat.cancelHintText}</span>
         ) : pending ? (
           t.chat.pendingHint
-        ) : (
-          <>
-            <span><kbd>Enter</kbd>{t.chat.hintSend}</span>
-            <span className="text-divider-strong">·</span>
-            <span><kbd>Shift+Enter</kbd>{t.chat.hintNewline}</span>
-            {/* ファイルドロップは添付経路があるときだけ案内する */}
-            {onAttachFiles && (
-              <>
-                <span className="text-divider-strong">·</span>
-                <span>{t.chat.hintDrop}</span>
-              </>
-            )}
-            <span className="text-divider-strong">·</span>
-            <span><kbd>{SHORTCUT_LABEL.newThread}</kbd>{t.chat.hintNewThread}</span>
-          </>
-        )}
+        ) : null}
       </div>
     </form>
   );

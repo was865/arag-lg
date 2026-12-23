@@ -30,6 +30,8 @@ export const sidebar = {
   kbHeading: "ナレッジベース",
   kbAllDocuments: "すべての文書",
   kbPersonal: "マイ文書",
+  kbMore: "ほか {n} 個",
+  kbLess: "少なく表示",
   kbReadOnlyBadge: "閲覧のみ",
   kbRestricted: "限られた人だけが使えます",
   kbCreate: "ナレッジベースを作成",

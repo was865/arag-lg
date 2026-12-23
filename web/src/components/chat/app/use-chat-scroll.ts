@@ -1,7 +1,7 @@
 "use client";
 
 /** 会話のスクロール。生成中は下に追従し、利用者が上へ送ったらすぐ止めて「最新へ」を出す（specs/025 R57）。 */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { followAfterScroll } from "@/lib/chat/follow-scroll";
 
 /** 下端からこれより離れたら「最新へ」を出す */
@@ -45,6 +45,22 @@ export function useChatScroll(turns: unknown, running: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 中身が変わったときだけ動かす
   }, [turns]);
 
+  /**
+   * 会話の上に浮く入力欄。高さを測って、末尾が隠れないだけの余白（--dock-h）を取る。
+   * 伸びたとき（複数行・添付）も、追従している間は末尾を見せ続ける（specs/052 R5）。
+   */
+  const dockRef = useCallback((dock: HTMLElement | null) => {
+    if (!dock) return;
+    const ro = new ResizeObserver(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      el.style.setProperty("--dock-h", `${dock.offsetHeight}px`);
+      if (following.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(dock);
+    return () => ro.disconnect();
+  }, []);
+
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
@@ -80,5 +96,5 @@ export function useChatScroll(turns: unknown, running: boolean) {
     setScrolled(false);
   };
 
-  return { scrollRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset };
+  return { scrollRef, dockRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset };
 }

@@ -3,22 +3,22 @@ import { cn, formatMs } from "@/lib/utils";
 import type { ToolCall } from "@/lib/types";
 import { interpolate } from "@/i18n/interpolate";
 import type { Dictionary } from "@/i18n/dictionary";
-import { AutoBadge, LOG_DETAIL_MAX, StatusIcon, TOOL_ICONS, hasInputData, inputSectionLabel, isBySystem, isExpandable, outputSectionLabel, sectionLabelCls, stepDurationLabel } from "./shared";
+import { AutoBadge, LOG_DETAIL_MAX, LeadIcon, StatusIcon, StepTime, hasInputData, inputSectionLabel, isBySystem, isExpandable, outputSectionLabel, sectionLabelCls, stepDurationLabel } from "./shared";
 import { ToolInputBlock } from "./step-input";
 import { ToolOutputBlock } from "./step-output";
 import { SystemCallView } from "./system-call";
 import { SubStepRow } from "./index";
 import { rowText } from "@/lib/chat/step-rows";
 
-/** 行の右の「判断 1.3s」。この動作を選んだモデルの応答の時間（specs/042 R8） */
-export function DecideNote({ decide, t }: { decide?: ToolCall; t: Dictionary }) {
-  if (!decide) return <span aria-hidden className="max-md:hidden" />;
+/** 行の右の「判断 1.3s」。この動作（まとめた行なら複数）を選んだモデルの応答の時間（specs/042 R8） */
+export function DecideNote({ decides, t }: { decides: ToolCall[]; t: Dictionary }) {
+  const ms = decides.reduce((a, d) => a + (d.durationMs || 0), 0);
+  if (!ms) return <span aria-hidden className="max-md:hidden" />;
   return (
-    <span
-      className="whitespace-nowrap font-mono text-mini tabular-nums text-muted-2 max-md:hidden"
-      title={interpolate(t.chat.decideTitle, { summary: decide.summary })}
-    >
-      {interpolate(t.chat.decideNote, { ms: formatMs(decide.durationMs) })}
+    <span className="max-md:hidden" title={interpolate(t.chat.decideTitle, { summary: decides[0]!.summary })}>
+      <StepTime steps={decides} ms={ms} className="text-mini text-muted-2" t={t}>
+        {interpolate(t.chat.decideNote, { ms: formatMs(ms) })}
+      </StepTime>
     </span>
   );
 }
@@ -28,10 +28,27 @@ export function DecideBlock({ decide, expandedMap, onToggleStep, t }: { decide: 
   return (
     <div>
       <div className={sectionLabelCls}>{t.chat.decideHeading}</div>
-      <SubStepRow step={decide} expanded={!!expandedMap[decide.id]} onToggle={() => onToggleStep(decide.id)} t={t} />
+      <div className="-mx-2">
+        <SubStepRow step={decide} expanded={!!expandedMap[decide.id]} onToggle={() => onToggleStep(decide.id)} t={t} />
+      </div>
     </div>
   );
 }
+
+/** 動作の行の形: 印・名前・要約・判断・時間・開く印（specs/042 R18・R21） */
+export const stepRowCls = (inset: boolean) =>
+  cn(
+    "grid w-full grid-cols-[16px_auto_1fr_auto_auto_16px] items-center gap-2.5 border-0 py-[9px] text-left text-footnote text-fg outline-none",
+    "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 max-md:grid-cols-[16px_1fr_auto_16px]",
+    inset ? "rounded-control px-2" : "px-3.5 max-md:px-3",
+  );
+
+/** 開いた中: 印の真下から線を引き、中身を名前の頭に合わせる（R21） */
+export const stepBodyCls = (inset: boolean) =>
+  cn("mb-3 border-l-[1.5px] border-divider pl-[17px] pt-0.5", inset ? "ml-[15px] mr-2" : "ml-[21px] mr-3.5 max-md:ml-[19px]");
+
+/** 開いた中が行の並びのとき。行が自分の余白を持つので、その分を引いて時間と開く印を外の行と同じ線に揃える（R21） */
+export const kidsBodyCls = "mb-2 ml-[15px] border-l-[1.5px] border-divider pl-[9px]";
 
 export function ToolStepCard({
   step,
@@ -42,6 +59,7 @@ export function ToolStepCard({
   decide,
   expandedMap = {},
   onToggleStep = () => {},
+  inset = false,
 }: {
   step: ToolCall;
   expanded: boolean;
@@ -52,6 +70,8 @@ export function ToolStepCard({
   decide?: ToolCall;
   expandedMap?: Record<string, boolean>;
   onToggleStep?: (id: string) => void;
+  /** 段階の列の中（specs/042 R21）。列の側に余白があるので字下げを減らし、押せる所を角の丸い 1 枚にする */
+  inset?: boolean;
 }) {
   // 子（検索の明細など）を持つ段階は、開閉で子を出す。自分の入力・出力は子と同じ内容なので出さない
   const expandable = hasChildren || isExpandable(step) || !!decide;
@@ -67,25 +87,19 @@ export function ToolStepCard({
         // 内部の名前（understand・system_query など）は行に出さず、title で読めるようにする（specs/042 R10）
         title={step.rawName ?? step.name}
         className={cn(
-          "grid w-full grid-cols-[16px_16px_auto_1fr_auto_auto_16px] items-center gap-2.5 border-0 px-3.5 py-[9px] text-left text-footnote text-fg",
-          "max-md:grid-cols-[16px_16px_1fr_auto_16px] max-md:gap-2 max-md:px-3 max-md:text-footnote",
+          stepRowCls(inset),
           expandable ? "cursor-pointer hover:bg-surface" : "cursor-default",
           step.status === "running" && "bg-accent-soft",
         )}
       >
-        <StatusIcon status={step.status} t={t} name={step.name} />
-        <span className="grid place-items-center text-muted">
-          <svg viewBox="0 0 16 16" width="13" height="13">
-            {TOOL_ICONS[step.name]}
-          </svg>
-        </span>
+        <LeadIcon step={step} t={t} />
         <span className="inline-flex min-w-0 items-center gap-1.5 text-footnote font-semibold text-fg">
           <span className="truncate">{label}</span>
           {isBySystem(step) && <AutoBadge t={t} />}
         </span>
         <span className="min-w-0 truncate text-footnote text-muted max-md:hidden">{summary}</span>
-        <DecideNote decide={decide} t={t} />
-        <span className="font-mono text-caption tabular-nums text-muted">{stepDurationLabel(step)}</span>
+        <DecideNote decides={decide ? [decide] : []} t={t} />
+        <StepTime steps={[step]} ms={step.durationMs} className="text-caption text-muted" t={t}>{stepDurationLabel(step)}</StepTime>
         {expandable ? (
           <span className={cn("text-muted transition-transform", expanded && "rotate-180")}>
             <svg viewBox="0 0 16 16" width="11" height="11">
@@ -98,7 +112,9 @@ export function ToolStepCard({
       </button>
       {expandable && expanded && !hasChildren && (
         // 開いた中は面を重ねず、左の細い線と字下げで階層を示す（specs/042 R10）
-        <div className="mb-3 ml-[45px] mr-3.5 flex flex-col gap-2.5 border-l-[1.5px] border-divider pl-3.5 pt-0.5 max-md:ml-5">
+        <div className={cn("flex flex-col gap-2.5", stepBodyCls(inset))}>
+          {/* 狭い画面では行に出ない要約をここで */}
+          {summary && <div className="text-caption text-muted md:hidden">{summary}</div>}
           {decide && <DecideBlock decide={decide} expandedMap={expandedMap} onToggleStep={onToggleStep} t={t} />}
           {/* 社内システムの呼び出しは、入力と出力をまとめて技術的な中身まで見せる（specs/036） */}
           {step.name === "system_query" ? <SystemCallView step={step} t={t} /> : <>
@@ -146,7 +162,7 @@ export function ToolStepTimeline({ step, expanded, onToggle, isLast, t, hasChild
           <span className="font-mono text-caption font-semibold text-fg">{step.name}</span>
           {isBySystem(step) && <AutoBadge t={t} />}
           <span className="min-w-0 flex-1 truncate text-footnote text-muted">{step.summary}</span>
-          <span className="font-mono text-caption tabular-nums text-muted">{stepDurationLabel(step)}</span>
+          <StepTime steps={[step]} ms={step.durationMs} className="text-caption text-muted" t={t}>{stepDurationLabel(step)}</StepTime>
         </button>
         {expandable && expanded && !hasChildren && (
           <div className="flex flex-col gap-2 pt-2">

@@ -1,5 +1,6 @@
 """エージェントの流れ（偽モデル。specs/005-agent B4・B5、R18・R20）。"""
 
+from datetime import date
 from typing import Any
 
 import pytest
@@ -57,8 +58,6 @@ def own_steps(custom: list[Any]) -> list[dict[str, Any]]:
 
 
 async def test_as_of_is_recorded_as_system_step() -> None:
-    from datetime import date
-
     model = FakeToolModel(messages=script(AIMessage(content="停止する[1]。")))
     agent = build_agent(model, checkpointer=InMemorySaver())
     c = ctx(FakeSearch("MX-17 は即時停止を推奨する。"), as_of=date(2026, 11, 18))
@@ -67,6 +66,15 @@ async def test_as_of_is_recorded_as_system_step() -> None:
     assert len(steps) == 1
     assert steps[0]["name"] == "system" and steps[0]["input"]["as_of"] == "2026-11-18"
     assert "2026-11-18" in steps[0]["summary"]
+
+
+async def test_number_check_uses_the_as_of_date() -> None:
+    # 基準日の月日は、エージェントに渡した「今日」なので資料に無い数字にしない（specs/054 R5）
+    model = FakeToolModel(messages=script(AIMessage(content="11月18日の時点で即時停止を推奨します[1]")))
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("MX-17 は即時停止を推奨する。"), as_of=date(2026, 11, 18))
+    _, custom = await run(agent, c, "MX-17 は？")
+    assert system_steps(custom)["number_check"]["output"]["unverified"] == []
 
 
 async def test_no_as_of_step_without_as_of() -> None:
@@ -413,6 +421,8 @@ async def test_numbers_found_in_sources_pass_the_check() -> None:
     _, custom = await run(agent, ctx(FakeSearch("SK-300 の単価は 18400 円。保存は十四日。")), "SK-300 は？")
     check = system_steps(custom)["number_check"]
     assert check["output"]["unverified"] == [] and "すべて確認" in check["summary"]
+    # 型番の 300 は数えない（specs/054 R4）
+    assert check["input"]["checked"] == 2 and check["output"]["matched"] == 2
     assert len(model.calls) == 1
 
 
@@ -575,7 +585,23 @@ async def test_sum_from_breakdown_is_not_sent_back_and_is_recorded() -> None:
     check = system_steps(custom)["number_check"]
     assert check["output"]["unverified"] == []
     assert check["output"]["derived"] == [{"value": "135", "op": "sum", "from": ["30", "25", "80"]}]
-    assert "内訳" in check["summary"]
+    assert "計算で確かめた" in check["summary"]
+
+
+async def test_calculator_result_is_recorded_with_its_expression() -> None:
+    """計算ツールで出した数字は、式と一緒に number_check の derived に残す（specs/054 R10）。"""
+    model = FakeToolModel(
+        messages=script(
+            tool_call("calculate", expression="1280000 * 15 * 0.92"),
+            AIMessage(content="合計は 17,664,000 円です[1]。"),
+        )
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    c = ctx(FakeSearch("| HP-300 | 1280000 | 10 台以上は 8% 引き |"))
+    _, custom = await run(agent, c, "HP-300 を 15 台で？")
+    out = system_steps(custom)["number_check"]["output"]
+    assert out["derived"] == [{"value": "17664000", "op": "calc", "from": ["1280000 * 15 * 0.92"]}]
+    assert (out["matched"], out["unverified"]) == (0, [])
 
 
 # ── 空の生成（026 T25、hm58: 思考の記号だけを max_tokens まで出して本文が空） ──

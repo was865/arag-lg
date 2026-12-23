@@ -1,9 +1,7 @@
 "use client";
 
-// chat サイドバー（sidebar.tsx）と agents サイドバー（Task 5 で AgentSidebar が利用）で
-// 共有する ThreadRow / ThreadMenu。文案は呼び出し側が labels prop で注入する（useT を
-// 内部で呼ばない）ため、chat 固有の日本語/中国語 i18n にも agents 側の純中国語文案にも
-// 同じコンポーネントで対応できる。
+// サイドバー（sidebar.tsx）のスレッドの行（ThreadRow）と「⋯」メニューの項目（ThreadMenuItems）。
+// 文言は呼び出し側が labels で渡す。中で useT を呼ばず hook も持たないので、関数を直接呼んでテストできる。
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
@@ -12,13 +10,13 @@ import { cn } from "@/lib/utils";
 import type { ThreadSummary } from "@/lib/types";
 
 export interface ThreadItemLabels {
-  /** 「⋯」按钮 aria-label */
+  /** 「⋯」ボタンの aria-label */
   menuLabel: string;
   star: string;
   unstar: string;
   rename: string;
   delete: string;
-  /** 未提供则菜单不渲染该项 */
+  /** 未指定ならメニューに出さない */
   addToProject?: string;
 }
 
@@ -36,8 +34,8 @@ export interface ThreadRowProps {
   onMenuOpenChange: (open: boolean) => void;
   /** 「⋯」メニューの中身（ThreadMenuItems）。開いているときだけ描かれる */
   menu?: ReactNode;
-  /** 行尾追加节点（如 agents 侧栏的运行中脉冲圆点）。未提供则不渲染此槽位——
-   *  chat 侧沿用旧行为零变化，只有传入方（agents）会在布局中多出这一层。 */
+  /** 行の末尾に出す印（生成中の輪・まだ見ていない回答の点）。未指定なら置き場所ごと描かず、
+   *  開いている行（active）では渡されても出さない。 */
   trailing?: ReactNode;
 }
 
@@ -148,7 +146,7 @@ export interface ThreadMenuItemsProps {
   onStar: () => void;
   onRename: () => void;
   onDelete: () => void;
-  /** labels.addToProject と同時に提供されたときだけ「添加到项目」項目を出す。 */
+  /** labels.addToProject と両方渡されたときだけ「プロジェクトに追加」の項目を出す。 */
   onAddProject?: () => void;
 }
 

@@ -2,7 +2,7 @@
 
 import { Spinner } from "@/components/ui/spinner";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { LiveNumber } from "@/components/ui/live-number";
 import { DURATION, EASE } from "@/lib/motion";
@@ -11,11 +11,14 @@ import { kbGlyph } from "@/lib/home";
 import { IconButton } from "@/components/ui/button";
 import { SidebarHeader } from "@/components/sidebar/sidebar-header";
 import { SidebarNewButton } from "@/components/sidebar/sidebar-new-button";
-import { SidebarRail, SidebarRailButton } from "@/components/sidebar/sidebar-rail";
-import { SidebarUserFooter } from "@/components/sidebar/sidebar-footer";
+import { SidebarRail, SidebarRailButton, railHeight } from "@/components/sidebar/sidebar-rail";
+import { SidebarUserFooter, type SidebarUserFooterProps } from "@/components/sidebar/sidebar-footer";
 import { ThreadRow, ThreadMenuItems } from "@/components/sidebar/thread-item";
 import { SidebarSearchResults } from "@/components/sidebar/sidebar-search-results";
+import { useSidebarActions, useSidebarCollapsed } from "@/components/shell/sidebar-state";
 import { useThreadSearch } from "@/hooks/use-thread-search";
+import { foldKbs, foldable } from "@/lib/sidebar-kbs";
+import { interpolate } from "@/i18n/interpolate";
 import { cn } from "@/lib/utils";
 import { groupThreads } from "@/lib/chat/thread-groups";
 import type { AppUser, ThreadSummary } from "@/lib/types";
@@ -26,10 +29,8 @@ import { useT } from "@/i18n/context";
 import { Badge } from "@/components/ui/badge";
 
 interface SidebarProps {
-  collapsed: boolean;
-  /** 狭い画面で引き出しとして開いているか（SSR と最初の描画では false） */
-  drawerOpen: boolean;
-  onToggle: () => void;
+  /** 狭い画面（引き出しにする）か。SSR と最初の描画では false */
+  isMobile: boolean;
   threads: ThreadSummary[];
   activeThreadId: string;
   onSelectThread: (id: string) => void;
@@ -37,7 +38,7 @@ interface SidebarProps {
   onOpenSettings?: () => void;
   /** org admin のときだけ渡される（未指定ならメニューに出さない）。 */
   onOpenAdmin?: () => void;
-  /** 只読工作日历を開く（未指定ならメニューに出さない）。 */
+  /** 稼働日カレンダー（閲覧のみ）を開く（未指定ならメニューに出さない）。 */
   onOpenWorkCalendar?: () => void;
   onOpenHelp?: () => void;
   /** ⌘K のコマンドパレットを開く */
@@ -64,23 +65,39 @@ interface SidebarProps {
 }
 
 /**
- * 広い画面: 幅だけを 260 ⇄ 48 で動かし、中身は 260 のまま淡く入れ替える（文字を押しつぶさない）。
+ * 広い画面: 260 幅の 1 枚 ⇄ 道具だけのカプセル（48 幅、高さはボタンの数だけ。specs/052 R11）。
+ * 枠だけを動かし、中身は元の大きさのまま淡く入れ替える（文字を押しつぶさず、一覧のスクロール位置も変えない）。
+ * 前の中身を先に消し、枠がまとまる頃に次の中身を出す。両方とも描いたままにして、途中で戻しても飛ばない。
  * 狭い画面: 左から出入りする引き出し。閉じている間は画面の外に置く（specs/025 R55）。
  */
 const asideClass =
-  "relative min-h-0 overflow-hidden border-r-[0.5px] border-divider bg-bg-2/65 backdrop-blur-xl motion-reduce:transition-none! " +
-  "tablet:w-[260px] tablet:transition-[width] tablet:duration-(--duration-mid) tablet:ease-(--ease-out) tablet:data-[collapsed]:w-[48px] " +
-  "max-tablet:fixed max-tablet:inset-y-0 max-tablet:left-0 max-tablet:z-[60] max-tablet:w-[284px] max-tablet:max-w-[86vw] max-tablet:border-r-0 max-tablet:bg-bg-2/85 " +
+  "relative min-h-0 overflow-hidden motion-reduce:transition-none! " +
+  // 広い画面では端から離した 1 枚。後ろで動くものは無いので、ぼかしはかけない（specs/052 R7）
+  "tablet:my-2 tablet:ml-2 tablet:rounded-[18px] tablet:glass-still " +
+  "tablet:h-[calc(100dvh-16px)] tablet:w-[260px] tablet:transition-[width,height,border-radius] tablet:duration-(--duration-glide) tablet:ease-(--ease-glide) " +
+  "tablet:data-[collapsed]:h-(--rail-h) tablet:data-[collapsed]:w-[48px] tablet:data-[collapsed]:rounded-[24px] " +
+  "max-tablet:fixed max-tablet:inset-y-0 max-tablet:left-0 max-tablet:z-[60] max-tablet:w-[284px] max-tablet:max-w-[86vw] max-tablet:rounded-r-[22px] max-tablet:glass max-tablet:[--glass-blur:24px] max-tablet:[--glass-tint:var(--glass-tint-dense)] " +
   "max-tablet:invisible max-tablet:-translate-x-full max-tablet:transition-[translate,visibility] max-tablet:duration-(--duration-mid) max-tablet:ease-(--ease-in) " +
-  "max-tablet:data-[drawer=open]:visible max-tablet:data-[drawer=open]:translate-x-0 max-tablet:data-[drawer=open]:duration-(--duration-slow) max-tablet:data-[drawer=open]:ease-(--ease-out) max-tablet:data-[drawer=open]:shadow-[8px_0_32px_rgba(0,0,0,0.18)]";
+  "max-tablet:data-[drawer=open]:visible max-tablet:data-[drawer=open]:translate-x-0 max-tablet:data-[drawer=open]:duration-(--duration-slow) max-tablet:data-[drawer=open]:ease-(--ease-out) max-tablet:data-[drawer=open]:shadow-[var(--glass-rim),8px_0_32px_rgba(0,0,0,0.18)]";
+
+const KBS_OPEN_KEY = "arag.sidebar.kbs.open";
+
+function readKbsOpen(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(KBS_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export function Sidebar(props: SidebarProps) {
   const {
-    collapsed, drawerOpen, onToggle, threads, activeThreadId, onSelectThread, onNewChat,
+    isMobile, threads, activeThreadId, onSelectThread, onNewChat,
     onRenameThread, onDeleteThread, onToggleStar, onAddToProject,
     onOpenLibrary, onOpenTrash, activeKbId, trashActive, dataSourceCount,
   } = props;
   const { t } = useT();
+  const { toggle } = useSidebarActions();
   const [filter, setFilter] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -94,6 +111,17 @@ export function Sidebar(props: SidebarProps) {
   const managed = isAdmin ? departments : departments.filter((d) => d.my_role === "manager");
   const canCreateKb = Boolean(onOpenLibrary) && (isAdmin || managed.length > 0);
   const [creatingKb, setCreatingKb] = useState(false);
+  // 多いナレッジベースは畳む（specs/053 R14）。開いているものは畳んでも残す
+  const [kbsOpen, setKbsOpen] = useState(readKbsOpen);
+  const kbList = foldKbs(kbs, activeKbId, kbsOpen);
+  const toggleKbs = () => {
+    setKbsOpen(!kbsOpen);
+    try {
+      window.localStorage.setItem(KBS_OPEN_KEY, kbsOpen ? "0" : "1");
+    } catch {
+      // 保存できなくても開閉はする
+    }
+  };
   const search = useThreadSearch(filter);
   const searching = filter.trim() !== "";
 
@@ -129,30 +157,36 @@ export function Sidebar(props: SidebarProps) {
     setRenameValue("");
   };
 
+  const footer = {
+    user: props.user,
+    dark: props.dark,
+    onToggleTheme: props.onToggleTheme,
+    onSignOut: props.onSignOut,
+    onOpenSettings: props.onOpenSettings,
+    onOpenAdmin: props.onOpenAdmin,
+    onOpenWorkCalendar: props.onOpenWorkCalendar,
+    onOpenHelp: props.onOpenHelp,
+  };
+  // 開く・新規 + 出せるものだけ
+  const railButtons = 2 + [props.onOpenPalette, onOpenLibrary, onOpenTrash].filter(Boolean).length;
+
   return (
-    <aside className={asideClass} data-collapsed={collapsed ? "" : undefined} data-drawer={drawerOpen ? "open" : "closed"}>
-      {collapsed && (
-        <SidebarRail
-          onExpand={onToggle}
-          onNew={onNewChat}
-          expandLabel={t.sidebar.openSidebar}
-          newLabel={t.sidebar.newThread}
-        >
+    <SidebarFrame
+      isMobile={isMobile}
+      footer={footer}
+      onNewChat={onNewChat}
+      onOpenPalette={props.onOpenPalette}
+      buttons={railButtons}
+      rail={
+        <>
           {onOpenLibrary && <SidebarRailButton icon="database" label={t.sidebar.kbHeading} active={activeKbId !== undefined} onClick={() => onOpenLibrary(null)} />}
           {onOpenTrash && <SidebarRailButton icon="trash" label={t.sidebar.trash} active={trashActive} onClick={onOpenTrash} />}
-        </SidebarRail>
-      )}
-      {/* 畳んでも描いたままにする（一覧のスクロール位置と検索語を保つ）。inert で操作と読み上げから外す */}
-      <div
-        inert={collapsed}
-        className={cn(
-          "flex h-full flex-col transition-opacity duration-(--duration-mid) motion-reduce:transition-none! tablet:w-[260px]",
-          collapsed && "tablet:opacity-0 tablet:duration-(--duration-fast)",
-        )}
-      >
+        </>
+      }
+    >
       {/* Head */}
       <SidebarHeader
-        onToggle={onToggle}
+        onToggle={toggle}
         closeLabel={t.sidebar.closeSidebar}
       />
 
@@ -215,7 +249,7 @@ export function Sidebar(props: SidebarProps) {
                 active={activeKbId === null}
                 onClick={() => onOpenLibrary(null)}
               />
-              {kbs.map((kb) => (
+              {kbList.shown.map((kb) => (
                 <KbRow
                   key={kb.id}
                   icon={kb.kind === "personal" ? "user" : kb.kind === "org" ? "building" : "group"}
@@ -229,6 +263,21 @@ export function Sidebar(props: SidebarProps) {
                   onClick={() => onOpenLibrary(kb.id)}
                 />
               ))}
+              {foldable(kbs.length) && (
+                <button
+                  type="button"
+                  aria-expanded={kbsOpen}
+                  onClick={toggleKbs}
+                  className="my-px flex w-full items-center gap-2 rounded-control bg-transparent px-2 py-1.5 text-left text-footnote text-muted transition-colors hover:bg-divider hover:text-fg"
+                >
+                  <span className={cn("grid w-[18px] place-items-center transition-transform duration-(--duration-mid) motion-reduce:transition-none", kbsOpen && "rotate-180")}>
+                    <Icon name="chevronDown" size={11} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {kbsOpen ? t.sidebar.kbLess : interpolate(t.sidebar.kbMore, { n: String(kbList.hidden) })}
+                  </span>
+                </button>
+              )}
             </>
           ) : (
             // 個人 KB のみなら内訳は冗長なので 1 行に集約。
@@ -322,17 +371,7 @@ export function Sidebar(props: SidebarProps) {
         ))}
       </div>
 
-      <SidebarUserFooter
-        user={props.user}
-        dark={props.dark}
-        onToggleTheme={props.onToggleTheme}
-        onSignOut={props.onSignOut}
-        onOpenSettings={props.onOpenSettings}
-        onOpenAdmin={props.onOpenAdmin}
-        onOpenWorkCalendar={props.onOpenWorkCalendar}
-        onOpenHelp={props.onOpenHelp}
-      />
-      </div>
+      <SidebarUserFooter {...footer} />
 
       <AnimatePresence>
       {creatingKb && (
@@ -347,8 +386,61 @@ export function Sidebar(props: SidebarProps) {
         />
       )}
       </AnimatePresence>
+    </SidebarFrame>
+  );
+}
 
-    </aside>
+/**
+ * サイドバーの枠。開閉の状態を読むのはここだけで、中身（children）は開閉しても描き直さない
+ * （スレッドが多いと、全部の行の描き直しで動き出しが 100ms ほど遅れる。specs/052 R12）。
+ */
+function SidebarFrame({ isMobile, footer, onNewChat, onOpenPalette, buttons, rail, children }: {
+  isMobile: boolean;
+  footer: SidebarUserFooterProps;
+  onNewChat: () => void;
+  onOpenPalette?: () => void;
+  /** 畳んだときのボタンの数（カプセルの高さを決める） */
+  buttons: number;
+  /** 畳んだときの、開く・新規・検索のあとのボタン */
+  rail: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  const collapsed = useSidebarCollapsed();
+  const { toggle } = useSidebarActions();
+  return (
+    <>
+      <aside
+        className={asideClass}
+        style={{ ["--rail-h" as string]: `${railHeight(buttons)}px` }}
+        data-collapsed={collapsed ? "" : undefined}
+        data-drawer={isMobile && !collapsed ? "open" : "closed"}
+      >
+        <SidebarRail
+          shown={collapsed}
+          onExpand={toggle}
+          onNew={onNewChat}
+          onSearch={onOpenPalette}
+          searchLabel={t.sidebar.openPalette}
+          expandLabel={t.sidebar.openSidebar}
+          newLabel={t.sidebar.newThread}
+        >
+          {rail}
+        </SidebarRail>
+        {/* 畳んでも描いたままにする（一覧のスクロール位置と検索語を保つ）。inert で操作と読み上げから外す */}
+        <div
+          inert={collapsed}
+          className={cn(
+            "flex h-full flex-col transition-opacity motion-reduce:transition-none! tablet:h-[calc(100dvh-17px)] tablet:w-[260px]",
+            collapsed ? "duration-(--duration-fast) tablet:opacity-0" : "delay-[80ms] duration-(--duration-mid)",
+          )}
+        >
+          {children}
+        </div>
+      </aside>
+      {/* 畳んでも設定・管理・ログアウトに届くよう、アバターを開いたときと同じ左下に残す */}
+      <SidebarUserFooter {...footer} compact shown={collapsed} />
+    </>
   );
 }
 
@@ -399,7 +491,7 @@ function KbRow({ icon, glyph, label, count, readOnly, restricted, archived, acti
       {readOnly && (
         <Badge>{t.sidebar.kbReadOnlyBadge}</Badge>
       )}
-      {/* 归档(archived)状態は検索範囲ドロップダウンと表示を揃える（同じ KB が画面ごとに違って見えるのを防ぐ）。 */}
+      {/* アーカイブ済み（archived）の表示は検索範囲のドロップダウンとそろえる（同じ KB が画面ごとに違って見えるのを防ぐ）。 */}
       {archived && (
         <Badge tone="outline">{t.sidebar.kbArchivedBadge}</Badge>
       )}

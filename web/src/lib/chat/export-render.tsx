@@ -7,10 +7,11 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { remarkBr } from "@/components/chat/remark-br";
 import { remarkStrong } from "@/components/chat/remark-strong";
+import { rehypeDigitCommas } from "@/lib/tex";
 
 export function renderMarkdown(md: string): string {
   return renderToStaticMarkup(
-    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkBr]} rehypePlugins={[rehypeKatex]}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkStrong, remarkBr]} rehypePlugins={[rehypeDigitCommas, rehypeKatex]}>
       {md}
     </ReactMarkdown>,
   );

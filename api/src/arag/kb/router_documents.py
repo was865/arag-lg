@@ -31,6 +31,7 @@ from arag.ingest.report import load_report_dict
 from arag.kb import permissions as perm
 from arag.kb import service
 from arag.kb.access import Access
+from arag.kb.office import preview_key
 from arag.kb.schemas import Name
 from arag.settings import Settings
 from arag.storage import Storage, StorageError, content_prefix
@@ -147,6 +148,13 @@ class ChunkOut(BaseModel):
     boxes: list[dict[str, Any]]
     body: str
     """embedding に送った本文（文脈 + チャンクの文。specs/030 R10）"""
+
+
+class PassageOut(BaseModel):
+    """引用した箇所の、原本の上の位置（specs/053 R8）"""
+
+    page: int | None
+    boxes: list[dict[str, Any]]
 
 
 class ParseWarningOut(BaseModel):
@@ -517,6 +525,31 @@ async def _content_of(session: AsyncSession, doc: Document) -> Content:
     return content
 
 
+async def _file(storage: Storage, key: str, mime: str, filename: str, range_header: str | None) -> Response:
+    """ファイルを返す（Range 対応。1 回の応答は 16 MB まで）。"""
+    size = await storage.size(key)
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": f"inline; filename*=UTF-8''{_quote(filename)}",
+    }
+    if range_header:
+        m = _RANGE.match(range_header.strip())
+        if not m or (not m.group(1) and not m.group(2)):
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        if m.group(1):
+            start = int(m.group(1))
+            end = min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
+        else:  # bytes=-N（末尾 N バイト）
+            start, end = max(size - int(m.group(2)), 0), size - 1
+        if start > end or start >= size:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        end = min(end, start + 16 * RANGE_CHUNK - 1)
+        data = await storage.read_range(key, start, end)
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        return Response(data, status_code=206, media_type=mime, headers=headers)
+    return Response(await storage.read(key), media_type=mime, headers=headers)
+
+
 @router.get("/v1/documents/{doc_id}/original")
 async def original(
     request: Request,
@@ -530,27 +563,24 @@ async def original(
     key = f"{content_prefix(content.content_hash)}/original.{content.ext}"
     if not await storage.exists(key):
         raise not_found("原本ファイルが見つかりません")
-    size = await storage.size(key)
-    headers = {
-        "Accept-Ranges": "bytes",
-        "Content-Disposition": f"inline; filename*=UTF-8''{_quote(doc.filename)}",
-    }
-    if range_header:
-        m = _RANGE.match(range_header.strip())
-        if not m or (not m.group(1) and not m.group(2)):
-            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
-        if m.group(1):
-            start = int(m.group(1))
-            end = min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
-        else:  # bytes=-N（末尾 N バイト）
-            start, end = max(size - int(m.group(2)), 0), size - 1
-        if start > end or start >= size:
-            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
-        end = min(end, start + 16 * RANGE_CHUNK - 1)  # 1 回の応答は 16 MB まで
-        data = await storage.read_range(key, start, end)
-        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-        return Response(data, status_code=206, media_type=content.mime, headers=headers)
-    return Response(await storage.read(key), media_type=content.mime, headers=headers)
+    return await _file(storage, key, content.mime, doc.filename, range_header)
+
+
+@router.get("/v1/documents/{doc_id}/preview")
+async def preview(
+    request: Request,
+    doc_id: uuid.UUID,
+    ctx: CtxDep,
+    range_header: Annotated[str | None, Header(alias="range")] = None,
+) -> Response:
+    """Office の原本を PDF に変換した、表示用のファイル（specs/055）。初回だけ変換を待つ。"""
+    doc, _ = await _readable_doc(ctx, doc_id)
+    content = await _content_of(ctx.session, doc)
+    storage: Storage = request.app.state.storage
+    # 変換を待つ間、DB の接続を持ち続けない
+    await ctx.session.commit()
+    key = await preview_key(storage, request.app.state.office, content.content_hash, content.ext)
+    return await _file(storage, key, "application/pdf", f"{doc.filename}.pdf", range_header)
 
 
 def _quote(name: str) -> str:
@@ -689,6 +719,27 @@ async def chunks(
         )
         for c in rows
     ]
+
+
+@router.get("/v1/documents/{doc_id}/passages/{item_id}", response_model=PassageOut)
+async def passage(doc_id: uuid.UUID, item_id: uuid.UUID, ctx: CtxDep) -> PassageOut:
+    """引用した箇所（出典の section_id = チャンクか章の id）の位置。章は中のチャンクの枠をまとめる。"""
+    doc, _ = await _readable_doc(ctx, doc_id)
+    rows = (
+        await ctx.session.execute(
+            select(Chunk.page_start, Chunk.boxes)
+            .where(
+                Chunk.content_hash == doc.content_hash,
+                or_(Chunk.id == item_id, Chunk.section_id == item_id),
+            )
+            .order_by(Chunk.ordinal)
+        )
+    ).all()
+    if not rows:
+        raise not_found()
+    boxes = [b for _, bs in rows for b in bs]
+    page = boxes[0]["page"] if boxes else rows[0][0]
+    return PassageOut(page=page, boxes=boxes)
 
 
 _ASSET = re.compile(r"^[A-Za-z0-9._-]{1,128}$")

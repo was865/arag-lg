@@ -27,3 +27,22 @@ describe("テーマの色（specs/025 R40）", () => {
     expect(themeVar("light", "danger").toLowerCase()).not.toBe(DEFAULT_ACCENT.toLowerCase());
   });
 });
+
+describe("ガラスを使わないときの面（specs/052 R9・R10）", () => {
+  /** 目印より後ろの最初の宣言のかたまりを、変数名 → 値で読む */
+  const vars = (from: number) => {
+    const body = css.slice(css.indexOf("{\n", css.indexOf(".theme-dark", from)), css.indexOf("}", css.indexOf(".theme-dark", from)));
+    return Object.fromEntries([...body.matchAll(/(--glass-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  };
+  const off = vars(css.indexOf(":root.glass-off"));
+  it("設定で切ったときと OS の設定のときで、同じ値にする", () => {
+    expect(off["--glass-filter"]).toBe("none");
+    expect(vars(css.indexOf("@media (prefers-reduced-transparency"))).toEqual(off);
+  });
+  it("ぼかしは必ず --glass-filter を通す（部品に直に書くと切り替えから漏れる）", () => {
+    const utilities = css.slice(css.indexOf("@utility glass {"), css.indexOf(":root.glass-off"));
+    const filters = [...utilities.matchAll(/backdrop-filter:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(filters.length).toBeGreaterThan(0);
+    for (const f of filters) expect(f).toMatch(/^var\(--glass-filter,/);
+  });
+});

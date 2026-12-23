@@ -122,7 +122,7 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
           <section className="card px-4 py-3.5">
             <h3 className="m-0 text-body font-semibold text-fg">定義</h3>
             <dl className="m-0 mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-caption">
-              <dt className="text-muted">今の hash</dt>
+              <dt className="text-muted">現在の hash</dt>
               <dd className="m-0 break-all font-mono text-fg" title={tool.def_hash}>
                 {shortHash(tool.def_hash, 16)}
               </dd>
@@ -133,11 +133,11 @@ function Detail({ server, tool, onSaved }: { server: Server; tool: McpTool; onSa
               >
                 {shortHash(tool.approved_hash, 16)}
               </dd>
-              <dt className="text-muted">審査した人</dt>
+              <dt className="text-muted">審査者</dt>
               <dd className="m-0 break-all text-fg-2">{tool.approved_by ? <PersonName id={tool.approved_by} /> : "—"}</dd>
-              <dt className="text-muted">審査した時刻</dt>
+              <dt className="text-muted">審査日時</dt>
               <dd className="m-0 text-fg-2">{tool.approved_at ? formatLocalMinute(tool.approved_at) : "—"}</dd>
-              <dt className="text-muted">取得した時刻</dt>
+              <dt className="text-muted">取得日時</dt>
               <dd className="m-0 text-fg-2">{formatLocalMinute(tool.fetched_at)}</dd>
               <dt className="text-muted">サーバの申告</dt>
               <dd className="m-0 text-fg-2">{tool.read_only_hint ? "読み取り専用（readOnlyHint）" : "申告なし"}</dd>
@@ -334,7 +334,7 @@ function RecentCalls({ server, tool }: { server: Server; tool: McpTool }) {
   );
 }
 
-/** 審査した人を名前で出す（user_id のままでは誰か分からない） */
+/** 審査者を名前で出す（user_id のままでは誰か分からない） */
 function PersonName({ id }: { id: string }) {
   const people = usePeople([id]);
   return <>{people.has(id) ? personLabel(id, people) : id}</>;

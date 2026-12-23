@@ -31,3 +31,13 @@
 - [x] T14 読んだものを名前で書く（R15）・表のセルの `<br>` を改行にする（R16）
   - テスト: `test_read_document_marks_truncation_as_omitted`・`test_read_section_outside_scope_is_not_found`・`test_artifact_round_trip`・`remark-br.test.ts`
 - [x] T15 入力欄の道具を欄の幅で畳む（R17、`composerFold`）。幅 340〜1020px と 375px の画面で、送信ボタンがはみ出さないことをブラウザで測る
+
+## 4. 「詳細」の行の見え方
+
+- [x] T16 ✓ を外し、注意の印を足す（`LeadIcon`・`needsAttention`）（R18・R19）
+- [x] T17 相手だけが違う同じ記録を 1 行にまとめる（`mergeTargets`）（R20）
+- [x] T18 列と高さを揃える・経路の候補の説明を短くする（R21・R22）
+- [x] T18a 値の差し込みを見張りの停留所に・段階の無い記録を「そのほか」に・畳んだ行の時間の合計（R23）
+- [x] T18b 狭い画面で経路の列を重ねて出さない（R24）
+- [x] T19 3100 で両テーマ・狭い画面・タイムラインを見る
+- [x] T20 いちばん長い処理に印を付ける（`slowestStep`・`StepTime`）（R25）

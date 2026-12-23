@@ -76,8 +76,8 @@ def test_no_rescue_when_answer_has_more_than_twelve_grounded_numbers() -> None:
     assert ungrounded(answer, src) == ["43"]
 
 
-def test_products_are_not_derived() -> None:
-    # 25 × 30 = 750 は和でも差でもないので未確認のまま（calculate を使わせる）
+def test_small_products_are_not_derived() -> None:
+    # 25 × 30 = 750 は 1,000 未満なので未確認のまま（calculate を使わせる。specs/054 R2）
     assert ungrounded("25 分 × 30 回 = 750 分", PM04) == ["750"]
 
 
@@ -85,3 +85,95 @@ def test_heading_section_numbers_are_ignored() -> None:
     # 見出しの節番号（「#### 1.1 月次点検」）は数として照合しない（specs/041。Qwen4 の PM-04 の報告）
     answer = "#### 1.1 月次点検\n在庫 6 [1]\n### 2.2 発注\n## 3. 記録\n1.25 倍です"
     assert ungrounded(answer, SRC) == ["1.25"]
+
+
+# ── 積・百分率（specs/054 R1〜R4） ──
+
+PRICE = [
+    "HP-300 の標準価格は 1,280,000 円（税別）。10 台以上で標準価格から 8% 引き。",
+    "12 台まとめて注文すると？",
+]
+
+
+def test_price_after_discount_is_derived_from_percent() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    res = check_numbers("8% 引きなので 1,280,000 円 × 0.92 = 1,177,600 円です[1]", PRICE)
+    assert res.missing == []
+    assert res.derived == [
+        {"value": "0.92", "op": "product", "from": ["(100% − 8%)"]},
+        {"value": "1177600", "op": "product", "from": ["1280000", "(100% − 8%)"]},
+    ]
+
+
+def test_derived_number_becomes_material_for_the_next() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    answer = "1 台あたり 102,400 円、12 台で 1,228,800 円の割引です（標準価格 1,280,000 円の 8%）[1]"
+    res = check_numbers(answer, PRICE)
+    assert res.missing == []
+    assert res.derived == [
+        {"value": "102400", "op": "product", "from": ["1280000", "8%"]},
+        {"value": "1228800", "op": "product", "from": ["102400", "12"]},
+    ]
+
+
+def test_single_digit_quantity_times_price_is_derived() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    src = ["| SK-300 | 18,400 | 6 | 10 |", "| 6309ZZ | 3,980 | 9 | 12 |", "不足 4", "不足 3"]
+    answer = "4 個 × 18,400 = 73,600、3 個 × 3,980 = 11,940、合計 85,540 円"
+    res = check_numbers(answer, src)
+    assert res.missing == []
+    assert res.derived[-1] == {"value": "85540", "op": "sum", "from": ["73600", "11940"]}
+
+
+def test_wrong_product_stays_missing() -> None:
+    # 1,280,000 × 12 × 0.92 は 14,131,200（保存してある回答にあった誤り）
+    assert ungrounded("8% 引きで 1,280,000 × 12 × 0.92 = 14,150,400 円", PRICE) == ["14,150,400"]
+
+
+def test_small_product_and_ungrounded_percent_are_not_derived() -> None:
+    # 1,000 未満は偶然に一致しやすいので積では救わない。資料に無い割引率も材料にしない
+    assert ungrounded("12 と 8 で 96 個", PRICE) == ["96"]
+    assert ungrounded("5% 引きで 1,216,000 円（1,280,000 円から）", PRICE) == ["1,216,000"]
+
+
+def test_checked_counts_only_what_was_compared() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    # 1 桁の 3・型番の 300・時刻・2 度目の 1,280,000 は数えない
+    answer = "HP-300 は 3 種類。13:51 時点で 1,280,000 円、12 台でも 1,280,000 円。送料 777 円"
+    res = check_numbers(answer, PRICE)
+    assert (res.matched, res.missing, res.checked) == (2, ["777"], 3)
+
+
+def test_calculator_result_keeps_its_expression() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    # 計算ツールの結果にだけ在る数は、資料に在った数と分けて、式を残す（specs/054 R10）
+    calcs = ["1280000 * 15 * 0.92 = 17664000", "計算できませんでした: 式を読めませんでした"]
+    res = check_numbers("15 台で 17,664,000 円（単価 1,280,000 円）[1]", [*PRICE, "15 台"], calcs)
+    assert res.missing == []
+    assert res.derived == [{"value": "17664000", "op": "calc", "from": ["1280000 * 15 * 0.92"]}]
+    assert (res.matched, res.checked) == (2, 3)
+
+
+def test_calculator_result_also_in_sources_is_a_match() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    # 資料にも在る数・計算していない式・負の結果（符号が式と合わない）は、これまでどおり「在った」とする
+    calcs = ["640000 * 2 = 1280000", "4500 = 4500", "33 - 45 = -12"]
+    res = check_numbers("1,280,000 円、4,500 円、12 個の不足", ["標準価格 1,280,000 円"], calcs)
+    assert (res.matched, res.missing, res.derived) == (3, [], [])
+
+
+def test_calculator_result_used_by_another_calculation_keeps_its_expression() -> None:
+    from arag.agent.domain.numbers import check_numbers
+
+    calcs = ["1280000 * 0.92 = 1177600", "1177600 * 15 = 17664000"]
+    res = check_numbers("1 台 1,177,600 円、15 台で 17,664,000 円", [*PRICE, "15 台"], calcs)
+    assert [(d["value"], d["from"]) for d in res.derived] == [
+        ("1177600", ["1280000 * 0.92"]),
+        ("17664000", ["1177600 * 15"]),
+    ]

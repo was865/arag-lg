@@ -8,7 +8,8 @@ import { useOverflow } from "@/components/ui/use-overflow";
 import { TableSheet } from "@/components/sources/table-sheet";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/context";
-import { cellFit, numericColumns } from "@/components/sources/table-layout";
+import { isRule } from "@/lib/chat/passage";
+import { cellFit, numericColumns, spanNotes } from "@/components/sources/table-layout";
 
 function Seg({ s, renderMath }: { s: InlineSegment; renderMath?: boolean }) {
   const cls = cn(s.bold && "font-semibold", s.italic && "italic", s.underline && "underline");
@@ -39,7 +40,9 @@ function Lines({ lines, renderMath }: { lines: InlineSegment[][]; renderMath?: b
  *  renderMath=true でセル内の TeX 数式を KaTeX 描画する（既定は無効＝引用パネルの通貨 $ 誤爆を避ける）。 */
 export function HtmlTable({ html, className, renderMath }: { html: string; className?: string; renderMath?: boolean }) {
   const { t } = useT();
-  const model = parseTableHtml(html);
+  const parsed = parseTableHtml(html);
+  // 解析で本文に残った罫線だけの行は見せない（元の形は「解析テキスト」にある）
+  const model = parsed && { ...parsed, rows: parsed.rows.filter((r) => !isRule(r.cells.map((c) => c.lines.flat().map((x) => x.text).join("")))) };
   const { ref, overflow } = useOverflow<HTMLDivElement>();
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -51,19 +54,21 @@ export function HtmlTable({ html, className, renderMath }: { html: string; class
   const numeric = numericColumns(model);
   // 先頭列が見出し（設備ID など）のときは横スクロールしても残す
   const stickFirst = wide && model.rows.length > 1 && model.rows.every((r) => r.cells[0]?.colspan === 1);
+  const rows = spanNotes(model).rows;
 
   const table = (sheet: boolean) => (
     <table className="w-full border-separate border-spacing-0 text-caption leading-[1.55]">
       <tbody>
-        {model.rows.map((row, ri) => {
-          const last = ri === model.rows.length - 1;
+        {rows.map((row, ri) => {
+          const last = ri === rows.length - 1;
           return (
             <tr key={ri}>
               {row.cells.map((c, ci) => {
                 const Tag = c.header ? "th" : "td";
                 const fit = cellFit(c);
                 const right = numeric.has(ci) && (fit === "numeric" || c.header);
-                const sticky = !sheet && stickFirst && ci === 0;
+                const note = c.colspan > 1 && row.cells.length === 1;
+                const sticky = !sheet && stickFirst && ci === 0 && !note;
                 return (
                   <Tag
                     key={ci}
@@ -76,13 +81,14 @@ export function HtmlTable({ html, className, renderMath }: { html: string; class
                       ci < row.cells.length - 1 && "border-r-[0.5px] border-divider",
                       c.header ? "bg-surface-2 text-left text-caption font-semibold text-fg" : "bg-surface text-fg-2",
                       // 数値・短い語は 1 行に収め、長い文だけ読みやすい幅で折り返す
-                      fit === "long" ? "min-w-[9em] max-w-[24em] [overflow-wrap:anywhere]" : "whitespace-nowrap",
+                      note ? "[overflow-wrap:anywhere]" : fit === "long" ? "min-w-[9em] max-w-[24em] [overflow-wrap:anywhere]" : "whitespace-nowrap",
                       right && "text-right tabular-nums",
                       sticky && "sticky left-0 z-[1]",
                       sticky && overflow.left && "shadow-[6px_0_8px_-6px_var(--edge-shadow)]",
                     )}
                   >
-                    <Lines lines={c.lines} renderMath={renderMath} />
+                    {/* 注記は、表が欄より広くても見えている幅（cqw）で折り返し、横に送っても残す。1 行目は角の拡大ボタンを避ける */}
+                    {note ? <div className={cn("sticky left-3 w-fit", !sheet && wide && ri === 0 ? "max-w-[min(40em,calc(100cqw-56px))]" : "max-w-[min(40em,calc(100cqw-24px))]")}><Lines lines={c.lines} renderMath={renderMath} /></div> : <Lines lines={c.lines} renderMath={renderMath} />}
                   </Tag>
                 );
               })}
@@ -104,7 +110,7 @@ export function HtmlTable({ html, className, renderMath }: { html: string; class
         ref={ref}
         data-overflow-left={overflow.left}
         data-overflow-right={overflow.right}
-        className="overflow-x-auto [scrollbar-width:thin]"
+        className="overflow-x-auto [container-type:inline-size] [scrollbar-width:thin]"
       >
         {table(false)}
       </div>

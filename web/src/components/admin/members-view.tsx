@@ -348,7 +348,7 @@ function InviteDialog({
           <DialogFooter>
             <Button onClick={onClose}>キャンセル</Button>
             <Button type="submit" variant="primary" disabled={sending}>
-              {sending ? "送っています…" : "招待を送る"}
+              {sending ? "送信しています…" : "招待を送る"}
             </Button>
           </DialogFooter>
         </form>

@@ -42,7 +42,7 @@ describe("deepProgress（specs/039）", () => {
     expect(deepProgress({ ...t, steps: t.steps.slice(0, 1) })!.unfinished).toEqual([]);
   });
 
-  it("社内システムが拒んだ・伏せた・応答しなかった呼び出しを「見られなかったもの」に集める（specs/039 R30）", () => {
+  it("社内システムが拒んだ・伏せた・応答しなかった呼び出しを「確認できなかったもの」に集める（specs/039 R30）", () => {
     const t = {
       ...newTurn("q", {}, undefined, "deep"),
       steps: [

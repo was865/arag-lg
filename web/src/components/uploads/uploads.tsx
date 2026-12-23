@@ -109,7 +109,7 @@ function AttachmentChip({ file, onRemove, onRetry }: { file: StagedFile; onRemov
             <>
               <span className="text-accent">✓</span>
               <span>
-                {/* pages/chunks 都无值 = 非 KB 摄取的能力包附件（浏览器内解析），无“索引块”概念 */}
+                {/* pages も chunks も無い = 同じ内容が別の場所で解析済みで、ジョブを経ずに ready になったもの。件数が分からないので出さない */}
                 {file.pages == null && file.chunks == null
                   ? interpolate(t.uploads.readyDetailPlain, { type: meta.label, size: formatFileSize(file.size) })
                   : interpolate(t.uploads.readyDetail, {
@@ -195,7 +195,7 @@ export function UserAttachments({ files }: { files: StagedFile[] }) {
               <span className="font-semibold text-fg-2">{f.name}</span>
               <span className="nums text-mini text-muted">
                 {meta.label}
-                {/* size=0 表示未知（能力包旧存档只有元信息），不显示误导性的 0 B */}
+                {/* size=0 は大きさが分からないという意味なので、誤解を招く「0 B」は出さない */}
                 {f.size > 0 ? ` · ${formatFileSize(f.size)}` : ""}
                 {f.pages ? ` · ${f.pages}p` : ""}
               </span>

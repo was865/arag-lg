@@ -8,7 +8,8 @@ import { Empty, ErrorText, Toolbar } from "@/components/ui/data-list";
 import { StaticAnswer } from "@/components/chat/messages";
 import { ToolSteps } from "@/components/chat/tool-steps";
 import { RunFlow } from "@/components/chat/run-flow";
-import { flowOf, routeOf } from "@/lib/chat/flow";
+import { answerTimeMs, flowOf, routeOf, slowestStep } from "@/lib/chat/flow";
+import { SlowestContext } from "@/components/chat/tool-steps/shared";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -343,6 +344,7 @@ function FeedbackDetailPane({
       <section className="flex flex-col gap-1.5">
         <h2 className="m-0 text-body font-semibold text-fg">{a.process}</h2>
         <div className="overflow-hidden rounded-card border-[0.5px] border-divider">
+          <SlowestContext.Provider value={slowestStep(turn.steps, answerTimeMs(turn.steps, turn.durationMs))}>
           {route && flow ? (
             <RunFlow
               route={route}
@@ -363,6 +365,7 @@ function FeedbackDetailPane({
               systemOpen
             />
           )}
+          </SlowestContext.Provider>
         </div>
       </section>
       <section className="flex flex-col gap-1.5">

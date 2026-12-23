@@ -689,7 +689,8 @@ def draft_of(ctx: RunContext, turn: list[AnyMessage], answer: str, extra: Collec
         primer_searches=ctx.stats.primer_searches,
         mcp=ctx.mcp,
         mcp_called={n for n in called if is_mcp_tool(n)},
-        number_sources=[ctx.question, datetime.now(TZ).strftime("%Y年%m月%d日"), *extra],
+        # 「今日」は、エージェントに渡した日（基準日があればその日。specs/054 R5）
+        number_sources=[ctx.question, (ctx.as_of or datetime.now(TZ)).strftime("%Y年%m月%d日"), *extra],
         require_citations=ctx.cfg.require_citations,
         slot_errors=slot_errors,
     )
@@ -765,14 +766,13 @@ def record_number_check(
     ctx: RunContext, emit: Any, turn: list[AnyMessage], answer: str, extra: Collection[str] = ()
 ) -> None:
     """数字の照合の結果を記録に残す（見当たらない数字は画面で注意として示す）。"""
-    found = numbers_in(_MARK.sub("", answer))
-    if not found:
+    if not numbers_in(_MARK.sub("", answer)):
         return
     t0 = time.perf_counter()
     res = draft_of(ctx, turn, answer, extra).numbers
     took = elapsed_ms(t0)
     missing = res.missing
-    # 回答の内訳から和・差で確かめた数字も、黙って通さず記録に残す（R24）
+    # 計算で確かめた数字も、黙って通さず記録に残す（R24・specs/054 R1・R10）
     derived = "・".join(d["value"] for d in res.derived[:8])
     record_system(
         emit,
@@ -782,12 +782,14 @@ def record_number_check(
         (
             "回答の数字のうち " + "・".join(missing[:8]) + " が資料・計算結果に見当たらない"
             if missing
-            else f"回答の数字 {len(found)} 個を資料・計算結果と照合した（すべて確認"
-            + (f"。{derived} は回答の内訳から確かめた）" if derived else "）")
+            else "照合する数字は無い（1 桁の数・番号・時刻だけ）"
+            if not res.checked
+            else f"回答の数字 {res.checked} 個を資料・計算結果と照合した（すべて確認"
+            + (f"。{derived} は計算で確かめた）" if derived else "）")
         ),
         duration_ms=took,
-        input={"checked": len(found)},
-        output={"unverified": missing[:20], "derived": res.derived[:20]},
+        input={"checked": res.checked},
+        output={"matched": res.matched, "unverified": missing[:20], "derived": res.derived[:20]},
     )
 
 

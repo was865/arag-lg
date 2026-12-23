@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Empty, ErrorText, listHeadClass, listRowClass, Toolbar } from "@/components/ui/data-list";
 import type { components, paths } from "@/lib/api/schema";
-import { ACTION_GROUPS, actionLabel, describeTarget, groupByDay, resultLabel, toRangeQuery } from "@/lib/admin/audit";
+import { ACTION_GROUPS, actionLabel, describeTarget, groupByDay, purgeLines, resultLabel, toRangeQuery } from "@/lib/admin/audit";
 import { cn } from "@/lib/utils";
 import { Input, SearchField, Select } from "@/components/ui/input";
 
@@ -178,6 +178,18 @@ export function AuditView() {
                     </button>
                     {open === r.id && (
                       <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 pb-4 pl-[88px] pt-1 text-caption max-md:pl-0">
+                        {r.action === "gc.purge" && r.detail && (
+                          <div className="contents">
+                            <dt className="text-muted">消したもの</dt>
+                            <dd className="m-0 break-words text-fg-2">
+                              {purgeLines(r.detail).map((line, i) => (
+                                <p key={i} className="m-0">
+                                  {line}
+                                </p>
+                              ))}
+                            </dd>
+                          </div>
+                        )}
                         {(
                           [
                             ["操作", r.action],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceList, groupHits, parseRetrieveHits, plainExcerpt, scoreScale, searchModeLabel, sectionLabel, searchStory, splitForFade } from "@/lib/chat/evidence";
+import { evidenceList, groupHits, parseRetrieveHits, placeUnit, scoreScale, searchModeLabel, sectionLabel, searchStory, splitForFade } from "@/lib/chat/evidence";
 import type { Source, ToolCall } from "@/lib/types";
 
 const src = (id: string, title: string, sections: { id: string; heading: string; body: string; page?: number }[], score?: number): Source => ({
@@ -14,24 +14,18 @@ describe("evidenceList（回答の横に並べる根拠）", () => {
   it("引用番号の順に、同じ箇所を指す番号は 1 枚にまとめる", () => {
     const out = evidenceList({ 1: { sourceId: "s1", sectionId: "a" }, 2: { sourceId: "s2", sectionId: "b" }, 3: { sourceId: "s1", sectionId: "a" } }, sources);
     expect(out.map((e) => e.numbers)).toEqual([[1, 3], [2]]);
-    expect(out[0]).toMatchObject({ title: "x02-保守記録.xlsx", heading: "9月", excerpt: "PM-04 月次点検 30 分", score: 0.98 });
+    expect(out[0]).toMatchObject({ title: "x02-保守記録.xlsx", heading: "9月", body: "PM-04 月次点検 30 分" });
     expect(out[1].page).toBe(1);
   });
-  it("出典が見つからない番号は出さない。長い本文は切り詰める", () => {
-    const long = src("s3", "a.md", [{ id: "c", heading: "h", body: "あ".repeat(400) }]);
-    const out = evidenceList({ 1: { sourceId: "none", sectionId: "x" }, 2: { sourceId: "s3", sectionId: "c" } }, [long]);
-    expect(out).toHaveLength(1);
-    expect(out[0].excerpt.length).toBeLessThanOrEqual(161);
-    expect(out[0].excerpt.endsWith("…")).toBe(true);
+  it("出典が見つからない番号は出さない", () => {
+    const out = evidenceList({ 1: { sourceId: "none", sectionId: "x" }, 2: { sourceId: "s2", sectionId: "b" } }, sources);
+    expect(out.map((e) => e.numbers)).toEqual([[2]]);
   });
 });
 
-describe("plainExcerpt（抜粋から Markdown の記号を落とす）", () => {
-  it("表は罫線の行を捨て、縦線を区切りの点にする", () => {
-    expect(plainExcerpt("| 日付 | 設備ID |\n|---|:--|\n| 09-02 | PM-04 |")).toBe("日付 · 設備ID 09-02 · PM-04");
-  });
-  it("見出し・強調の記号を消し、空白を詰める", () => {
-    expect(plainExcerpt("## 所見\n\n**軸受**に  摩耗あり")).toBe("所見 軸受に 摩耗あり");
+describe("placeUnit（箇所の場所の言い方）", () => {
+  it("形式ごとに、ページ・シート・スライドを使い分ける", () => {
+    expect(["a.pdf", "b.XLSX", "c.pptx", "d.docx"].map(placeUnit)).toEqual(["page", "sheet", "slide", "page"]);
   });
 });
 
@@ -128,7 +122,7 @@ describe("検索の明細（文書ごとのまとめ）", () => {
   it("方式の表示名と、棒の最大値", () => {
     expect(searchModeLabel("hybrid", "vector_search")).toBe("ハイブリッド検索");
     expect(searchModeLabel(undefined, "bm25_search")).toBe("キーワード検索");
-    expect(searchModeLabel(undefined, "vector_search")).toBe("意味での検索");
+    expect(searchModeLabel(undefined, "vector_search")).toBe("セマンティック検索");
     expect(scoreScale(hits)).toBe(1);
     expect(scoreScale([{ score: 12.5 }, { score: 3 }])).toBe(12.5);
   });

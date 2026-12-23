@@ -4,6 +4,8 @@
 - [x] A2 中継で書き込みを止める・メンバー管理から書く — R3, R4
 - [x] B1 監査ログ画面と管理画面の共通ヘッダ — R5
 - [x] C1 ブラウザで確認
+- [x] D1 `gc.purge` に名前を残す（`ingest/gc.py`）— R6・R7
+- [x] D2 画面で日本語にする（`lib/admin/audit.ts` の `purgeLines`）— R8
 
 ## 実装メモ
 

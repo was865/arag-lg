@@ -60,7 +60,7 @@ export const ADMIN_SECTIONS: readonly [AdminSection, ...AdminSection[]] = [
       {
         href: "/admin/systems",
         label: "社内システム",
-        hint: "エージェントが読み取りに使うシステム（MCP）です。見せる行と列は、利用者の身元をもとにシステムの側が決めます。",
+        hint: "エージェントが読み取りに使うシステム（MCP）です。見せる行と列は、システム側が利用者情報をもとに決めます。",
       },
       {
         href: "/admin/systems/tools",

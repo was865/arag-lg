@@ -16,7 +16,8 @@ import { Icon } from "@/components/icons";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/chat/api";
 import { isPdf } from "@/lib/file-types";
-import { doclingJsonUrl, libraryApi, originalUrl, type DocumentOut } from "@/lib/library/api";
+import { doclingJsonUrl, libraryApi, type DocumentOut } from "@/lib/library/api";
+import { openPdf } from "@/lib/pdf";
 import {
   adjacentPage,
   BLOCK_LABEL,
@@ -520,24 +521,14 @@ function usePdf(docId: string) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    let destroy: (() => Promise<void>) | null = null;
-    (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-      const task = pdfjs.getDocument({
-        url: originalUrl(docId),
-        cMapUrl: "/pdfjs/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
-      });
-      destroy = () => task.destroy();
-      const loaded = await task.promise;
-      if (alive) setPdf(loaded);
-    })().catch(() => alive && setError(t.inspect.pdfFailed));
+    const file = openPdf(docId);
+    file.promise.then(
+      (loaded) => alive && setPdf(loaded),
+      () => alive && setError(t.inspect.pdfFailed),
+    );
     return () => {
       alive = false;
-      void destroy?.();
+      file.destroy();
     };
   }, [docId]);
   return { pdf, error };

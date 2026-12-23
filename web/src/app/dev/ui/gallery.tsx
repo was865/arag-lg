@@ -33,6 +33,7 @@ import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { SystemsChipView } from "@/components/chat/systems-chip";
+import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { Composer } from "@/components/chat/composer";
 import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
 import { changeViews } from "@/lib/chat/system-changes";
@@ -40,6 +41,36 @@ import type { Source } from "@/lib/types";
 import { SYSTEM_META } from "@/lib/file-types";
 import { useT } from "@/i18n/context";
 import type { SystemRecord, ToolCall } from "@/lib/types";
+
+/** 会話の上に浮くガラスと、後ろで何も動かないガラス。 */
+function GlassSample() {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className="relative h-[260px] overflow-hidden card">
+        <div className="h-full overflow-y-auto px-4 pb-24 pt-4 text-callout text-fg">
+          {Array.from({ length: 12 }, (_, i) => (
+            <div key={i} className="mb-4 flex flex-col gap-2">
+              <span className="self-end rounded-[14px] bg-bubble-user px-3.5 py-2 text-bubble-user-fg">HP-300 の締付トルクは？</span>
+              <span>
+                ケーシングボルトは <b>52 N·m</b> で、対角の順に 2 回に分けて締め付けます。旧規格の 45 N·m は使いません。
+              </span>
+              <span className="h-2 w-1/2 rounded-full bg-accent-fill" />
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-x-4 bottom-4 flex h-[64px] items-center rounded-[22px] glass px-4 text-callout text-muted">
+          glass（後ろを中身が通る）
+        </div>
+        <div className="absolute bottom-[96px] left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full glass [--glass-blur:8px] px-3.5 text-footnote font-medium text-fg">
+          最新へ
+        </div>
+      </div>
+      <div className="rounded-[18px] glass-still px-4 py-3 text-body text-fg">
+        glass-still <span className="text-muted">サイドバーなど、後ろで何も動かない所。ぼかしをかけない</span>
+      </div>
+    </div>
+  );
+}
 
 const SAMPLE_CALL: ToolCall = {
   id: "sample-call",
@@ -204,7 +235,7 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
           <p className="m-0 max-w-[46ch] text-callout leading-[1.8] text-fg-2">
             9 月に PM-04 が保守で止まった時間は、合計 <strong className="font-semibold text-fg">135 分</strong>です
             <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />。いちばん長かったのは 9 月 19 日の軸受交換でした
-            <Seal n={1} tone="soft" className="mx-0.5 align-[2px]" />
+            <Seal n={1} tone="quiet" className="mx-0.5 align-[2px]" />
             <Seal n={2} tone="soft" data-on="" className="align-[2px]" />。
           </p>
           <p className="m-0 text-caption text-muted">
@@ -248,6 +279,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </div>
       </Block>
 
+      <Block title="ガラス（中身の上に浮く操作の層だけ。中を送ると後ろが動く。specs/052）">
+        <GlassSample />
+      </Block>
       <Block title="ボタン">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -534,6 +568,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
       <Block title="深く調べる（入力欄の切り替え・実行中の計画と予算・順番待ち・勧め。specs/039）">
         <DeepSamples />
       </Block>
+      <Block title="数式（等式は淡い地、単位は小さく淡く。桁区切りに空きを入れない。specs/053 R19〜R21）">
+        <AnswerMarkdown text={MATH_SAMPLE} onCite={() => {}} citationStyle="numbered" streaming={false} />
+      </Block>
       <Block title="列のある一覧（管理コンソール・ライブラリ。道具の行・列見出し・行・空・失敗・知らせ。specs/051）">
         <DataListSample />
       </Block>
@@ -570,6 +607,20 @@ const SAMPLE_ROWS = [
   { name: "保全システム", state: "slow", label: "遅い", count: 3 },
   { name: "社員名簿", state: "down", label: "停止", count: 1 },
 ] as const;
+
+const MATH_SAMPLE = String.raw`合計は 1,280,000 円 × 15 台 × 0.92 = **17,664,000 円** です（本文）。
+
+合計は $1,280,000 \text{ 円} \times 15 \text{ 台} \times 0.92 \text{ （8\%引き）} = \mathbf{17,664,000} \text{ 円}$ です（数式）。
+
+平均は $\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$、軸動力は $P = \frac{\rho g Q H}{\eta}$（$\eta$ はポンプ効率）です。
+
+$$
+\text{停止率} = \frac{\text{停止時間 }135 \text{ 分}}{\text{稼働予定 }9,600 \text{ 分}} \times 100 \approx 1.41\%
+$$
+
+$$
+\sigma = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(x_i - \bar{x})^2}, \qquad f(1, 200) \le \int_0^{T} q(t)\,dt
+$$`;
 
 function DataListSample() {
   return (

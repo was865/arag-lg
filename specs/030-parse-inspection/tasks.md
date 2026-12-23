@@ -1,6 +1,6 @@
 # 030 解析の点検 — タスク
 
-## P1 記録と体検（R1〜R8）
+## P1 記録と自動チェック（R1〜R8）
 - [x] T1 `report.py` の規則とテスト（先に失敗するテスト）
 - [x] T2 `ParseResult.meta`（status・errors・窓・所要時間）と偽サーバのテスト
 - [x] T3 pipeline で `parse_report.json` を保存、`contents.parse_warnings`（移行 0009）

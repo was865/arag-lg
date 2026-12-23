@@ -422,6 +422,8 @@ export interface Tweaks {
   accent: string;
   toolView: ToolView;
   density: Density;
+  /** 操作の層をガラス（半透明とぼかし）にするか。切ると不透明にする。既定は入（specs/052 R10）。 */
+  glass: boolean;
   citationStyle: CitationStyle;
   /** ツール活動内に推論過程（reasoning）ステップを表示するか。既定は非表示。 */
   showReasoning: boolean;

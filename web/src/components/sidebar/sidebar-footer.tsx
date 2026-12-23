@@ -1,37 +1,43 @@
 "use client";
 
-// SidebarUserFooter：侧栏底部用户身份栏 + 弹出用户菜单（chat 与 agent 共用）。
-// 纯展示层：用户头像/名字/组织 + 点击弹出浮层菜单（邮箱 / 管理控制台 / 设置 / 主题 / 帮助 / 退出）。
-// 回调可选——未传入的菜单项不渲染（agent 精简版只用 主题切换 / 退出，+ 有权限时管理控制台）。
+// SidebarUserFooter: サイドバー下部の利用者の欄と、押すと開く利用者メニュー。
+// 表示だけを受け持つ: 頭文字・名前・組織と、メニュー（メール / 管理コンソール / 設定 / テーマ / 稼働日カレンダー / ヘルプ / ログアウト）。
+// テーマ以外のコールバックは任意で、渡されなかった項目はメニューに出さない。
 
 import { Icon } from "@/components/icons";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useT } from "@/i18n/context";
+import { cn } from "@/lib/utils";
+import { railFade } from "./sidebar-rail";
 import { ThemeIcon } from "./theme-toggle";
 import { revealScheme } from "@/lib/scheme-reveal";
 import { SHORTCUT_LABEL } from "@/lib/shortcuts";
 import type { AppUser } from "@/lib/types";
 
 export interface SidebarUserFooterProps {
-  /** 当前登录用户（头像缩写 / 名字 / 组织 / 邮箱）。 */
+  /** ログイン中の利用者（頭文字 / 名前 / 組織 / メール）。 */
   user: AppUser;
-  /** 当前是否深色模式（主题项图标/文案）。 */
+  /** ダークテーマか（テーマの項目のアイコンと文言に使う）。 */
   dark: boolean;
-  /** 主题切换回调。 */
+  /** テーマを切り替える。 */
   onToggleTheme: () => void;
-  /** 退出登录回调。 */
+  /** ログアウトする。未指定なら項目を出さない。 */
   onSignOut?: () => void;
-  /** 打开设置；未传则不渲染设置项（agent 当前无设置弹窗）。 */
+  /** 設定を開く。未指定なら項目を出さない。 */
   onOpenSettings?: () => void;
-  /** 打开管理控制台；仅 org admin / 部门管理者传入。 */
+  /** 管理コンソールを開く。org admin のときだけ渡される。 */
   onOpenAdmin?: () => void;
-  /** 打开只读工作日历；未传则不渲染该项。 */
+  /** 稼働日カレンダー（閲覧のみ）を開く。未指定なら項目を出さない。 */
   onOpenWorkCalendar?: () => void;
-  /** 打开帮助；未传则不渲染帮助项（agent 当前无帮助面板）。 */
+  /** ヘルプを開く。未指定なら項目を出さない。 */
   onOpenHelp?: () => void;
+  /** 畳んだサイドバー用。アバターだけの丸いボタンにし、メニューは右へ開く（specs/052 R11） */
+  compact?: boolean;
+  /** compact のとき、見せているか */
+  shown?: boolean;
 }
 
-/** 侧栏底部用户栏：头像 + 名字 + 组织，点击弹出用户菜单（共通 Menu）。 */
+/** サイドバー下部の利用者の欄: 頭文字 + 名前 + 組織。押すと利用者メニュー（共通の Menu）を開く。 */
 export function SidebarUserFooter({
   user,
   dark,
@@ -41,33 +47,51 @@ export function SidebarUserFooter({
   onOpenAdmin,
   onOpenWorkCalendar,
   onOpenHelp,
+  compact = false,
+  shown = true,
 }: SidebarUserFooterProps) {
   const { t } = useT();
 
   return (
-    <div className="border-t-[0.5px] border-divider p-2">
+    <div
+      inert={!shown}
+      className={
+        compact
+          ? cn("absolute bottom-2 left-2 z-[1] rounded-full glass-still", railFade(shown))
+          : "border-t-[0.5px] border-divider p-2"
+      }
+    >
       <Menu>
         <MenuTrigger asChild>
-          <button
-            data-tour="user-menu"
-            className="flex w-full items-center gap-2.5 rounded-control bg-transparent px-2 py-1.5 outline-none hover:bg-divider focus-visible:ring-2 focus-visible:ring-accent/50 data-[state=open]:bg-divider"
-          >
-            <div className="grid h-[30px] w-[30px] place-items-center rounded-full bg-fg text-caption font-semibold tracking-[0.02em] text-bg">
-              {user.initials}
-            </div>
-            <div className="min-w-0 flex-1 text-left">
-              <div className="truncate text-footnote font-semibold text-fg">{user.name}</div>
-              <div className="truncate text-mini text-muted">{user.org}</div>
-            </div>
-            <svg viewBox="0 0 16 16" width="12" height="12" className="text-muted-2" aria-hidden>
-              <path d="M3 6l3 3 3-3M3 10l3 3 3-3" transform="translate(2 -2)" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {compact ? (
+            <button
+              type="button"
+              aria-label={user.name}
+              title={user.name}
+              className="grid h-[47px] w-[47px] place-items-center rounded-full bg-transparent outline-none hover:bg-divider focus-visible:ring-2 focus-visible:ring-accent/50 data-[state=open]:bg-divider"
+            >
+              <Avatar initials={user.initials} />
+            </button>
+          ) : (
+            <button
+              data-tour="user-menu"
+              className="flex w-full items-center gap-2.5 rounded-control bg-transparent px-2 py-1.5 outline-none hover:bg-divider focus-visible:ring-2 focus-visible:ring-accent/50 data-[state=open]:bg-divider"
+            >
+              <Avatar initials={user.initials} />
+              <div className="min-w-0 flex-1 text-left">
+                <div className="truncate text-footnote font-semibold text-fg">{user.name}</div>
+                <div className="truncate text-mini text-muted">{user.org}</div>
+              </div>
+              <svg viewBox="0 0 16 16" width="12" height="12" className="text-muted-2" aria-hidden>
+                <path d="M3 6l3 3 3-3M3 10l3 3 3-3" transform="translate(2 -2)" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
         </MenuTrigger>
-        {/* 上に開き、幅はトリガーに合わせる（220〜280px） */}
+        {/* 上に開き、幅はトリガーに合わせる（220〜280px）。畳んだときは右へ開く */}
         <MenuContent
-          side="top"
-          align="start"
+          side={compact ? "right" : "top"}
+          align={compact ? "end" : "start"}
           className="w-[clamp(220px,calc(var(--radix-dropdown-menu-trigger-width)+16px),280px)] p-1.5"
         >
           <MenuLabel className="px-3 font-mono tracking-[-0.005em]" title={user.email}>
@@ -144,5 +168,13 @@ export function SidebarUserFooter({
         </MenuContent>
       </Menu>
     </div>
+  );
+}
+
+function Avatar({ initials }: { initials: string }) {
+  return (
+    <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-fg text-caption font-semibold tracking-[0.02em] text-bg">
+      {initials}
+    </span>
   );
 }

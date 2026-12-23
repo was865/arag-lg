@@ -168,6 +168,14 @@ export const libraryApi = {
     }
   },
   /** 章を本文つきで順に（R4: 50 件ずつ）。 */
+  /** 引用した箇所（チャンクか章の id）の、原本の上の位置（specs/053） */
+  async passage(id: string, itemId: string) {
+    const { data, error, response } = await client.GET("/v1/documents/{doc_id}/passages/{item_id}", {
+      params: { path: { doc_id: id, item_id: itemId } },
+    });
+    if (!data) fail(response.status, error);
+    return data;
+  },
   async sections(id: string, offset: number, limit = 50) {
     const { data, error, response } = await client.GET("/v1/documents/{doc_id}/sections", {
       params: { path: { doc_id: id }, query: { offset, limit } },
@@ -221,6 +229,11 @@ export function uploadFile(
 
 export function originalUrl(id: string): string {
   return `/api/v1/documents/${encodeURIComponent(id)}/original`;
+}
+
+/** Office の原本を PDF に変換した、表示用のファイル（specs/055） */
+export function previewUrl(id: string): string {
+  return `/api/v1/documents/${encodeURIComponent(id)}/preview`;
 }
 
 export function doclingJsonUrl(id: string): string {

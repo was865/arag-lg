@@ -1,4 +1,4 @@
-// SidebarNewButton 节点层测试：直接调用组件函数，遍历返回的元素树验证结构。
+// SidebarNewButton のテスト: 部品の関数を直接呼び、返った要素ツリーをたどって構造を確かめる。
 import { describe, expect, it, vi } from "vitest";
 import { collectElements, collectTexts } from "@/lib/test/element-tree";
 import { SidebarNewButton } from "./sidebar-new-button";

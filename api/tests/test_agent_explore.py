@@ -404,7 +404,7 @@ async def test_delegate_runs_child_and_renumbers_its_citations() -> None:
     child = [s for s in steps if s["id"].startswith(call["id"] + "/")]
     assert any(s["name"] == "keyword_search" and s["parent_id"] == call["id"] for s in child)
     done = [s for s in steps if s["name"] == "delegate" and s["status"] == "done"][-1]
-    assert done["summary"].startswith("子の調査: 出典 1 件")
+    assert done["summary"].startswith("サブエージェントの調査: 出典 1 件")
     # 子の出典は親の出典になり、数字の照合でも見つかる
     assert got[0].answer.startswith("第3版ではトルクが 52 N·m です")
     assert c.stats.child_tokens_in + c.stats.child_tokens_out > 0 and c.stats.child_calls == 1

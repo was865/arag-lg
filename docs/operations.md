@@ -6,7 +6,7 @@
 
 ```bash
 cp .env.example .env   # 初回だけ。推論の構成 [A] GPU 機 / [B] 軽量 / [C] 混在 / [D] Mac 1 台（今の既定）は .env.example の先頭、切り替えは 2.1
-make up                # compose で全体（postgres・qdrant・redis・api・worker・runner・web・mailpit）。開発構成
+make up                # compose で全体（postgres・qdrant・redis・api・worker・runner・web・mailpit・office）。開発構成
 make up-prod           # 本番と同じ構成（build した image。compose.override.yaml を読まない）
 ```
 
@@ -43,14 +43,14 @@ Mac から確かめる: `make infer`（両方の口の応答）。
 
 ### VRAM
 
-24GB に会話のモデル・embedding・rerank・解析を同居させるため、会話のモデル（seppia）の専門家は VRAM に 12GB ぶんだけ置き（`win/llama-swap.yaml` の `--vram-budget`）、残りは pinned の主記憶に置く。
+24GB に会話のモデル・embedding・rerank・解析を同居させるため、会話のモデル（seppia）の expert（MoE）は VRAM に 12GB ぶんだけ置き（`win/llama-swap.yaml` の `--vram-budget`）、残りは pinned の主記憶に置く。
 解析が起きている状態で 100K トークンの入力の最中でも約 1.9GB 空く（14GB では 1.5GB を割る）。値を替えるときは同じ状態で `nvidia-smi` を見て 1.5GB 以上残す。超えても OOM にならず、共有メモリに追い出されて静かに遅くなる（prefill が半分以下になった）。
 
 ### コードの更新
 
 GPU 機では push しない。Mac で local-inference の変更を push し、GPU 機は `git pull` して `win\li.ps1 restart`。GPU 機の作業は、そこで動く Claude Code（Remote Control）に頼める。
 
-旧い構成（`compose.gpu.yaml` の TEI・docling・Gemma 4 12B）は 2026-12-09 に GPU 機から消し、ファイルも消した（git の履歴にある）。
+古い構成（`compose.gpu.yaml` の TEI・docling・Gemma 4 12B）は 2026-12-09 に GPU 機から消し、ファイルも消した（git の履歴にある）。
 
 ## 2.1 推論を Mac と GPU 機で切り替える（`specs/047`）
 
@@ -79,7 +79,7 @@ GPU 機では push しない。Mac で local-inference の変更を push し、G
 
 ### GPU 機（local-inference の `win/`、`specs/047`）
 
-- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名は同じ。embedding・rerank は同じ重み（sha256）で、embedding の差は cosine 平均 0.99999。索引は共有し、作り直さない。会話のモデルだけは引擎と重みが Mac と違う（下）。
+- 2026-12-09 から GPU 機（Windows・RTX 4090 24GB・主記憶 64GB、Tailscale の `msi-rtx4090`）にも Mac と同じ local-inference を置いた。4 つのモデル名は同じ。embedding・rerank は同じ重み（sha256）で、embedding の差は cosine 平均 0.99999。索引は共有し、作り直さない。会話のモデルだけはエンジンと重みが Mac と違う（下）。
 - 容器の中では Tailscale の名前が引けないので、`.env` の `ARAG_INFERENCE_WIN_IP` に IP を書く。
 - 会話のモデルは seppia v0.6.4（DFlash2 の推測）+ Qwen4-35B-A3B の UD-IQ4_XS（2026-12-09 に llama.cpp から替えた。seppia は ggml-org の Q4_K_M を読めない）。1 本ずつ処理し、残りは待ち行列（`--max-queue 64`）に並ぶ。262K、KV は int8。生成は chat 約 200 tok/s・code 約 270、100K の入力のあと 約 360〜425、100K の prefill 23 秒、2 本同時の合計 約 180 tok/s（前の llama.cpp は約 53・45・68）。harukaze_mix の p50 / p95 は 5.8 / 10.1 秒（前は 8.6 / 16.8 秒）で、引用・Key-fact Recall は同じ（`eval/.reports/harukaze_mix/050-win-seppia-dflash2`）。値を替えるときは解析が起きている状態で長い入力の最中の空きを `nvidia-smi` で見て、1.5GB 以上残す（WDDM は溢れても OOM にならず、黙って遅くなる）。
 - seppia は BSL-1.1。開発機の推論にだけ使う例外（正式の基盤は未定。local-inference の `licenses.md`）。要求に標本化の値が無いときの既定を llama.cpp と同じ値（temperature 1.0・top_p 0.95・top_k 20・min_p 0.05）に揃えてある（seppia は GGUF の既定を読まず、無しだと答えが崩れた）。
@@ -188,9 +188,9 @@ uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/
 
 回答の誤りが「Docling の抽出」「チャンク化」「contextualization」のどれかを切り分ける（`specs/030-parse-inspection`）。
 
-- 文書を開き「解析の確認」タブ: 左に原本の頁（PDF）とチャンクの枠、右にその頁のチャンクと、**Docling の抽出文・文脈・embedding に送った本文**。回答の出典パネルの「解析を確かめる」から、引用された章を選んだ状態で開ける。
-- 警告のある頁には札が付く（空の頁・図だけの頁・文字化け・崩れた表・図の欠け・枠の頁外など）。ライブラリの詳細には警告の件数が出る。
-- 記録は `contents/<hash>/parse_report.json`（docling-serve の status・errors・所要時間、頁ごとの数、警告）。Docling の生 JSON は管理者だけ `GET /v1/documents/{id}/docling`（画面の「Docling の JSON」）。
+- 文書を開き「解析の確認」タブ: 左に原本のページ（PDF）とチャンクの枠、右にそのページのチャンクと、**Docling の抽出文・文脈・embedding に送った本文**。回答の出典パネルの「解析を確かめる」から、引用された章を選んだ状態で開ける。
+- 警告のあるページには札が付く（空のページ・図だけのページ・文字化け・崩れた表・図の欠け・ページの外に出た枠など）。ライブラリの詳細には警告の件数が出る。
+- 記録は `contents/<hash>/parse_report.json`（docling-serve の status・errors・所要時間、ページごとの数、警告）。Docling の生 JSON は管理者だけ `GET /v1/documents/{id}/docling`（画面の「Docling の JSON」）。
 - 記録の無い古い文書は `docker compose exec worker python -m arag.cli reparse-report [--content-hash H]` で、保存済みの `docling.json` から作り直す（Docling は呼ばない）。位置・原図の名前を持たない図チャンクには、このとき図の位置と原図の名前も補う（specs/044。回答に原図を添えるのに使う）。
 - 枠を重ねるのは PDF だけ。docx・xlsx・pptx はチャンクの一覧と 3 つの本文を見る。
 - 切り分けの目安: 抽出文が原本と違う → Docling（OCR・表・読み順）。抽出文は正しいが枠や切れ目がおかしい → チャンク化。文脈が的外れ → contextualization。
@@ -202,6 +202,8 @@ uv run python -m arag.eval answer --suite harukaze_plant --out ../eval/.reports/
 | 変えたはずのエージェントの動きが変わらない | 本番の構成（`make up-prod`）で動いている。`make up` で開発構成に戻すか、`docker compose -f compose.yaml up -d --build --no-deps runner`。開発構成なら `docker compose logs runner` に `change detected` が出ているか見る |
 | 開発サーバから質問が送れない | 送信元を 3100 に限っている。3100 で確かめる |
 | Tailscale の URL でログイン・質問が 403 | その入口が `ARAG_EXTRA_ORIGINS` に無い。足して `docker compose up -d web` |
-| 回答がすぐ失敗する・モデルが切り替わる | GPU 機の vLLM が落ちている、または外部 API の残高切れ（402）。「詳細」のモデル切り替えのステップに理由が出る |
+| 回答がすぐ失敗する・モデルが切り替わる | 推論の入口（`:8090`）が落ちているか会話のモデルが載っていない（`make infer` で確かめる）、または外部 API の残高切れ（402）。「詳細」のモデル切り替えのステップに理由が出る |
 | ingest が進まない | `worker` のログ、api の `/readyz`、docling-serve（5001）の `/health` を見る |
+| Office の「原本」が「いまは表示できません」になる | 変換の容器 `office` が止まっているか、時間切れ（55 秒）。`docker compose ps office`・`logs office`、api のログの `office_preview_*`。使わない構成では `.env` に `ARAG_OFFICE_URL=` と書く |
+| Office の「原本」のフォントや字形がおかしい | `office/fonts.conf` を直して `docker compose restart office`。すでに変換したものは残るので、`api/src/arag/kb/office.py` の `PREVIEW_NAME` の番号を上げる |
 | `make gen-check` が CI で落ちる | API を変えて `make gen` をしていない |

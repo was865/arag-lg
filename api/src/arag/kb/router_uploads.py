@@ -105,7 +105,7 @@ async def upload(
     reparse: Annotated[
         str | None,
         Form(
-            description="再解析の札（管理者だけ）。解析済みの内容を使い回さず、札ごとに別の内容として解析し直す"
+            description="再解析用のタグ（管理者のみ）。解析済みの内容を使い回さず、タグごとに別の内容として解析し直す"
         ),
     ] = None,
 ) -> UploadResult:
@@ -113,9 +113,9 @@ async def upload(
     await service.get_writable_kb(ctx.session, ctx.access, kb_id)
     if reparse is not None:
         if not ctx.principal.is_admin:
-            raise ApiError(403, "forbidden", "再解析の札は管理者だけが使えます")
+            raise ApiError(403, "forbidden", "再解析用のタグは管理者だけが使えます")
         if not uploads.REPARSE_TAG.fullmatch(reparse):
-            raise ApiError(400, "invalid_reparse", "再解析の札は英数字・_・- の 32 文字までです")
+            raise ApiError(400, "invalid_reparse", "再解析用のタグは英数字・_・- の 32 文字までです")
     if not ctx.principal.email_verified:
         raise ApiError(403, "email_not_verified", "メールアドレスの確認が必要です")
     if not files or len(files) > MAX_FILES:

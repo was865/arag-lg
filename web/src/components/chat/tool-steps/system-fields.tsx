@@ -1,4 +1,5 @@
 /** システムの処理（name="system"）の入力・出力の表示。 */
+import { formula, type Derived } from "@/lib/chat/number-check";
 import type { Dictionary } from "@/i18n/dictionary";
 import { changeViews } from "@/lib/chat/system-changes";
 import { KeyValueGrid, sectionLabelCls } from "./shared";
@@ -51,7 +52,7 @@ export function SystemFields({ data, t }: { data: Record<string, unknown>; t: Di
   );
 }
 
-/** システムの処理の短い値。配列は「, 」でつなぎ、内訳から確かめた数字（number_check の derived）は式にする。 */
+/** システムの処理の短い値。配列は「, 」でつなぎ、計算で確かめた数字（number_check の derived）は式にする。 */
 export function systemFieldValue(
   v: unknown,
   reasons: Record<string, string> = {},
@@ -71,8 +72,7 @@ export function systemFieldValue(
   return v
     .map((x) => {
       if (x && typeof x === "object" && "value" in x && Array.isArray((x as { from?: unknown }).from)) {
-        const d = x as { value: unknown; op?: unknown; from: unknown[] };
-        return `${String(d.value)} = ${d.from.map(String).join(d.op === "diff" ? " − " : " + ")}`;
+        return formula(x as Derived);
       }
       if (x && typeof x === "object" && "sentence" in x && Array.isArray((x as { removed?: unknown }).removed)) {
         // 引用の刈り込み（specs/026 T31）: 文の冒頭・外した番号・残した番号・その文の値

@@ -709,6 +709,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{doc_id}/passages/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Passage
+         * @description 引用した箇所（出典の section_id = チャンクか章の id）の位置。章は中のチャンクの枠をまとめる。
+         */
+        get: operations["passage_v1_documents__doc_id__passages__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{doc_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview
+         * @description Office の原本を PDF に変換した、表示用のファイル（specs/055）。初回だけ変換を待つ。
+         */
+        get: operations["preview_v1_documents__doc_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{doc_id}/purge": {
         parameters: {
             query?: never;
@@ -1503,7 +1543,7 @@ export interface components {
             paths?: string[] | null;
             /**
              * Reparse
-             * @description 再解析の札（管理者だけ）。解析済みの内容を使い回さず、札ごとに別の内容として解析し直す
+             * @description 再解析用のタグ（管理者のみ）。解析済みの内容を使い回さず、タグごとに別の内容として解析し直す
              */
             reparse?: string | null;
         };
@@ -2609,6 +2649,18 @@ export interface components {
              * @enum {string}
              */
             severity: "info" | "warn";
+        };
+        /**
+         * PassageOut
+         * @description 引用した箇所の、原本の上の位置（specs/053 R8）
+         */
+        PassageOut: {
+            /** Boxes */
+            boxes: {
+                [key: string]: unknown;
+            }[];
+            /** Page */
+            page: number | null;
         };
         /** PathHit */
         PathHit: {
@@ -5002,6 +5054,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParseReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    passage_v1_documents__doc_id__passages__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_v1_documents__doc_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                range?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

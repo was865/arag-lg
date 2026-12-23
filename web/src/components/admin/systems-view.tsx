@@ -39,7 +39,7 @@ type AuthKind = "none" | "identity" | "bearer";
 const COLS = "grid-cols-[minmax(0,1fr)_170px_96px_120px_38px_28px]";
 
 const AUTH_LABEL: Record<AuthKind, string> = {
-  identity: "利用者の身元（署名付き）",
+  identity: "利用者情報（署名付き）",
   bearer: "固定のトークン",
   none: "認証なし",
 };
@@ -121,9 +121,9 @@ export function SystemsView() {
       {error && <ErrorText>{error}</ErrorText>}
       {!data && !error && <ListSkeleton rows={4} />}
       {data && !data.identity_ready && (
-        <Notice title="利用者の身元を渡せません">
+        <Notice title="利用者情報を渡せません">
           署名の鍵 <code className="font-mono">ARAG_MCP_IDENTITY_KEY</code> がサーバに設定されていないため、
-          「利用者の身元」で認証するシステムは使われません。鍵を <code className="font-mono">.env</code> に書き、
+          「利用者情報」で認証するシステムは使われません。鍵を <code className="font-mono">.env</code> に書き、
           API と runner を再起動してください。
         </Notice>
       )}
@@ -325,7 +325,7 @@ function StatsDialog({ server, onClose }: { server: Server; onClose: () => void 
                 ))}
               </dl>
               <p className="m-0 text-caption text-muted">
-                ARag の回答の記録（社内システムのステップと「最新にする」）から数えています。失敗は時間切れ・接続できない・権限の拒否・上限超え。
+                ARag の回答の記録（社内システムのステップと「最新にする」）から数えています。失敗には、タイムアウト・接続エラー・権限エラー・上限超過が含まれます。
               </p>
               {data.recent.length === 0 ? (
                 <p className="m-0 text-footnote text-muted">この期間の呼び出しはありません。</p>
@@ -415,7 +415,7 @@ function ServerDialog({
   const submit = async () => {
     const t = timeout.trim() ? Number(timeout) : null;
     if (t !== null && (!Number.isFinite(t) || t < 1 || t > 120)) {
-      setError("待つ上限は 1〜120 秒で入力してください");
+      setError("タイムアウトは 1〜120 秒で入力してください");
       return;
     }
     setBusy(true);
@@ -477,7 +477,7 @@ function ServerDialog({
           onChange={(e) => setDescription(e.target.value)}
         />
       </Field>
-      <Field label="URL" hint="Streamable HTTP の口（例: http://mock-systems:8201/mcp）">
+      <Field label="URL" hint="Streamable HTTP のエンドポイント（例: http://mock-systems:8201/mcp）">
         <Input
           type="url"
           value={url}
@@ -519,7 +519,7 @@ function ServerDialog({
           />
         </Field>
       )}
-      <Field label="待つ上限（秒・任意）" hint="空ならサーバの既定（ARAG_MCP_TIMEOUT_SEC）。">
+      <Field label="タイムアウト（秒・任意）" hint="空ならサーバの既定（ARAG_MCP_TIMEOUT_SEC）。">
         <Input
           inputMode="decimal"
           value={timeout}
@@ -560,7 +560,7 @@ function SharesDialog({ server, onClose, onSaved }: { server: Server; onClose: (
   return (
     <Shell title={`使える範囲 — ${server.label}`} onClose={onClose} onSubmit={() => void submit()}>
       <p className="m-0 text-caption leading-[1.6] text-muted">
-        ここで選んだ部門の人の質問だけで、このシステムを使います。見せる行・列は、システムの側が利用者の身元で決めます。
+        ここで選んだ部門の人の質問だけで、このシステムを使います。見せる行・列は、システム側が利用者情報をもとに決めます。
       </p>
       <div className="flex items-center justify-between gap-3">
         <span className="text-body text-fg">全員</span>
