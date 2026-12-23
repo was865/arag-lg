@@ -10,11 +10,12 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { Icon } from "@/components/icons";
+import { isNumeric } from "@/components/sources/table-layout";
 import { TeXText } from "@/components/sources/tex-text";
 import { cardClass } from "@/components/ui/card";
 import { Seal } from "@/components/ui/seal";
 import { placeUnit, sectionLabel, type Evidence } from "@/lib/chat/evidence";
-import { findPassages, foldTable, markRanges, passageRows, type Look, type PassageRow } from "@/lib/chat/passage";
+import { digitGroups, findPassages, foldTable, isNote, markRanges, passageRows, type Look, type PassageRow } from "@/lib/chat/passage";
 import { panTo, pdfLines, rangeRects, type PdfLine, type PdfTextItem } from "@/lib/chat/source-window";
 import { SYSTEM_META, getFileMeta, isPdf } from "@/lib/file-types";
 import { libraryApi } from "@/lib/library/api";
@@ -44,6 +45,8 @@ function useSheet(place: (view: HTMLElement) => { x: number; y: number } | null)
     if (!sheet || !to) return;
     if (!placed.current) sheet.style.transition = "none";
     sheet.style.transform = `translate(${-Math.round(to.x)}px, ${-Math.round(to.y)}px)`;
+    // 表の注記は、面を横に送っても窓の中に残す（下の note）
+    sheet.style.setProperty("--pan-x", `${Math.round(to.x)}px`);
     if (!placed.current) {
       void sheet.offsetHeight;
       sheet.style.transition = "";
@@ -64,13 +67,15 @@ function useSheet(place: (view: HTMLElement) => { x: number; y: number } | null)
 // ── 紙面・表 ─────────────────────────────────────────────────────────────
 
 /** 目印と一致する所に印を引いた文字 */
-function Marked({ text, terms }: { text: string; terms: string[] }) {
+function Marked({ text, terms, claims }: { text: string; terms: string[]; claims: string[] }) {
   const ranges = markRanges(text, terms);
   if (!ranges.length) return <TeXText text={text} />;
   return ranges.map(([a, b], i) => (
     <span key={a}>
       {text.slice(i ? ranges[i - 1][1] : 0, a)}
-      <mark className="source-mark">{text.slice(a, b)}</mark>
+      <mark className="source-mark">
+        {digitGroups(text.slice(a, b), claims).map((d, k) => <span key={k} className={k ? "ml-[0.22em]" : undefined}>{d}</span>)}
+      </mark>
       {i === ranges.length - 1 && text.slice(b)}
     </span>
   ));
@@ -104,7 +109,8 @@ function PaperView({ evidence, look }: Shown) {
           const r = el.getBoundingClientRect();
           return { left: r.left - base.left, top: r.top - base.top, width: r.width, height: r.height };
         };
-        const marks = line.querySelectorAll("mark");
+        // 注記は窓の幅で折り返してあるので、印まで横に送らなくても全文が見える
+        const marks = line.hasAttribute("data-note") ? [] : line.querySelectorAll("mark");
         return panTo(
           { width: view.clientWidth, height: view.clientHeight },
           { width: sheet.offsetWidth, height: sheet.offsetHeight },
@@ -120,8 +126,9 @@ function PaperView({ evidence, look }: Shown) {
     <div ref={viewRef} className="absolute inset-0 overflow-hidden bg-surface">
       <div ref={sheetRef} className={cn(SHEET, "flex w-max min-w-full flex-col gap-1.5 px-3.5 py-3 text-caption leading-[1.7] text-fg-2")}>
         {heading && <div className="max-w-[270px] truncate font-semibold text-fg">{heading}</div>}
-        {groupRows(rows).map((g) =>
-          g.table ? (
+        {groupRows(rows).map((g) => {
+          const columns = Math.max(...g.rows.map((r) => (r.kind === "row" ? r.cells.length : 0)));
+          return g.table ? (
             <table key={g.from} className="w-max border-collapse self-start text-caption">
               <tbody>
                 {foldTable(g.rows.length, target >= g.from && target < g.from + g.rows.length ? target - g.from : -1).map(([from, to], part) => (
@@ -134,11 +141,21 @@ function PaperView({ evidence, look }: Shown) {
                     {g.rows.slice(from, to).map((r, k) => {
                       const i = g.from + from + k;
                       if (r.kind !== "row") return null;
+                      const cell = (c: string) => (hits.has(i) ? <Marked text={c} terms={hits.get(i)!} claims={look.claims} /> : c);
+                      if (!r.field && isNote(r.cells, columns))
+                        return (
+                          // 隣の空いたセルへ伸びる文（Excel の見え方）。窓の幅で折り返して全文を見せる（R22）
+                          <tr key={i} data-row={i} data-note="" className={cn(r.header && "bg-surface-2 text-muted", lineCls(i))}>
+                            <td colSpan={columns} className="border-[0.5px] border-divider-strong px-2 py-[3px]">
+                              <div className="w-[232px] translate-x-(--pan-x) leading-[1.55] transition-transform duration-(--duration-glide) ease-(--ease-glide) [overflow-wrap:anywhere] motion-reduce:transition-none">{cell(r.cells[0])}</div>
+                            </td>
+                          </tr>
+                        );
                       return (
                         <tr key={i} data-row={i} className={cn(r.header && "bg-surface-2 text-muted", lineCls(i))}>
                           {r.cells.map((c, j) => (
-                            <td key={j} className="max-w-[150px] truncate border-[0.5px] border-divider-strong px-2 py-[3px]">
-                              {hits.has(i) ? <Marked text={c} terms={hits.get(i)!} /> : c}
+                            <td key={j} className={cn("max-w-[150px] truncate border-[0.5px] border-divider-strong px-2 py-[3px]", !r.field && isNumeric(c) && "nums text-right")}>
+                              {cell(c)}
                             </td>
                           ))}
                         </tr>
@@ -155,12 +172,12 @@ function PaperView({ evidence, look }: Shown) {
                 <img key={g.from} data-row={g.from} src={r.src} alt={r.alt} loading="lazy" className="max-h-[180px] max-w-[270px] self-start object-contain" />
               ) : r.kind === "text" ? (
                 <div key={g.from} data-row={g.from} className={cn("-mx-1 w-[280px] rounded-[3px] px-1 [overflow-wrap:anywhere]", lineCls(g.from))}>
-                  {hits.has(g.from) ? <Marked text={r.text} terms={hits.get(g.from)!} /> : <TeXText text={r.text} />}
+                  {hits.has(g.from) ? <Marked text={r.text} terms={hits.get(g.from)!} claims={look.claims} /> : <TeXText text={r.text} />}
                 </div>
               ) : null,
             )
-          ),
-        )}
+          );
+        })}
       </div>
     </div>
   );

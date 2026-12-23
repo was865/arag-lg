@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimAt, claimsAt, contextAt, foldTable, findPassage as find, findPassages, keyTerms, lookAt, markRanges, passageRows, proseLines } from "@/lib/chat/passage";
+import { claimAt, claimsAt, contextAt, digitGroups, findPassage as find, findPassages, foldTable, isNote, keyTerms, lookAt, markRanges, passageRows, proseLines, rowText } from "@/lib/chat/passage";
 
 const findPassage = (rows: Parameters<typeof find>[0], claim: string, context?: string[]) => find(rows, claim, context).index;
 
@@ -188,5 +188,48 @@ describe("passageRows / findPassage（対応する行）", () => {
   it("文章は同じ点なら前の行。対応が無ければ -1（根拠でない行を選ばない）", () => {
     expect(findPassage(passageRows("甲 52 N·m\n乙 52 N·m"), "52 N·m")).toBe(0);
     expect(findPassage(passageRows(docx), "これは無関係な文です")).toBe(-1);
+  });
+});
+
+describe("注記の行（specs/053 R22〜R24）", () => {
+  const PRICES = [
+    "| 標準価格表（2026年度下期） | | | |",
+    "|---|---|---|---|",
+    "| 機種 | 標準価格（円・税別） | 保守契約 年額 | 納期（週） |",
+    "| HP-300 | 1280000 | 96000 | 6 |",
+    "| HP-320 | 1490000 | 112000 | 8 |",
+    "| 割引条件 |",
+    "|---|",
+    "| ・同一機種を10台以上まとめて注文した場合、標準価格から 8% 引き |",
+    "| ・保守契約を3年分一括で前払いした場合、保守契約の年額から 5% 引き |",
+  ].join("\n");
+  const rows = passageRows(PRICES);
+  const at = (part: string) => rows.findIndex((r) => rowText(r).includes(part));
+
+  it("選んだ行に無い数字が注記にあり、言葉も重なれば、注記の行にも印を引く", () => {
+    const p = findPassages(rows, ["HP-320 の標準価格は 1,490,000 円、同一機種を 10 台以上注文するので 8% 引きになります"]);
+    expect([...p.hits.keys()].sort((a, b) => a - b)).toEqual([at("HP-320"), at("10台以上")]);
+    expect(p.index).toBe(at("HP-320"));
+    expect(markRanges(rowText(rows[at("10台以上")]), p.hits.get(at("10台以上"))!).length).toBe(2);
+  });
+  it("数字が 2 つ合えば、言い方が短くてもよい", () => {
+    const p = findPassages(rows, ["標準価格表（2026年度下期）：HP-300 の標準価格および10台以上注文時の8%割引条件"]);
+    expect([...p.hits.keys()].sort((a, b) => a - b)).toEqual([at("HP-300"), at("10台以上")]);
+  });
+  it("数字だけ、言葉だけの一致では引かない", () => {
+    expect([...findPassages(rows, ["HP-320 の納期は 8 週、標準価格は 1,490,000 円、温度差は 5% です"]).hits.keys()]).toEqual([at("HP-320")]);
+    expect([...findPassages(rows, ["HP-320 の標準価格は 1,490,000 円で、同一機種をまとめて注文した場合の割引があります"]).hits.keys()]).toEqual([at("HP-320")]);
+  });
+  it("注記の行を見分ける。値の無い短い項目は注記にしない", () => {
+    expect(isNote(["・同一機種を10台以上まとめて注文した場合", "", ""], 3)).toBe(true);
+    expect(isNote(["割引条件"], 4)).toBe(true);
+    expect(isNote(["HP-400", "", ""], 3)).toBe(false);
+    expect(isNote(["HP-300", "1280000"], 2)).toBe(false);
+    expect(isNote(["・1 列だけの表"], 1)).toBe(false);
+  });
+  it("回答が桁区切りで書いた数だけ、3 桁ごとに分ける", () => {
+    expect(digitGroups("1280000", ["価格は 1,280,000 円"])).toEqual(["1", "280", "000"]);
+    expect(digitGroups("20260901", ["伝票 20260901"])).toEqual(["20260901"]);
+    expect(digitGroups("HP-300", ["HP-300"])).toEqual(["HP-300"]);
   });
 });

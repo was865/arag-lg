@@ -324,6 +324,33 @@ export function foldTable(count: number, target: number): [number, number][] {
 
 export const rowText = (r: PassageRow): string => (r.kind === "row" ? r.cells.join(" ") : r.kind === "text" ? r.text : r.alt);
 
+/** 値の無い項目（「HP-400」と空のセル）と見分ける長さ */
+const NOTE_MIN = 12;
+
+/**
+ * 表の中の注記の行か（表題・条件など、1 つのセルにだけ文がある行。specs/053 R22）。columns は表の列の数。
+ * 残りのセルが空のときは、値の無い項目かもしれないので、文が長いときだけ。
+ */
+export function isNote(cells: string[], columns: number): boolean {
+  const [first = "", ...rest] = cells;
+  if (columns < 2 || !first.trim() || rest.some((c) => c.trim())) return false;
+  return rest.length === 0 || first.trim().length >= NOTE_MIN;
+}
+
+/** 注記の行の番号（見出しは除く） */
+function noteRows(rows: PassageRow[]): number[] {
+  const columns = new Map<number, number>();
+  for (const r of rows) if (r.kind === "row") columns.set(r.table, Math.max(columns.get(r.table) ?? 0, r.cells.length));
+  return rows.flatMap((r, i) => (r.kind === "row" && !r.header && !r.field && isNote(r.cells, columns.get(r.table)!) ? [i] : []));
+}
+
+/** 原本の数（1280000）を 3 桁ごとに分ける。文が桁区切りを付けて書いた数だけ（番号は区切らない。specs/053 R24） */
+export function digitGroups(text: string, claims: string[]): string[] {
+  if (!/^\d{4,}$/.test(text)) return [text];
+  const grouped = text.replace(/\B(?=(\d{3})+$)/g, ",");
+  return claims.some((c) => c.normalize("NFKC").includes(grouped)) ? grouped.split(",") : [text];
+}
+
 /** 言葉の重なりを比べる単位。漢字・カタカナを含む 2 文字の並びと、英単語 */
 function grams(text: string): Set<string> {
   const { s } = normalize(text);
@@ -339,6 +366,11 @@ function grams(text: string): Set<string> {
 
 /** 数字の一致が無いとき、文の言葉がこれだけ重なっていれば対応すると見なす */
 const MIN_OVERLAP = 0.3;
+
+/** 注記の言葉のうち、これだけが文に出ていれば、その注記の話と見なす */
+const NOTE_OVERLAP = 0.4;
+/** 数字が 2 つ以上合うとき（「10 台以上」と「8%」）は、言い方が短くてもよい */
+const NOTE_OVERLAP_SURE = 0.25;
 
 /** 表の行で、2 番目との差がこれより小さければ「どの行か分からない」とする */
 const MIN_LEAD = 0.15;
@@ -405,6 +437,16 @@ export function findPassage(rows: PassageRow[], claim: string, context: string[]
   const indexes = [...new Set(each.filter((i) => i >= 0))].sort((a, b) => a - b);
   const index = indexes[0] ?? -1;
   if (index < 0) return { index, indexes, terms };
+  // 選んだ行に無い数字を説明する注記（値引きの条件など）。数字と言葉の両方が合うものだけ（R23）
+  const left = terms.filter((t) => /^\d/.test(t) && !indexes.some((i) => has(i, t)));
+  if (rows[index].kind === "row" && left.length) {
+    const notes = noteRows(rows).filter((i) => {
+      const same = left.filter((t) => has(i, t)).length;
+      return !indexes.includes(i) && same > 0 && share(grams(texts[i]), words) >= (same > 1 ? NOTE_OVERLAP_SURE : NOTE_OVERLAP);
+    });
+    indexes.push(...notes);
+    indexes.sort((a, b) => a - b);
+  }
   if (fields.has(index)) return { index, indexes, terms: fields.get(index)!.terms };
   return { index, indexes, terms: rows[index].kind === "row" ? [...new Set([...terms, ...subject])] : terms };
 }
