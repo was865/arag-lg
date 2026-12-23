@@ -949,6 +949,50 @@ td[data-hit] {
   }
 }
 
+/* ── 数式（KaTeX）（specs/053 R19〜R21） ──
+   組み方と書体は KaTeX のまま、数式と分かる見た目を保って読みやすくする。katex.min.css は @layer の外なので、
+   ここも外に書く。書き出した HTML（lib/chat/export.ts）にも同じ決まりがある。 */
+.katex {
+  /* KaTeX の既定（1.21em）は本文より大きく見える。数字の高さが本文とそろう大きさ */
+  font-size: 1.14em;
+  color: var(--fg);
+}
+/* 「停止時間」などの語は本文の書体で（KaTeX に日本語の字は無く、OS の明朝体になる） */
+.katex .text {
+  font-family: var(--font-sans);
+  font-size: 0.86em;
+}
+/* 数の後ろの単位・補足（円・台・（8%引き））は小さく淡くして、数を目立たせる */
+.katex .mord:not(.text) + .text {
+  font-size: 0.8em;
+  color: color-mix(in srgb, currentColor 66%, transparent);
+}
+/* 変数の無い式は数を追って読むので、記号も淡くする */
+.katex:not(:has(.mathnormal)) :is(.mbin, .mrel) {
+  color: color-mix(in srgb, currentColor 66%, transparent);
+}
+/* 回答の中の等式は、淡い地で 1 つのまとまりに見せる。記号 1 つ（η）には付けない */
+.answer-math :not(.katex-display) > .katex:has(.mrel) {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 4.5%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* 別の行に置く式。狭い画面では式の中だけを横に送る */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+.answer-math .katex-display {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 0.5px solid var(--divider);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
 /* ── タブが隠れている間は動きを止める（components/motion-provider が data-page-hidden を付ける） ── */
 html[data-page-hidden] *,
 html[data-page-hidden] *::before,

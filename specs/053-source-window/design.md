@@ -30,3 +30,9 @@
 本文は表・数式・画像の部品が描くので、React の木には手を入れず、描かれた後の DOM に付ける（`components/sources/passage-marks.ts`）。文字の印は CSS Custom Highlight（`::highlight(source-line)`・`::highlight(source-mark)`）、表の行は `data-hit`。描き直しで消えず、選択やコピーにも影響しない。使えないブラウザでは文字の印だけが出ない（表の行の地と、そこへ送る動きは残る）。
 
 行の決め方は窓と同じ `findPassages`。DOM の `tr` と `data-prose` の文字から同じ形の行（`PassageRow`）を作って渡す。
+
+## 数式（R19〜R21）
+
+- 組み方と書体は KaTeX のまま、`web/src/app/globals.css` で大きさ・色・地だけを決める。単位は「数のすぐ後ろの `\text`」、変数の無い式・等式は KaTeX が付けるクラス（`mathnormal`・`mrel`）の有無を `:has()` で見る（式の文字列は調べない）。地と枠は `answer-math` の中だけ（出典の数式の枠と二重にしない）。書き出した HTML（`lib/chat/export.ts`）にも同じ決まりを書く。
+- 本文の書体にそろえる案は、数式と分からなくなるのでやめた（2026-12-23）。
+- 桁区切りは `web/src/lib/tex.ts` で `{,}` に替えてから KaTeX に渡す（回答・出典・書き出しで共通）。読み上げ用の MathML でも 1 つの数になる。

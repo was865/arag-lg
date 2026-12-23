@@ -33,6 +33,7 @@ import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { SystemsChipView } from "@/components/chat/systems-chip";
+import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { Composer } from "@/components/chat/composer";
 import { DeepOffer, DeepProgressPanel, DeepToggle } from "@/components/chat/deep";
 import { changeViews } from "@/lib/chat/system-changes";
@@ -567,6 +568,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
       <Block title="深く調べる（入力欄の切り替え・実行中の計画と予算・順番待ち・勧め。specs/039）">
         <DeepSamples />
       </Block>
+      <Block title="数式（等式は淡い地、単位は小さく淡く。桁区切りに空きを入れない。specs/053 R19〜R21）">
+        <AnswerMarkdown text={MATH_SAMPLE} onCite={() => {}} citationStyle="numbered" streaming={false} />
+      </Block>
       <Block title="列のある一覧（管理コンソール・ライブラリ。道具の行・列見出し・行・空・失敗・知らせ。specs/051）">
         <DataListSample />
       </Block>
@@ -603,6 +607,20 @@ const SAMPLE_ROWS = [
   { name: "保全システム", state: "slow", label: "遅い", count: 3 },
   { name: "社員名簿", state: "down", label: "停止", count: 1 },
 ] as const;
+
+const MATH_SAMPLE = String.raw`合計は 1,280,000 円 × 15 台 × 0.92 = **17,664,000 円** です（本文）。
+
+合計は $1,280,000 \text{ 円} \times 15 \text{ 台} \times 0.92 \text{ （8\%引き）} = \mathbf{17,664,000} \text{ 円}$ です（数式）。
+
+平均は $\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$、軸動力は $P = \frac{\rho g Q H}{\eta}$（$\eta$ はポンプ効率）です。
+
+$$
+\text{停止率} = \frac{\text{停止時間 }135 \text{ 分}}{\text{稼働予定 }9,600 \text{ 分}} \times 100 \approx 1.41\%
+$$
+
+$$
+\sigma = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(x_i - \bar{x})^2}, \qquad f(1, 200) \le \int_0^{T} q(t)\,dt
+$$`;
 
 function DataListSample() {
   return (

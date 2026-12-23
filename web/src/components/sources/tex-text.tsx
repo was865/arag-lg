@@ -2,10 +2,11 @@
 
 import katex from "katex";
 import type { ReactNode } from "react";
+import { digitCommas } from "@/lib/tex";
 
 export function renderTexToHtml(tex: string, display: boolean): string | null {
   try {
-    return katex.renderToString(tex.trim(), { displayMode: display, throwOnError: false });
+    return katex.renderToString(digitCommas(tex.trim()), { displayMode: display, throwOnError: false });
   } catch {
     return null;
   }
