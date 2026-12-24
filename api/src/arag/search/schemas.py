@@ -85,7 +85,17 @@ class SearchTrace(BaseModel):
     sparse: list[PathHit] | None = None
 
 
+class OldVersion(BaseModel):
+    """結果に出た文書の旧版（文書を指定しない検索の対象から外している。specs/057 R8）"""
+
+    document_id: uuid.UUID
+    document_name: str
+    current_id: uuid.UUID
+    current_name: str
+
+
 class SearchResult(BaseModel):
     hits: list[SearchHit]
+    old_versions: list[OldVersion] = Field(default_factory=list)
     trace: SearchTrace
     degraded: list[Literal["dense", "rerank"]] = Field(default_factory=list)

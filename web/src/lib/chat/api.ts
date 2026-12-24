@@ -13,6 +13,8 @@ export type ThreadSearchHit = S["ThreadSearchHit"];
 export type RefreshOut = S["RefreshOut"];
 export type SystemStatus = S["SystemStatus"];
 export type McpStatsOut = S["McpStatsOut"];
+export type RevisedAnswer = S["RevisedAnswerOut"];
+export type CitedRevision = S["CitedRevisionOut"];
 
 /** API のエラー（`{error: {code, message}}`）。message は日本語。 */
 export class ApiError extends Error {
@@ -82,6 +84,14 @@ export const chatApi = {
       : await client.POST("/v1/runs", { body });
     if (!res.data) fail(res.response.status, res.error);
     return res.data;
+  },
+  /** 引用した箇所の文が、回答の後の改訂で変わった、自分の回答（specs/057）。 */
+  async revisedAnswers(threadId: string) {
+    const { data, error, response } = await client.GET("/v1/threads/{thread_id}/revised-answers", {
+      params: { path: { thread_id: threadId } },
+    });
+    if (!data) fail(response.status, error);
+    return data;
   },
   async cancelRun(runId: string) {
     const { error, response } = await client.POST("/v1/runs/{run_id}/cancel", {

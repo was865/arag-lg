@@ -21,6 +21,8 @@ import { Icon } from "@/components/icons";
 import { DocumentsUploadQueue, DropOverlay } from "@/components/uploads/uploads";
 import { useToast } from "@/components/feedback/toast-provider";
 import { MoveDialog } from "@/components/library/move-dialog";
+import { RevisionCandidates } from "@/components/revisions/candidates";
+import { ReviseDialog, type DocRef } from "@/components/revisions/revise-dialog";
 import { LibraryOverview } from "@/components/library/library-overview";
 import { BulkBar, DOC_MIME, EmptyLibrary } from "@/components/library/library-parts";
 import { DocumentRow, FolderRow, ListHeader, NewFolderRow, type RenameState } from "@/components/library/library-rows";
@@ -49,11 +51,13 @@ export interface LibraryViewProps {
   onAsk: (kbId: string | null) => void;
   /** 文書ビューアを開く。 */
   onOpenDocument: (doc: DocumentOut) => void;
+  /** 文書ビューアを、前の版からの変更点を開いた状態で開く。 */
+  onShowChanges: (doc: DocumentOut) => void;
   /** モバイル: サイドバーを開く。 */
   onOpenMenu: () => void;
 }
 
-export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocument, onOpenMenu }: LibraryViewProps) {
+export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocument, onShowChanges, onOpenMenu }: LibraryViewProps) {
   const push = useToast();
   const { confirm, dialog } = useConfirm();
   const { kbs } = useKbs();
@@ -68,6 +72,9 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
   const [renaming, setRenaming] = useState<{ kind: "doc" | "folder"; id: string; value: string } | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [moving, setMoving] = useState<DocumentOut | null>(null);
+  // 改訂版の登録（specs/057）。previous が無ければダイアログの中で選ぶ
+  const [revising, setRevising] = useState<{ doc: DocRef; previous: DocRef | null; kbId: string } | null>(null);
+  const [revisionKey, setRevisionKey] = useState(0);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   // 複数選択（specs/009-library-bulk）
@@ -146,6 +153,18 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
     } catch (e) {
       push(errorMessage(e, t.library.moveFailed), "error");
     }
+    void reload();
+  };
+
+  const unrevise = async (d: DocumentOut) => {
+    if (!d.previous) return;
+    try {
+      await libraryApi.unsetPrevious(d.id);
+      push(interpolate(t.revisions.unregistered, { name: d.previous.filename }), "success");
+    } catch (e) {
+      push(errorMessage(e, t.revisions.unregisterFailed), "error");
+    }
+    setRevisionKey((n) => n + 1);
     void reload();
   };
 
@@ -528,6 +547,13 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
                 onShowFailed={() => setFilter("error")}
               />
             )}
+            {kbId && kb?.canWrite && crumbs.length === 0 && !search && filter === "all" && !selecting && (
+              <RevisionCandidates
+                kbId={kbId}
+                refreshKey={`${stats?.documents ?? ""}:${stats?.by_status.ready ?? ""}:${revisionKey}`}
+                onReview={(c) => setRevising({ doc: c.new, previous: c.old, kbId })}
+              />
+            )}
             <ListHeader />
             {!browsing && kbId && (search || filter !== "all") && (
               <div className="px-2 pb-1 pt-2 text-caption text-muted">{interpolate(t.library.searchingWhole, { kb: kbLabel(kb) })}</div>
@@ -594,6 +620,9 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
                 onRetry={() => void retry(d)}
                 onStartRename={() => setRenaming({ kind: "doc", id: d.id, value: d.filename })}
                 onMove={() => setMoving(d)}
+                onRevise={() => setRevising({ doc: d, previous: null, kbId: d.kb_id })}
+                onShowChanges={() => onShowChanges(d)}
+                onUnrevise={() => void unrevise(d)}
                 onRemove={() => void removeDoc(d)}
               />
             ))}
@@ -619,6 +648,19 @@ export function LibraryView({ kbId, folderId, onOpenFolder, onAsk, onOpenDocumen
             const id = moving.id;
             setMoving(null);
             void moveDoc(id, to);
+          }}
+        />
+      )}
+      </AnimatePresence>
+      <AnimatePresence>
+      {revising && (
+        <ReviseDialog
+          {...revising}
+          onCancel={() => setRevising(null)}
+          onDone={() => {
+            setRevising(null);
+            setRevisionKey((n) => n + 1);
+            void reload();
           }}
         />
       )}

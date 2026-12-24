@@ -128,6 +128,10 @@ run の本文: `query`、`model_id`、`mode`（`guided` / `deep`）、`kb_ids`�
 | `GET /v1/documents/{doc_id}/assets/{name}` | 抜き出した画像 | 読める人 |
 | `GET /v1/documents/{doc_id}/parse-report` | 解析の記録と警告（030） | 読める人 |
 | `GET /v1/documents/{doc_id}/docling` | Docling の JSON（030 R4） | admin |
+| `GET /v1/documents/{doc_id}/changes` | 前の版（`against` で指定も可）からの変更点（057） | 読める人 |
+| `PUT /v1/documents/{doc_id}/previous` ・ `DELETE /v1/documents/{doc_id}/previous` | 改訂の登録・解除（057） | 書ける人 |
+| `GET /v1/revision-candidates` ・ `POST /v1/documents/{doc_id}/not-revision` | ファイル名から見た改訂の候補・候補に出さない（057） | 書ける人 |
+| `GET /v1/threads/{thread_id}/revised-answers` | 引用した箇所が改訂で変わった自分の回答（057） | 本人 |
 | `GET /v1/trash` | 自分が復元できるもの | user |
 
 ### 4.5 部門

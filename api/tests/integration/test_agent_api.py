@@ -217,10 +217,11 @@ async def test_branch_from_message_reuses_ordinal_and_checkpoint(
     assert r.status_code == 404
 
 
-async def test_deep_redo_of_is_kept_in_the_request_and_checked(
+async def test_redo_of_is_kept_in_the_request_and_checked(
     api: httpx.AsyncClient, sessionmaker: async_sessionmaker[AsyncSession]
 ) -> None:
-    # 深く調べるの勧めから調べ直す元のメッセージ（specs/039 R32）。同じスレッドの、深く調べるの run だけ
+    # 深く調べるの勧めから調べ直す元のメッセージ（specs/039 R32）と、改訂の後の
+    # 聞き直し（specs/057 R16。通常の回答）。同じスレッドのメッセージだけ
     first = await _ask(api, "第2版と第3版の違いは")
     tid = first["thread_id"]
     mid = await _finish(sessionmaker, first["run_id"], 1)
@@ -232,7 +233,7 @@ async def test_deep_redo_of_is_kept_in_the_request_and_checked(
         await s.commit()
     url = f"/v1/threads/{tid}/runs"
     r = await api.post(url, json={"query": "x", "redo_of": mid}, headers=ALICE)
-    assert r.status_code == 404  # 通常の回答では受けない
+    assert r.status_code < 300
     other = await _ask(api, "別スレッド")
     r = await api.post(
         f"/v1/threads/{other['thread_id']}/runs",

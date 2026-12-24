@@ -230,6 +230,11 @@ class AgentPolicyMiddleware(AgentMiddleware[InvestigateState, RunContext]):
         emit = request.runtime.stream_writer
         if calls == 1 and not again:  # 呼び出しのたびに置き換えるが、記録はターンに 1 回
             record_compact(emit, msgs, compact, start)
+        if ctx.redo_of:
+            # 改訂の後の聞き直し（specs/057 R16）: 旧版に依った前の回答を写させない
+            compact, dropped = drop_turn(compact, start, ctx.redo_of)
+            if calls == 1 and not again and dropped:
+                record_redo(emit, dropped)
         prompt = system_prompt(ctx)
         overrides: dict[str, Any] = {"messages": compact}
         if why := no_ask_reason(ctx, msgs[:start], again):
@@ -333,6 +338,29 @@ def compact_prior(msgs: list[AnyMessage], start: int) -> list[AnyMessage]:
         else m
         for i, m in enumerate(msgs)
     ]
+
+
+def drop_turn(msgs: list[AnyMessage], start: int, message_id: str) -> tuple[list[AnyMessage], int]:
+    """前のターンのうち、質問のメッセージ ID が message_id のターン（質問から次の質問の前まで）を外す。"""
+    i = next(
+        (k for k, m in enumerate(msgs[:start]) if isinstance(m, HumanMessage) and m.id == message_id), None
+    )
+    if i is None:
+        return msgs, 0
+    j = next((k for k in range(i + 1, start) if isinstance(msgs[k], HumanMessage)), start)
+    return msgs[:i] + msgs[j:], j - i
+
+
+def record_redo(emit: Any, dropped: int) -> None:
+    record_system(
+        emit,
+        "system-redo-history",
+        "redo_history",
+        "調べ直す元のターンを外した",
+        "同じ質問を調べ直すため、元の質問と前の回答をモデルに渡さなかった",
+        input={"redo_dropped": dropped},
+        output={},
+    )
 
 
 def record_compact(emit: Any, msgs: list[AnyMessage], compact: list[AnyMessage], start: int) -> None:

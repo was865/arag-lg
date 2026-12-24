@@ -143,6 +143,9 @@ export function DocumentRow({
   onRetry,
   onStartRename,
   onMove,
+  onRevise,
+  onShowChanges,
+  onUnrevise,
   onRemove,
 }: {
   doc: DocumentOut;
@@ -161,6 +164,10 @@ export function DocumentRow({
   onRetry: () => void;
   onStartRename: () => void;
   onMove: () => void;
+  /** この文書を、別の文書の改訂版として登録する（specs/057） */
+  onRevise: () => void;
+  onShowChanges: () => void;
+  onUnrevise: () => void;
   onRemove: () => void;
 }) {
   const meta = getFileMeta(d.filename);
@@ -235,6 +242,9 @@ export function DocumentRow({
               ) : (
                 <span className="truncate">{location.text}</span>
               ))}
+            {d.next && (
+              <Badge title={interpolate(t.revisions.oldVersionHint, { name: d.next.filename })}>{t.revisions.oldVersion}</Badge>
+            )}
             {/* 検索できる文書がほとんどなので、状態はそれ以外のときだけ出す（specs/025 R46） */}
             {st.tone !== "ok" && (
               <span className={cn("hidden max-md:inline", TONE[st.tone])}>
@@ -283,8 +293,16 @@ export function DocumentRow({
               a.click();
             },
           },
+          ...(d.previous && d.status === "ready"
+            ? [{ label: t.revisions.showChanges, icon: "layers" as const, onClick: onShowChanges }]
+            : []),
           ...(d.writable
             ? [
+                ...(d.previous
+                  ? [{ label: t.revisions.unregister, icon: "link" as const, onClick: onUnrevise }]
+                  : d.status === "ready"
+                    ? [{ label: t.revisions.register, icon: "layers" as const, onClick: onRevise }]
+                    : []),
                 { label: t.library.rename, icon: "pencil" as const, onClick: onStartRename },
                 ...(movable ? [{ label: t.library.moveTo, icon: "folder" as const, onClick: onMove }] : []),
                 { label: t.library.toTrash, icon: "trash" as const, danger: true, onClick: onRemove },

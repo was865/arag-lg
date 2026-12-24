@@ -819,6 +819,21 @@ async def test_deep_redo_leaves_out_the_turn_it_redoes() -> None:
     assert any(m.text == "前の回答: トルクは 52 N·m" for m in state["messages"])
 
 
+async def test_guided_redo_leaves_out_the_turn_it_redoes() -> None:
+    # 改訂の後に聞き直すとき、旧版に依った前の回答をモデルに渡さない（specs/057 R16）
+    model = FakeToolModel(
+        messages=script(AIMessage(content="前の回答: トルクは 45 N·m"), AIMessage(content="トルクは 52 N·m"))
+    )
+    agent = build_agent(model, checkpointer=InMemorySaver())
+    await run_with_id(agent, ctx(FakeSearch("x")), "締付トルクは", "m1")
+    state, custom = await run_with_id(agent, ctx(FakeSearch("x"), redo_of="m1"), "締付トルクは", "m2")
+    assert all("45 N·m" not in m.text for m in model.calls[1])
+    assert sum(isinstance(m, HumanMessage) for m in model.calls[1]) == 1
+    redo = system_steps(custom, "redo_history")
+    assert len(redo) == 1 and redo[0]["input"]["redo_dropped"] == 2
+    assert any("45 N·m" in m.text for m in state["messages"])
+
+
 async def test_foreign_words_left_after_the_rewrite_are_recorded() -> None:
     # 書き直しの後も他の言語の語が残ったら、黙って送らず記録に残す（specs/041 R18b。報告の「已过ぎている」）
     model = FakeToolModel(

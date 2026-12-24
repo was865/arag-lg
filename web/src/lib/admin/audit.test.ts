@@ -13,6 +13,11 @@ describe("actionLabel", () => {
 });
 
 describe("describeTarget", () => {
+  it("改訂の登録は、前の版と改訂版の名前を出す", () => {
+    const detail = { filename: "手順書_第3版.docx", previous_id: "d2", previous: "手順書_第2版.docx" };
+    expect(describeTarget({ resource_type: "document", resource_id: "d3", detail })).toBe("手順書_第2版.docx → 手順書_第3版.docx");
+    expect(actionLabel("document.revise")).toBe("改訂版として登録");
+  });
   it("詳細のメール・公開範囲・役割を添える", () => {
     expect(describeTarget({ resource_type: "user", resource_id: "u1", detail: { email: "a@x", from: "member", to: "admin" } })).toBe(
       "a@x（メンバー → 管理者）",

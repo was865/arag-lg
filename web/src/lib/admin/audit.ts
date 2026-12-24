@@ -7,6 +7,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "document.delete": "文書をごみ箱へ",
   "document.restore": "文書を元に戻す",
   "document.purge": "文書を完全に削除",
+  "document.revise": "改訂版として登録",
+  "document.unrevise": "改訂の登録を解除",
   "folder.delete": "フォルダをごみ箱へ",
   "folder.restore": "フォルダを元に戻す",
   "folder.purge": "フォルダを完全に削除",
@@ -124,6 +126,7 @@ export function describeTarget(row: {
     const names = (purgeItems(d) ?? []).map((i) => i.kb).join("・");
     return names ? `${names}（${purgeCounts(d)}）` : purgeCounts(d);
   }
+  if (typeof d.filename === "string" && typeof d.previous === "string") return `${d.previous} → ${d.filename}`;
   const base =
     typeof d.email === "string"
       ? d.email

@@ -1,8 +1,14 @@
 """ツール処理の純粋な部分（specs/005-agent R17）。"""
 
-from arag.agent.ops import rewrite_message
+import uuid
+from typing import Any
 
-from .agent_fakes import fake_hit
+from arag.agent.context import RunContext
+from arag.agent.ops import op_search, rewrite_message
+from arag.auth.principal import Principal
+from arag.search.schemas import OldVersion, SearchRequest, SearchResult
+
+from .agent_fakes import DOC, FakeSearch, fake_hit, null_sessionmaker
 
 
 def test_rewrite_message_asks_for_japanese_for_foreign_questions() -> None:
@@ -155,3 +161,31 @@ def test_outline_lists_sections_of_the_asked_chapter() -> None:
     assert "- 22. 第2章 運用（" in part and "- 41. 第2章 運用 > 2.19 節（" in part
     assert "第1章 設計 > 1.1" not in part
     assert "第2章の節" not in format_outline("a.pdf", secs, head=20, tail=20, chapter=9)
+
+
+async def test_search_tells_the_old_version_and_records_it() -> None:
+    """旧版があることと読み方をモデルに伝え、外したことをステップに残す（specs/057 R8）。"""
+    ctx = RunContext(
+        principal=Principal(user_id="u"), sessionmaker=null_sessionmaker, search=_Revised(), question="q"
+    )
+    steps: list[dict[str, Any]] = []
+    out = await op_search(ctx, steps.append, "c1", "締付トルク")
+    assert f"「手順書_第2版」（ID: {_Revised.old_id}。改訂版は「規程.pdf」）" in out.text
+    done = [e["step"] for e in steps if e["step"]["name"] == "retrieve" and e["step"]["status"] == "done"]
+    assert done[-1]["output"]["old_versions"] == [{"title": "手順書_第2版", "current": "規程.pdf"}]
+
+
+class _Revised(FakeSearch):
+    old_id = uuid.UUID(int=2)
+
+    def __init__(self) -> None:
+        super().__init__("締付トルクは 52 N·m")
+
+    async def __call__(self, p: Any, req: SearchRequest) -> SearchResult:
+        res = await super().__call__(p, req)
+        old = OldVersion(
+            document_id=self.old_id, document_name="手順書_第2版", current_id=DOC, current_name="規程.pdf"
+        )
+        # 結果に出ていない文書の旧版は伝えない
+        other = old.model_copy(update={"document_name": "別の文書", "current_id": uuid.UUID(int=9)})
+        return res.model_copy(update={"old_versions": [old, other]})

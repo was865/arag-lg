@@ -46,7 +46,7 @@ knowledge_bases 1─* documents *─1 contents 1─* sections 1─* chunks
 | `department_members` | department_id, user_id, role | 部門の所属と部門管理者 |
 | `folders` | id, kb_id, parent_id, name, deleted_at, deleted_by, created_at | 表示専用のツリー。検索に影響しない |
 | `contents` | **content_hash**（PK, sha256）, mime, ext, size, page_count, status, error, ref_count, parser, chunker_version, embed_model, sparse_version, parse_warnings, indexed_at, created_at | 同じ内容は 1 回だけ解析する。版の列は reindex の判定に使う |
-| `documents` | id, kb_id, content_hash, folder_id, filename, uploaded_by, deleted_at, deleted_by, created_at | UNIQUE(kb_id, content_hash)。引用・URL の識別子 |
+| `documents` | id, kb_id, content_hash, folder_id, filename, uploaded_by, deleted_at, deleted_by, superseded_by, superseded_at, not_revision, created_at | UNIQUE(kb_id, content_hash)・UNIQUE(superseded_by)。引用・URL の識別子。`superseded_by` は改訂版（新しい側）を指す（057） |
 | `sections` | id, content_hash, ordinal, heading_path, level, page_start, page_end, text, token_len | 親チャンク（章・節）。`read_section`・`get_outline`・出典の表示に使う |
 | `chunks` | id, content_hash, section_id, ordinal, block_type, heading_path, page_start, page_end, text, **context**, context_source, token_len, boxes(jsonb), asset | 子チャンク。`boxes` はページの中の枠（原本の印）、`asset` は図の原図の名前（044） |
 | `ingest_jobs` | id, content_hash, status, stage, progress, stage_detail, error, error_detail, attempts, run_after, locked_by, heartbeat_at, cancel_requested, usage(jsonb), created_at, started_at, finished_at | ingest のキューの本体 |

@@ -38,6 +38,7 @@ from arag.agent.middleware import (
     compact_prior,
     count_calls,
     discard_reason,
+    drop_turn,
     empty_detail,
     finish_send_back,
     is_empty,
@@ -46,6 +47,7 @@ from arag.agent.middleware import (
     record_discarded,
     record_empty,
     record_model_call,
+    record_redo,
     system_prompt,
     tool_title,
     turn_start,
@@ -178,29 +180,6 @@ def record_plan_continue(emit: Any, left: list[dict[str, Any]], draft_chars: int
         f"計画の {len(left)} 項目を調べないまま回答を書いたため、回答を採らず、残りを調べるよう求めた",
         input={"draft_chars": draft_chars},
         output={"left": [it["text"] for it in left], "note": plan_rules.continue_note(left).strip()},
-    )
-
-
-def drop_turn(msgs: list[AnyMessage], start: int, message_id: str) -> tuple[list[AnyMessage], int]:
-    """前のターンのうち、質問のメッセージ ID が message_id のターン（質問から次の質問の前まで）を外す。"""
-    i = next(
-        (k for k, m in enumerate(msgs[:start]) if isinstance(m, HumanMessage) and m.id == message_id), None
-    )
-    if i is None:
-        return msgs, 0
-    j = next((k for k in range(i + 1, start) if isinstance(msgs[k], HumanMessage)), start)
-    return msgs[:i] + msgs[j:], j - i
-
-
-def record_redo(emit: Any, dropped: int) -> None:
-    record_system(
-        emit,
-        "system-redo-history",
-        "redo_history",
-        "調べ直す元のターンを外した",
-        "深く調べるの勧めから調べ直すため、元の質問と前の回答をモデルに渡さなかった",
-        input={"redo_dropped": dropped},
-        output={},
     )
 
 

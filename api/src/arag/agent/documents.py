@@ -23,6 +23,8 @@ class Listing:
     created_at: datetime
     page_count: int | None
     status: str
+    # 旧版なら、すぐ次の版の名前（specs/057 R7）
+    newer: str | None = None
 
 
 @runtime_checkable

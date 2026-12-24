@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from arag.auth.principal import Principal
 from arag.db.models import Chunk, Document, KnowledgeBase, Section
+from arag.db.revisions import is_current
 from arag.errors import ApiError
 from arag.ingest.embedder import Embedder, EmbedError
 from arag.ingest.index import DENSE, SPARSE
@@ -29,7 +30,15 @@ from arag.search.config import SearchConfig
 from arag.search.hooks import candidates_hook, stage_hook
 from arag.search.query import QdrantQuery, build_filter, build_query
 from arag.search.rerank import Reranker, RerankError
-from arag.search.schemas import PathHit, SearchHit, SearchRequest, SearchResult, SearchTrace, StageTiming
+from arag.search.schemas import (
+    OldVersion,
+    PathHit,
+    SearchHit,
+    SearchRequest,
+    SearchResult,
+    SearchTrace,
+    StageTiming,
+)
 from arag.search.scope import Scope, resolve_scope
 
 log = get_logger("arag.search")
@@ -179,8 +188,9 @@ async def search(
     if req.include_section and hits:
         await _attach_sections(session, hits)
         clock.lap("section", len(hits))
+    old = await _old_versions(session, hits) if scope.document_ids is None else []
     trace.stages = clock.stages
-    return SearchResult(hits=hits, trace=trace, degraded=degraded)
+    return SearchResult(hits=hits, old_versions=old, trace=trace, degraded=degraded)
 
 
 async def _query(
@@ -245,6 +255,8 @@ async def _hydrate(session: AsyncSession, scope: Scope, cands: list[_Cand]) -> l
     )
     if scope.document_ids is not None:
         q = q.where(Document.id.in_([uuid.UUID(d) for d in scope.document_ids]))
+    else:
+        q = q.where(is_current())  # 旧版は、文書を指定したときだけ読む（specs/057 R6）
     # 同じ内容が複数あれば個人 KB の文書を優先し、次に古いもの（R4）
     visible: dict[str, tuple[uuid.UUID, str, uuid.UUID]] = {}
     personal: set[str] = set()
@@ -294,6 +306,28 @@ def _to_hit(rank: int, c: _Cand) -> SearchHit:
         score=c.score,
         fused_score=c.fused,
     )
+
+
+async def _old_versions(session: AsyncSession, hits: list[SearchHit]) -> list[OldVersion]:
+    """結果に出た文書の、すぐ前の版。"""
+    if not hits:
+        return []
+    names = {h.document_id: h.document_name for h in hits}
+    rows = await session.scalars(
+        select(Document)
+        .where(Document.superseded_by.in_(names), Document.deleted_at.is_(None))
+        .order_by(Document.filename)
+    )
+    return [
+        OldVersion(
+            document_id=d.id,
+            document_name=d.filename,
+            current_id=d.superseded_by,
+            current_name=names[d.superseded_by],
+        )
+        for d in rows
+        if d.superseded_by is not None
+    ]
 
 
 async def _attach_sections(session: AsyncSession, hits: list[SearchHit]) -> None:

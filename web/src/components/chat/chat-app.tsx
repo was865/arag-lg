@@ -47,7 +47,8 @@ import { SettingsModal } from "@/components/settings/settings-modal";
 import { useAgentCfg } from "@/hooks/use-agent-cfg";
 import { useTweaks } from "@/hooks/use-tweaks";
 import { usePanelWidth } from "@/components/workspace/use-panel-width";
-import { chatApi } from "@/lib/chat/api";
+import { chatApi, type CitedRevision } from "@/lib/chat/api";
+import { useRevisedAnswers } from "@/components/revisions/use-revised-answers";
 import { agentCfgPayload } from "@/lib/agent-settings";
 import { isEditable, shortcutAction } from "@/lib/shortcuts";
 import type { AppUser, ScopeValue, Source, ThreadSummary, Turn } from "@/lib/types";
@@ -137,6 +138,8 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
   const [viewerDoc, setViewerDoc] = useState<DocumentOut | null>(null);
   /** 回答の出典から「対照」を開くとき、選んでおく章（specs/030 R13） */
   const [viewerSectionId, setViewerSectionId] = useState<string | null>(null);
+  /** 変更点を開くとき、比べる古い版（specs/057） */
+  const [viewerCompare, setViewerCompare] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [composerFocus, setComposerFocus] = useState(0);
   // 会話を開いた回数。中身の描き直しの key に使う。スレッドの id を key にすると、最初の質問で id が決まった瞬間に
@@ -202,6 +205,8 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
   const conv = convs[activeId ?? NEW_THREAD];
   const turns: Turn[] = useMemo(() => conv?.turns ?? [], [conv]);
   const { scrollRef, dockRef, onScroll, awayFromBottom, scrolled, jumpToLatest, stick, reset: resetScroll } = useChatScroll(turns, turns.at(-1)?.status === "running");
+  // 引用した箇所が改訂で変わった回答（specs/057）。会話へ戻ったとき・ターンが増えたときに読み直す
+  const revisedAnswers = useRevisedAnswers(conv?.loaded && page.view === "chat" ? activeId : null, `${opened}:${turns.length}`);
   const answer = useAnswerActions({ turns, threadId: activeId, setFeedback, markUnsaved });
 
   const markRead = (id: string | null) =>
@@ -310,14 +315,26 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
     setComposerFocus((n) => n + 1);
   };
 
-  const openDocument = (d: DocumentOut, sectionId: string | null = null) => {
+  const openDocument = (d: DocumentOut, sectionId: string | null = null, compareWith: string | null = null) => {
     setViewerSectionId(sectionId);
+    setViewerCompare(compareWith);
     setViewerDoc(d);
     window.history.pushState({ viewer: d.id }, "", window.location.pathname);
   };
   const closeDocument = () => {
     if ((window.history.state as { viewer?: string } | null)?.viewer) window.history.back();
     else setViewerDoc(null);
+  };
+  /** ビューアの中で前の版・改訂版へ移る（戻るボタンは 1 回で閉じる） */
+  const switchDocument = (id: string) => {
+    libraryApi.document(id).then(
+      (d) => {
+        setViewerSectionId(null);
+        setViewerCompare(null);
+        setViewerDoc(d);
+      },
+      () => push(t.feedback.documentOpenFailed, "error"),
+    );
   };
   // 文書ビューアから「この文書に質問」: 検索範囲をその文書だけにして新しいスレッドへ
   const askInDocument = (d: DocumentOut) => {
@@ -384,6 +401,20 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
     const redo = turn.messageId ? { redo_of: turn.messageId } : {};
     void send(activeId, turn.query, { body: { ...runBody(), mode: "deep", image: null, ...redo } });
   };
+
+  /** 引用した文書が改訂された回答の「改訂版で聞き直す」: 新しいターンで聞く。古い回答はモデルに渡さず、画面には残す（specs/057 R16）。 */
+  const askRevised = (idx: number) => {
+    const turn = turns[idx];
+    if (!turn?.messageId || running || imageBusy) return;
+    stick();
+    // 範囲が古い版の文書に絞られたままだと、また古い版で答えるので外す
+    void send(activeId, turn.query, { body: { ...runBody(), document_ids: null, image: null, redo_of: turn.messageId } });
+  };
+  const showRevision = (item: CitedRevision) =>
+    void libraryApi.document(item.current.id).then(
+      (d) => openDocument(d, null, item.old.id),
+      () => push(t.feedback.documentOpenFailed, "error"),
+    );
 
   /** idx のターンを作り直す（同じ質問 = 再生成、別の質問 = 編集）。 */
   const rerun = (idx: number, query?: string) => {
@@ -594,6 +625,7 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
             onOpenFolder={(folderId) => openPage({ view: "library", kbId: page.kbId, folderId })}
             onAsk={askInKb}
             onOpenDocument={openDocument}
+            onShowChanges={(d) => openDocument(d, null, d.previous?.id ?? null)}
             onOpenMenu={() => setSidebarCollapsed(false)}
           />
         ) : page.view === "trash" ? (
@@ -672,6 +704,11 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
                     onEdit={running ? undefined : (idx, text) => rerun(idx, text)}
                     onFollowup={running ? undefined : askFollowup}
                     onDeep={running ? undefined : askDeep}
+                    revisions={{
+                      byMessage: revisedAnswers,
+                      onAskAgain: running ? undefined : askRevised,
+                      onShowChanges: showRevision,
+                    }}
                     onFeedback={answer.onFeedback}
                     onFeedbackDetail={answer.onFeedbackDetail}
                     feedback={{}}
@@ -793,6 +830,8 @@ function ChatScreen({ initialRoute }: { initialRoute: Route }) {
           onAsk={askInDocument}
           isAdmin={isAdmin}
           initialSectionId={viewerSectionId}
+          compareWith={viewerCompare}
+          onOpenVersion={switchDocument}
         />
       )}
       </AnimatePresence>

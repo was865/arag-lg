@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from arag.agent.context import Emit, RunContext
+from arag.agent.documents import Listing
 from arag.agent.domain.citations import format_material, wrap_material
 from arag.agent.domain.table import (
     EXAMPLES,
@@ -148,11 +149,15 @@ async def _run_search(ctx: RunContext, req: SearchRequest) -> SearchResult:
         req = req.model_copy(update={"top_k": min(k * 2, req.candidate_k)})
     res = await ctx.search(ctx.principal, req)
     if per > 0:
-        res = res.model_copy(update={"hits": diversify(res.hits, k=k, per_document=per)})
+        hits = diversify(res.hits, k=k, per_document=per)
+        shown = {h.document_id for h in hits}
+        old = [o for o in res.old_versions if o.current_id in shown]
+        res = res.model_copy(update={"hits": hits, "old_versions": old})
     return res
 
 
 def _hits_output(res: SearchResult) -> dict[str, Any]:
+    old = [{"title": o.document_name, "current": o.current_name} for o in res.old_versions]
     return {
         "hits": [
             {"title": h.document_name, "heading": h.heading_path, "score": round(h.score, 3)}
@@ -160,7 +165,23 @@ def _hits_output(res: SearchResult) -> dict[str, Any]:
         ],
         "degraded": res.degraded,
         "stages": [s.model_dump() for s in res.trace.stages],
+        # 検索の対象から外した旧版（specs/057 R8）
+        **({"old_versions": old} if old else {}),
     }
+
+
+def _old_versions_note(res: SearchResult) -> str:
+    """旧版があることと、その読み方。旧版の値を今の値として答えないよう、別の版だと分かる言い方にする。"""
+    if not res.old_versions:
+        return ""
+    names = "、".join(
+        f"「{o.document_name}」（ID: {o.document_id}。改訂版は「{o.current_name}」）"
+        for o in res.old_versions
+    )
+    return (
+        f"\n\n注意: 次の旧版は検索の対象から外しています: {names}。"
+        "質問が旧版の内容や版の違いを尋ねているときだけ、search の document_ids に ID を指定して読むこと。"
+    )
 
 
 def _best(res: SearchResult) -> float:
@@ -452,7 +473,7 @@ async def op_search(
         again.done(f"{len(res2.hits)} 件（最高スコア {_best(res2):.2f}）・{adopted}", _hits_output(res2))
         if better:
             res, used = res2, new_q
-    out = _render_hits(ctx, used, res.hits)
+    out = _render_hits(ctx, used, res.hits) + _old_versions_note(res)
     if unknown:
         out = (
             f"注意: 文書の指定 {', '.join(unknown)} はこのターンの出典番号・文書 ID ではないため無視しました"
@@ -532,6 +553,10 @@ async def op_keyword_search(
     return replace(alt.prefixed(KEYWORD_FALLBACK_NOTE), fallback="semantic")
 
 
+def _newer(r: Listing) -> str:
+    return f"、旧版。改訂版は「{r.newer}」" if r.newer else ""
+
+
 async def op_list_documents(ctx: RunContext, query: str | None = None) -> ToolOutput:
     return ToolOutput(await _list_documents(ctx, query))
 
@@ -549,7 +574,7 @@ async def _list_documents(ctx: RunContext, query: str | None) -> str:
     for r in rows[:LIST_MAX]:
         pages = f"{r.page_count} ページ、" if r.page_count else ""
         state = "" if r.status == "ready" else f"、{r.status}"
-        lines.append(f"- {r.filename}（ID: {r.id}、{pages}{r.created_at:%Y-%m-%d}{state}）")
+        lines.append(f"- {r.filename}（ID: {r.id}、{pages}{r.created_at:%Y-%m-%d}{state}{_newer(r)}）")
     return "\n".join(lines)
 
 
@@ -1075,7 +1100,7 @@ async def op_list_filtered(
     ]
     for r in rows[:LIST_MAX]:
         pages = f"{r.page_count} ページ、" if r.page_count else ""
-        lines.append(f"- {r.filename}（ID: {r.id}、{pages}{r.created_at:%Y-%m-%d}）")
+        lines.append(f"- {r.filename}（ID: {r.id}、{pages}{r.created_at:%Y-%m-%d}{_newer(r)}）")
     return ToolOutput("\n".join(lines))
 
 

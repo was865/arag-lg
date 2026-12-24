@@ -3,6 +3,9 @@
 /** 文書ビューア（specs/007-document-viewer）。ライブラリの上に重ねて、解析結果（章ごとの整形表示・目次）と原本を読む。
  * - 章は 50 件ずつ読み、末尾が見えたら続きを読む（R4）。目次から未読の章へ飛ぶときはそこまで読み足す。
  * - 「この文書に質問」で検索範囲をこの文書に絞ってチャットへ戻る（R9）。 */
+import { Changes } from "@/components/revisions/changes";
+import { useChanges } from "@/components/revisions/use-changes";
+import { ErrorText } from "@/components/ui/data-list";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,7 +31,7 @@ import { interpolate } from "@/i18n/interpolate";
 const PAGE = 50;
 const TEXT_LIMIT = 1024 * 1024;
 
-type Tab = "parsed" | "inspect" | "original";
+type Tab = "parsed" | "changes" | "inspect" | "original";
 
 export interface DocumentViewerProps {
   doc: DocumentOut;
@@ -39,14 +42,20 @@ export interface DocumentViewerProps {
   isAdmin?: boolean;
   /** 指定すると「解析の確認」を、この章のチャンクを選んだ状態で開く（回答の出典から。specs/030 R13） */
   initialSectionId?: string | null;
+  /** 指定すると「変更点」を、この古い版と比べた状態で開く（specs/057） */
+  compareWith?: string | null;
+  /** 前の版・改訂版へ移る */
+  onOpenVersion?: (documentId: string) => void;
 }
 
-export function DocumentViewer({ doc: initial, kbName, onClose, onAsk, isAdmin = false, initialSectionId = null }: DocumentViewerProps) {
+export function DocumentViewer({ doc: initial, kbName, onClose, onAsk, isAdmin = false, initialSectionId = null, compareWith = null, onOpenVersion }: DocumentViewerProps) {
   const [doc, setDoc] = useState(initial);
   const ready = doc.status === "ready";
-  const [tab, setTab] = useState<Tab>(ready ? (initialSectionId ? "inspect" : "parsed") : "original");
+  const [tab, setTab] = useState<Tab>(!ready ? "original" : compareWith ? "changes" : initialSectionId ? "inspect" : "parsed");
   const [outlineOpen, setOutlineOpen] = useState(false);
   const st = docStatus(doc.status);
+  // 比べる古い版。回答が引用した版か、登録済みの前の版
+  const against = compareWith ?? doc.previous?.id ?? null;
 
   // 状態・件数は開いた時点の最新を取り直す
   useEffect(() => {
@@ -141,17 +150,32 @@ export function DocumentViewer({ doc: initial, kbName, onClose, onAsk, isAdmin =
             {(
               [
                 ["parsed", t.viewer.tabParsed],
+                ["changes", t.revisions.tabChanges],
                 ["inspect", t.viewer.tabInspect],
                 ["original", t.viewer.tabOriginal],
               ] as const
             )
-              .filter(([key]) => key !== "inspect" || ready)
+              .filter(([key]) => (key === "inspect" ? ready : key === "changes" ? ready && against : true))
               .map(([key, label]) => (
                 <TabsTrigger key={key} value={key}>
                   {label}
                 </TabsTrigger>
               ))}
           </TabsList>
+          {doc.next ? (
+            <div className="ml-auto flex min-w-0 items-center gap-2 pl-2">
+              <Badge title={interpolate(t.revisions.oldVersionHint, { name: doc.next.filename })}>{t.revisions.oldVersion}</Badge>
+              <Button variant="secondary" size="sm" title={doc.next.filename} onClick={() => onOpenVersion?.(doc.next!.id)}>
+                {t.revisions.openCurrent}
+              </Button>
+            </div>
+          ) : (
+            doc.previous && (
+              <Button variant="ghost" size="sm" title={doc.previous.filename} onClick={() => onOpenVersion?.(doc.previous!.id)} className="ml-auto text-muted">
+                {t.revisions.openPrevious}
+              </Button>
+            )
+          )}
         </div>
 
         <div className="min-h-0">
@@ -162,6 +186,11 @@ export function DocumentViewer({ doc: initial, kbName, onClose, onAsk, isAdmin =
               <NotReady status={doc.status} onShowOriginal={() => setTab("original")} />
             )}
           </TabsContent>
+          {ready && against && (
+            <TabsContent value="changes" className="h-full overflow-y-auto outline-none">
+              <ChangesPane docId={doc.id} against={against} />
+            </TabsContent>
+          )}
           {ready && (
             <TabsContent value="inspect" className="h-full outline-none">
               <InspectPane doc={doc} isAdmin={isAdmin} initialSectionId={initialSectionId} />
@@ -173,6 +202,26 @@ export function DocumentViewer({ doc: initial, kbName, onClose, onAsk, isAdmin =
         </div>
       </Tabs>
     </m.div>
+  );
+}
+
+function ChangesPane({ docId, against }: { docId: string; against: string }) {
+  const result = useChanges(docId, against);
+  return (
+    <div className="mx-auto max-w-[820px] px-8 pb-24 pt-6 max-md:px-4">
+      {!result ? (
+        <ListSkeleton rows={6} />
+      ) : "error" in result ? (
+        <ErrorText>{result.error}</ErrorText>
+      ) : (
+        <>
+          <p className="m-0 mb-5 truncate text-footnote text-muted" title={result.data.old.filename}>
+            {interpolate(t.revisions.comparing, { old: result.data.old.filename })}
+          </p>
+          <Changes changes={result.data} />
+        </>
+      )}
+    </div>
   );
 }
 

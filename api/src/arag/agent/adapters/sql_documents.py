@@ -6,16 +6,30 @@ from typing import Any
 
 from sqlalchemy import String, and_, bindparam, func, literal_column, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import Select
 
 from arag.agent.documents import Listing
 from arag.auth.principal import Principal
 from arag.db.models import Content, Document, Folder, Section
+from arag.db.revisions import is_current
 from arag.search.schemas import SearchRequest
 from arag.search.scope import Scope, resolve_scope
 
 # grep_sections の打ち切り（正規表現の時間を限る。specs/039 R10）
 GREP_TIMEOUT = "3s"
+
+
+def _newer_name() -> Any:
+    """すぐ次の版の名前（ごみ箱に無ければ）。一覧で旧版と分かるようにする。"""
+    newer = aliased(Document)
+    return (
+        select(newer.filename)
+        .where(newer.id == Document.superseded_by, newer.deleted_at.is_(None))
+        .correlate(Document)
+        .scalar_subquery()
+        .label("newer")
+    )
 
 
 class SqlDocumentStore:
@@ -59,7 +73,12 @@ class SqlDocumentStore:
                 return None
             q = self._in_scope(
                 select(
-                    Document.id, Document.filename, Document.created_at, Content.page_count, Content.status
+                    Document.id,
+                    Document.filename,
+                    Document.created_at,
+                    Content.page_count,
+                    Content.status,
+                    _newer_name(),
                 )
                 .join(Content, Content.content_hash == Document.content_hash)
                 .order_by(Document.filename)
@@ -69,7 +88,7 @@ class SqlDocumentStore:
             if query and query.strip():
                 q = q.where(Document.filename.ilike(f"%{query.strip()}%"))
             rows = (await s.execute(q)).all()
-        return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status) for r in rows]
+        return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status, r.newer) for r in rows]
 
     async def list_filtered(
         self,
@@ -86,7 +105,12 @@ class SqlDocumentStore:
                 return None
             q = self._in_scope(
                 select(
-                    Document.id, Document.filename, Document.created_at, Content.page_count, Content.status
+                    Document.id,
+                    Document.filename,
+                    Document.created_at,
+                    Content.page_count,
+                    Content.status,
+                    _newer_name(),
                 )
                 .join(Content, Content.content_hash == Document.content_hash)
                 .order_by(Document.filename)
@@ -104,7 +128,7 @@ class SqlDocumentStore:
                     Folder.deleted_at.is_(None), Folder.name.ilike(f"%{folder.strip()}%")
                 )
             rows = (await s.execute(q)).all()
-        return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status) for r in rows]
+        return [Listing(r.id, r.filename, r.created_at, r.page_count, r.status, r.newer) for r in rows]
 
     async def grep_sections(
         self, pattern: str, document_ids: list[uuid.UUID] | None, limit: int
@@ -123,6 +147,8 @@ class SqlDocumentStore:
             )
             if document_ids is not None:
                 q = q.where(Document.id.in_(document_ids))
+            elif self.document_ids is None:
+                q = q.where(is_current())  # 旧版は、文書を指定したときだけ探す（specs/057 R6）
             out: list[tuple[Section, Document]] = []
             seen: set[uuid.UUID] = set()
             for sec, doc in (await s.execute(q.limit(limit * 3))).all():

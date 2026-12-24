@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { KeyValueGrid, boxCls, hasTokenUsage, preCls, tokenRows } from "./shared";
 import { ExpandOutput, GradeOutput, HitsOutput, RerankOutput, RetrievedOutput } from "./output-search";
 import { ReviewOutput, ReviseOutput, UnderstandOutput, VerifyOutput } from "./output-checks";
+import { ExcludedVersions } from "../search-detail";
 import { SystemFields } from "./system-fields";
 import { EXPLORE_TOOLS, ExploreOutput } from "./output-explore";
 import { TableResult } from "./table-result";
@@ -45,7 +46,14 @@ export function ToolOutputBlock({ step, t }: { step: ToolCall; t: Dictionary }) 
   }
   if (EXPLORE_TOOLS.has(step.name)) return <ExploreOutput step={step} t={t} />;
   if (step.name === "rerank" && Array.isArray(output.selected)) return <RerankOutput selected={output.selected as RerankHit[]} />;
-  if (SEARCH_HITS.has(step.name) && Array.isArray(output.hits)) return <HitsOutput step={step} output={output} t={t} />;
+  if (SEARCH_HITS.has(step.name) && Array.isArray(output.hits)) {
+    return (
+      <>
+        <HitsOutput step={step} output={output} t={t} />
+        <ExcludedVersions output={output} />
+      </>
+    );
+  }
   const result = text(output.result);
   if ((step.name === "retrieve" || step.name === "fetch_document") && result !== null) return <RetrievedOutput result={result} />;
   if (step.name === "table_query" && result !== null) return <TableResult output={output} t={t} />;
