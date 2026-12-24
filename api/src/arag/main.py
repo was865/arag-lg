@@ -24,6 +24,7 @@ from arag.logging import configure_logging, get_logger
 from arag.mcp import live_router as mcp_live_router
 from arag.mcp import router as mcp_router
 from arag.middleware import RequestIdMiddleware
+from arag.revisions import router as router_revisions
 from arag.search import router as router_search
 from arag.search.service import SearchDeps, build_search_deps
 from arag.settings import Settings
@@ -86,6 +87,7 @@ def create_app(
     app.include_router(router_access.router)
     app.include_router(router_folders.router)
     app.include_router(router_uploads.router)
+    app.include_router(router_revisions.router)
     app.include_router(router_documents.router)
     app.include_router(router_search.router)
     app.include_router(router_agent.router)

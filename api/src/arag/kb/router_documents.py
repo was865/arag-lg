@@ -11,6 +11,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from arag.audit import AuditEvent
 from arag.db.models import (
@@ -45,6 +46,11 @@ RANGE_CHUNK = 1024 * 1024
 # ---------------------------------------------------------------- 入出力
 
 
+class VersionRef(BaseModel):
+    id: uuid.UUID
+    filename: str
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     kb_id: uuid.UUID
@@ -61,6 +67,8 @@ class DocumentOut(BaseModel):
     uploaded_by: str
     created_at: datetime
     deleted_at: datetime | None = None
+    previous: VersionRef | None = Field(default=None, description="1 つ前の版（specs/057）")
+    next: VersionRef | None = Field(default=None, description="次の版。あればこの文書は旧版")
 
 
 class DocumentPage(BaseModel):
@@ -219,6 +227,18 @@ def _chunk_count(content_hash: Any) -> Any:
     return select(func.count(Chunk.id)).where(Chunk.content_hash == content_hash).scalar_subquery()
 
 
+def _version(side: Literal["previous", "next"]) -> Any:
+    """改訂の前後の文書（ごみ箱のものは除く）。"""
+    other = aliased(Document)
+    joined = other.superseded_by == Document.id if side == "previous" else other.id == Document.superseded_by
+    return (
+        select(func.json_build_object("id", other.id, "filename", other.filename))
+        .where(joined, other.deleted_at.is_(None))
+        .correlate(Document)
+        .scalar_subquery()
+    )
+
+
 def _doc_query() -> Select[Any]:
     return (
         select(
@@ -227,6 +247,8 @@ def _doc_query() -> Select[Any]:
             KnowledgeBase,
             _chunk_count(Document.content_hash),
             _latest_job_id(Document.content_hash),
+            _version("previous"),
+            _version("next"),
         )
         .join(Content, Content.content_hash == Document.content_hash)
         .join(KnowledgeBase, KnowledgeBase.id == Document.kb_id)
@@ -234,7 +256,7 @@ def _doc_query() -> Select[Any]:
 
 
 def _doc_out(p: Access, row: Any) -> DocumentOut:
-    doc, content, kb, chunks, job_id = row
+    doc, content, kb, chunks, job_id, previous, following = row
     return DocumentOut(
         id=doc.id,
         kb_id=doc.kb_id,
@@ -251,6 +273,8 @@ def _doc_out(p: Access, row: Any) -> DocumentOut:
         uploaded_by=doc.uploaded_by,
         created_at=doc.created_at,
         deleted_at=doc.deleted_at,
+        previous=previous,
+        next=following,
     )
 
 
@@ -414,7 +438,7 @@ async def document_overview(ctx: CtxDep, kb_id: uuid.UUID | None = None) -> Docu
         added_7d=int(added or 0),
         recent=[_doc_out(p, r) for r in recent],
         failed=[_doc_out(p, r) for r in failed],
-        top_cited=[CitedDocument(document=_doc_out(p, r[:5]), citations=int(r[5])) for r in top],
+        top_cited=[CitedDocument(document=_doc_out(p, r[:-1]), citations=int(r[-1])) for r in top],
     )
 
 

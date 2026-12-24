@@ -32,6 +32,23 @@ export function searchHits(step: ToolCall): SearchHit[] | null {
   return Array.isArray(hits) && hits.length > 0 ? (hits as SearchHit[]) : null;
 }
 
+/** 旧版のため検索の対象から外した文書（specs/057 R8） */
+export function ExcludedVersions({ output }: { output: ToolCall["output"] }) {
+  const { t } = useT();
+  const old = output?.old_versions;
+  if (!Array.isArray(old) || old.length === 0) return null;
+  return (
+    <div className="grid gap-0.5 px-1 text-caption text-muted">
+      <span className="font-medium">{t.revisions.searchExcluded}</span>
+      {(old as { title: string; current: string }[]).map((o) => (
+        <span key={o.title} className="[overflow-wrap:anywhere]">
+          {interpolate(t.revisions.searchExcludedItem, o)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function SearchDetail({ step, hits }: { step: ToolCall; hits: SearchHit[] }) {
   const { t } = useT();
   const cited = useContext(CitedTitlesContext);
@@ -72,6 +89,7 @@ export function SearchDetail({ step, hits }: { step: ToolCall; hits: SearchHit[]
           </ul>
         </details>
       )}
+      <ExcludedVersions output={step.output} />
     </div>
   );
 }

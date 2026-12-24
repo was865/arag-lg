@@ -618,6 +618,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{doc_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes */
+        get: operations["changes_v1_documents__doc_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{doc_id}/chunks": {
         parameters: {
             query?: never;
@@ -649,6 +666,26 @@ export interface paths {
         get: operations["docling_json_v1_documents__doc_id__docling_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{doc_id}/not-revision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Revision
+         * @description この文書を、改訂の候補（新しい側）に挙げない。
+         */
+        post: operations["not_revision_v1_documents__doc_id__not_revision_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -744,6 +781,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{doc_id}/previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Previous
+         * @description doc_id を、body の文書の改訂版として登録する。
+         */
+        put: operations["set_previous_v1_documents__doc_id__previous_put"];
+        post?: never;
+        /** Unset Previous */
+        delete: operations["unset_previous_v1_documents__doc_id__previous_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1168,6 +1226,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/revision-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revision Candidates
+         * @description ファイル名から見つけた改訂の候補。登録できる人（編集者）だけに返す。
+         */
+        get: operations["revision_candidates_v1_revision_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs": {
         parameters: {
             query?: never;
@@ -1359,6 +1437,26 @@ export interface paths {
          * @description 質問に添えた画像。スレッドの持ち主だけが見られる（specs/017 R6）。
          */
         get: operations["get_message_image_v1_threads__thread_id__messages__message_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{thread_id}/revised-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revised Answers
+         * @description 引用した箇所の文が、回答の後の改訂で変わった、自分の回答。
+         */
+        get: operations["revised_answers_v1_threads__thread_id__revised_answers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1564,6 +1662,38 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            new: components["schemas"]["DocRef"];
+            old: components["schemas"]["DocRef"];
+        };
+        /** ChangesOut */
+        ChangesOut: {
+            /**
+             * Answers
+             * @description 古い版を引用した回答の数（全員の分）
+             */
+            answers: number;
+            /**
+             * Linked
+             * @description 改訂として登録済みか
+             */
+            linked: boolean;
+            new: components["schemas"]["DocRef"];
+            old: components["schemas"]["DocRef"];
+            /**
+             * Same Sections
+             * @description 変わっていない章の数
+             */
+            same_sections: number;
+            /** Sections */
+            sections: components["schemas"]["SectionChangeOut"][];
+            /**
+             * Truncated
+             * @description 変更点が多く、途中までを返したか
+             */
+            truncated: boolean;
+        };
         /** CheckOut */
         CheckOut: {
             /** Error */
@@ -1625,6 +1755,21 @@ export interface components {
              */
             citations: number;
             document: components["schemas"]["DocumentOut"];
+        };
+        /** CitedRevisionOut */
+        CitedRevisionOut: {
+            current: components["schemas"]["DocRef"];
+            /**
+             * Numbers
+             * @description 回答の中の出典番号
+             */
+            numbers: number[];
+            old: components["schemas"]["DocRef"];
+            /**
+             * Rows
+             * @description 引用した箇所の、今の版で変わった文
+             */
+            rows: components["schemas"]["RowOut"][];
         };
         /** CredentialIn */
         CredentialIn: {
@@ -1728,6 +1873,16 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** DocRef */
+        DocRef: {
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** DocumentOut */
         DocumentOut: {
             /** Chunk Count */
@@ -1757,10 +1912,14 @@ export interface components {
             kb_id: string;
             /** Mime */
             mime: string;
+            /** @description 次の版。あればこの文書は旧版 */
+            next?: components["schemas"]["VersionRef"] | null;
             /** Page Count */
             page_count: number | null;
             /** Parse Warnings */
             parse_warnings?: number | null;
+            /** @description 1 つ前の版（specs/057） */
+            previous?: components["schemas"]["VersionRef"] | null;
             /** Size */
             size: number;
             /** Status */
@@ -2572,6 +2731,26 @@ export interface components {
             /** Models */
             models: components["schemas"]["ModelOut"][];
         };
+        /**
+         * OldVersion
+         * @description 結果に出た文書の旧版（文書を指定しない検索の対象から外している。specs/057 R8）
+         */
+        OldVersion: {
+            /**
+             * Current Id
+             * Format: uuid
+             */
+            current_id: string;
+            /** Current Name */
+            current_name: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+        };
         /** OrderIn */
         OrderIn: {
             /** Ids */
@@ -2673,6 +2852,15 @@ export interface components {
             chunk_id: string;
             /** Score */
             score: number;
+        };
+        /** PreviousIn */
+        PreviousIn: {
+            /**
+             * Document Id
+             * Format: uuid
+             * @description 1 つ前の版の文書
+             */
+            document_id: string;
         };
         /** QueryImageIn */
         QueryImageIn: {
@@ -2778,6 +2966,26 @@ export interface components {
             step: {
                 [key: string]: unknown;
             };
+        };
+        /** RevisedAnswerOut */
+        RevisedAnswerOut: {
+            /** Items */
+            items: components["schemas"]["CitedRevisionOut"][];
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+        };
+        /** RowOut */
+        RowOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "changed" | "added" | "removed";
+            /** Segments */
+            segments: components["schemas"]["SegmentOut"][];
         };
         /** RunCancelled */
         RunCancelled: {
@@ -3028,6 +3236,8 @@ export interface components {
             degraded?: ("dense" | "rerank")[];
             /** Hits */
             hits: components["schemas"]["SearchHit"][];
+            /** Old Versions */
+            old_versions?: components["schemas"]["OldVersion"][];
             trace: components["schemas"]["SearchTrace"];
         };
         /** SearchTrace */
@@ -3038,6 +3248,18 @@ export interface components {
             sparse?: components["schemas"]["PathHit"][] | null;
             /** Stages */
             stages?: components["schemas"]["StageTiming"][];
+        };
+        /** SectionChangeOut */
+        SectionChangeOut: {
+            /** Heading */
+            heading: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "changed" | "added" | "removed";
+            /** Rows */
+            rows: components["schemas"]["RowOut"][];
         };
         /** SectionOut */
         SectionOut: {
@@ -3062,6 +3284,16 @@ export interface components {
             text: string;
             /** Token Len */
             token_len: number;
+        };
+        /** SegmentOut */
+        SegmentOut: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "same" | "del" | "ins";
+            /** Text */
+            text: string;
         };
         /** ShareIn */
         ShareIn: {
@@ -3519,6 +3751,16 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionRef */
+        VersionRef: {
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
     };
     responses: never;
@@ -4909,6 +5151,40 @@ export interface operations {
             };
         };
     };
+    changes_v1_documents__doc_id__changes_get: {
+        parameters: {
+            query?: {
+                /** @description 比べる古い版。省けば登録済みの前の版 */
+                against?: string | null;
+            };
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chunks_v1_documents__doc_id__chunks_get: {
         parameters: {
             query?: {
@@ -4962,6 +5238,35 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_revision_v1_documents__doc_id__not_revision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5122,6 +5427,68 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_previous_v1_documents__doc_id__previous_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviousIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unset_previous_v1_documents__doc_id__previous_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6016,6 +6383,37 @@ export interface operations {
             };
         };
     };
+    revision_candidates_v1_revision_candidates_get: {
+        parameters: {
+            query: {
+                kb_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_run_new_thread_v1_runs_post: {
         parameters: {
             query?: never;
@@ -6447,6 +6845,37 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revised_answers_v1_threads__thread_id__revised_answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisedAnswerOut"][];
                 };
             };
             /** @description Validation Error */

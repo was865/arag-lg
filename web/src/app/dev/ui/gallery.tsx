@@ -31,6 +31,9 @@ import { SystemRecordView } from "@/components/chat/tool-steps/system-record";
 import { SystemCallView } from "@/components/chat/tool-steps/system-call";
 import { CodeBlock } from "@/components/ui/code-block";
 import { ChangeList } from "@/components/chat/tool-steps/system-record-live";
+import { RevisionNotice } from "@/components/revisions/answer-notice";
+import { Changes } from "@/components/revisions/changes";
+import type { RevisedAnswer } from "@/lib/chat/api";
 import { TimeCompare } from "@/components/chat/time-compare";
 import { SystemsChipView } from "@/components/chat/systems-chip";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
@@ -559,6 +562,9 @@ function Board({ theme }: { theme: "theme-light" | "theme-dark" }) {
         </Card>
       </Block>
 
+      <Block title="文書の改訂（回答の知らせ・変更点。specs/057）">
+        <RevisionSamples />
+      </Block>
       <Block title="入力欄（道具の行の釣り合い。specs/042 R5a）">
         <ComposerSample />
       </Block>
@@ -783,6 +789,49 @@ function SystemsChipSamples() {
       <SystemsChipView systems={chipSystems(["ok", "ok", "ok", "ok"])} />
       <SystemsChipView systems={chipSystems(["ok", "slow", "ok", "ok"])} />
       <SystemsChipView systems={chipSystems(["down", "ok", "ok", "ok"])} />
+    </div>
+  );
+}
+
+const SAMPLE_ROW = {
+  kind: "changed" as const,
+  segments: [
+    { op: "same" as const, text: "締付トルクは " },
+    { op: "del" as const, text: "45" },
+    { op: "ins" as const, text: "52" },
+    { op: "same" as const, text: " N·m とする。" },
+  ],
+};
+const SAMPLE_REVISED: RevisedAnswer = {
+  message_id: "m",
+  items: [
+    {
+      numbers: [1],
+      old: { id: "d2", filename: "HP-300分解手順書_第2版.docx" },
+      current: { id: "d3", filename: "HP-300分解手順書_第3版.docx" },
+      rows: [SAMPLE_ROW],
+    },
+  ],
+};
+
+function RevisionSamples() {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <RevisionNotice revised={SAMPLE_REVISED} onAskAgain={() => {}} onShowChanges={() => {}} />
+      <Changes
+        changes={{
+          old: { id: "d2", filename: "第2版" },
+          new: { id: "d3", filename: "第3版" },
+          linked: true,
+          sections: [
+            { kind: "changed", heading: "手順書 > 3. 組立", rows: [SAMPLE_ROW] },
+            { kind: "added", heading: "手順書 > 5. 記録", rows: [{ kind: "added", segments: [{ op: "ins", text: "作業後、保守記録に記入する。" }] }] },
+          ],
+          same_sections: 3,
+          truncated: false,
+          answers: 2,
+        }}
+      />
     </div>
   );
 }

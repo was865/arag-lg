@@ -171,7 +171,10 @@ class Document(Base):
     """KB 内の参照（ライブラリ項目）。引用・URL の識別子。"""
 
     __tablename__ = "documents"
-    __table_args__ = (UniqueConstraint("kb_id", "content_hash"),)
+    __table_args__ = (
+        UniqueConstraint("kb_id", "content_hash"),
+        UniqueConstraint("superseded_by", name="uq_documents_superseded_by"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     kb_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("knowledge_bases.id"), nullable=False, index=True)
@@ -183,6 +186,15 @@ class Document(Base):
     uploaded_by: Mapped[str] = mapped_column(String(64), nullable=False)
     deleted_at: Mapped[datetime | None] = _ts_nullable()
     deleted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # 改訂の関係（specs/057）: 古い側が新しい側を指す。旧版かどうかは db/revisions.py で判定する
+    superseded_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL", name="fk_documents_superseded_by"), nullable=True
+    )
+    superseded_at: Mapped[datetime | None] = _ts_nullable()
+    # 改訂の候補に挙げない（specs/057 R5）
+    not_revision: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = _now()
 
 

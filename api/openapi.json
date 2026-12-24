@@ -443,6 +443,70 @@
         "title": "BulkResult",
         "type": "object"
       },
+      "CandidateOut": {
+        "properties": {
+          "new": {
+            "$ref": "#/components/schemas/DocRef"
+          },
+          "old": {
+            "$ref": "#/components/schemas/DocRef"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
+      "ChangesOut": {
+        "properties": {
+          "answers": {
+            "description": "古い版を引用した回答の数（全員の分）",
+            "title": "Answers",
+            "type": "integer"
+          },
+          "linked": {
+            "description": "改訂として登録済みか",
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "new": {
+            "$ref": "#/components/schemas/DocRef"
+          },
+          "old": {
+            "$ref": "#/components/schemas/DocRef"
+          },
+          "same_sections": {
+            "description": "変わっていない章の数",
+            "title": "Same Sections",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionChangeOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "変更点が多く、途中までを返したか",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "old",
+          "new",
+          "linked",
+          "sections",
+          "same_sections",
+          "truncated",
+          "answers"
+        ],
+        "title": "ChangesOut",
+        "type": "object"
+      },
       "CheckOut": {
         "properties": {
           "error": {
@@ -600,6 +664,40 @@
           "citations"
         ],
         "title": "CitedDocument",
+        "type": "object"
+      },
+      "CitedRevisionOut": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/DocRef"
+          },
+          "numbers": {
+            "description": "回答の中の出典番号",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "old": {
+            "$ref": "#/components/schemas/DocRef"
+          },
+          "rows": {
+            "description": "引用した箇所の、今の版で変わった文",
+            "items": {
+              "$ref": "#/components/schemas/RowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "numbers",
+          "old",
+          "current",
+          "rows"
+        ],
+        "title": "CitedRevisionOut",
         "type": "object"
       },
       "CredentialIn": {
@@ -857,6 +955,25 @@
         "title": "DeptMemberOut",
         "type": "object"
       },
+      "DocRef": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename"
+        ],
+        "title": "DocRef",
+        "type": "object"
+      },
       "DocumentOut": {
         "properties": {
           "chunk_count": {
@@ -922,6 +1039,17 @@
             "title": "Mime",
             "type": "string"
           },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "次の版。あればこの文書は旧版"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -943,6 +1071,17 @@
               }
             ],
             "title": "Parse Warnings"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 つ前の版（specs/057）"
           },
           "size": {
             "title": "Size",
@@ -3122,6 +3261,37 @@
         "title": "ModelsOut",
         "type": "object"
       },
+      "OldVersion": {
+        "description": "結果に出た文書の旧版（文書を指定しない検索の対象から外している。specs/057 R8）",
+        "properties": {
+          "current_id": {
+            "format": "uuid",
+            "title": "Current Id",
+            "type": "string"
+          },
+          "current_name": {
+            "title": "Current Name",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "document_name",
+          "current_id",
+          "current_name"
+        ],
+        "title": "OldVersion",
+        "type": "object"
+      },
       "OrderIn": {
         "properties": {
           "ids": {
@@ -3400,6 +3570,21 @@
         "title": "PathHit",
         "type": "object"
       },
+      "PreviousIn": {
+        "properties": {
+          "document_id": {
+            "description": "1 つ前の版の文書",
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "PreviousIn",
+        "type": "object"
+      },
       "QueryImageIn": {
         "properties": {
           "data": {
@@ -3643,6 +3828,54 @@
           "step"
         ],
         "title": "RefreshOut",
+        "type": "object"
+      },
+      "RevisedAnswerOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CitedRevisionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "items"
+        ],
+        "title": "RevisedAnswerOut",
+        "type": "object"
+      },
+      "RowOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "changed",
+              "added",
+              "removed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentOut"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "segments"
+        ],
+        "title": "RowOut",
         "type": "object"
       },
       "RunCancelled": {
@@ -4297,6 +4530,13 @@
             "title": "Hits",
             "type": "array"
           },
+          "old_versions": {
+            "items": {
+              "$ref": "#/components/schemas/OldVersion"
+            },
+            "title": "Old Versions",
+            "type": "array"
+          },
           "trace": {
             "$ref": "#/components/schemas/SearchTrace"
           }
@@ -4347,6 +4587,37 @@
           }
         },
         "title": "SearchTrace",
+        "type": "object"
+      },
+      "SectionChangeOut": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "changed",
+              "added",
+              "removed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "heading",
+          "rows"
+        ],
+        "title": "SectionChangeOut",
         "type": "object"
       },
       "SectionOut": {
@@ -4415,6 +4686,29 @@
           "text"
         ],
         "title": "SectionOut",
+        "type": "object"
+      },
+      "SegmentOut": {
+        "properties": {
+          "op": {
+            "enum": [
+              "same",
+              "del",
+              "ins"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "title": "SegmentOut",
         "type": "object"
       },
       "ShareIn": {
@@ -5552,6 +5846,25 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionRef": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename"
+        ],
+        "title": "VersionRef",
         "type": "object"
       }
     }
@@ -7679,6 +7992,68 @@
         ]
       }
     },
+    "/v1/documents/{doc_id}/changes": {
+      "get": {
+        "operationId": "changes_v1_documents__doc_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "比べる古い版。省けば登録済みの前の版",
+            "in": "query",
+            "name": "against",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "比べる古い版。省けば登録済みの前の版",
+              "title": "Against"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Changes",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
     "/v1/documents/{doc_id}/chunks": {
       "get": {
         "operationId": "chunks_v1_documents__doc_id__chunks_get",
@@ -7788,6 +8163,43 @@
         "summary": "Docling Json",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/v1/documents/{doc_id}/not-revision": {
+      "post": {
+        "description": "この文書を、改訂の候補（新しい側）に挙げない。",
+        "operationId": "not_revision_v1_documents__doc_id__not_revision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Not Revision",
+        "tags": [
+          "revisions"
         ]
       }
     },
@@ -8048,6 +8460,87 @@
         "summary": "Preview",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/v1/documents/{doc_id}/previous": {
+      "delete": {
+        "operationId": "unset_previous_v1_documents__doc_id__previous_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unset Previous",
+        "tags": [
+          "revisions"
+        ]
+      },
+      "put": {
+        "description": "doc_id を、body の文書の改訂版として登録する。",
+        "operationId": "set_previous_v1_documents__doc_id__previous_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviousIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Previous",
+        "tags": [
+          "revisions"
         ]
       }
     },
@@ -9315,6 +9808,54 @@
         ]
       }
     },
+    "/v1/revision-candidates": {
+      "get": {
+        "description": "ファイル名から見つけた改訂の候補。登録できる人（編集者）だけに返す。",
+        "operationId": "revision_candidates_v1_revision_candidates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response Revision Candidates V1 Revision Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revision Candidates",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
     "/v1/runs": {
       "post": {
         "operationId": "start_run_new_thread_v1_runs_post",
@@ -9944,6 +10485,54 @@
         "summary": "Get Message Image",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/v1/threads/{thread_id}/revised-answers": {
+      "get": {
+        "description": "引用した箇所の文が、回答の後の改訂で変わった、自分の回答。",
+        "operationId": "revised_answers_v1_threads__thread_id__revised_answers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RevisedAnswerOut"
+                  },
+                  "title": "Response Revised Answers V1 Threads  Thread Id  Revised Answers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revised Answers",
+        "tags": [
+          "revisions"
         ]
       }
     },

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from arag.db.models import Document, KnowledgeBase
+from arag.db.revisions import is_superseded, with_older_hashes
 from arag.ingest.sparse import SparseVector
 from arag.logging import get_logger
 
@@ -146,9 +147,10 @@ async def live_refs(session: AsyncSession, content_hash: str) -> tuple[list[str]
     """payload に載せる参照: 生存文書 × ごみ箱でない KB（アーカイブ含む）。
 
     アーカイブ済み KB の除外は検索時に行う（specs/004-retrieval R2・R5）。
+    旧版は KB だけ外す: 文書を指定しない検索（KB で絞る）に出ず、指定すれば当たる（specs/057 R6・R7）。
     """
     rows = await session.execute(
-        select(Document.id, Document.kb_id)
+        select(Document.id, Document.kb_id, is_superseded())
         .join(KnowledgeBase, KnowledgeBase.id == Document.kb_id)
         .where(
             Document.content_hash == content_hash,
@@ -157,7 +159,7 @@ async def live_refs(session: AsyncSession, content_hash: str) -> tuple[list[str]
         )
     )
     pairs = rows.all()
-    return sorted({str(d) for d, _ in pairs}), sorted({str(k) for _, k in pairs})
+    return sorted({str(d) for d, _, _ in pairs}), sorted({str(k) for _, k, old in pairs if not old})
 
 
 class QdrantPayloadSync:
@@ -169,7 +171,7 @@ class QdrantPayloadSync:
 
     async def sync(self, content_hashes: Iterable[str]) -> None:
         async with self.sessionmaker() as session:
-            for h in set(content_hashes):
+            for h in await with_older_hashes(session, content_hashes):
                 docs, kbs = await live_refs(session, h)
                 try:
                     await self.index.set_refs(h, docs, kbs)

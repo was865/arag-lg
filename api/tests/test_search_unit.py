@@ -37,9 +37,10 @@ def test_filter_has_kb_and_optional_document_and_block_type() -> None:
     f = build_filter(["k1", "k2"], None, None)
     assert [c.key for c in f.must] == ["kb_ids"]  # type: ignore[union-attr]
     f = build_filter(["k1"], ["d1"], ["table"])
+    # 文書の指定があれば文書だけで絞る（旧版の点は kb_ids に載っていない。specs/057 R7）
     keys = [c.key for c in f.must]  # type: ignore[union-attr]
-    assert keys == ["kb_ids", "document_ids", "block_type"]
-    assert f.must[1].match.any == ["d1"]  # type: ignore[index,union-attr]
+    assert keys == ["document_ids", "block_type"]
+    assert f.must[0].match.any == ["d1"]  # type: ignore[index,union-attr]
 
 
 DENSE = [0.1, 0.2]

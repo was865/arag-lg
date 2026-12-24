@@ -23,6 +23,7 @@ async def delete_documents(session: AsyncSession, doc_ids: list[uuid.UUID]) -> s
     """文書行を物理削除して ref_count を減らす。影響した内容ハッシュを返す。"""
     if not doc_ids:
         return set()
+    await _relink_versions(session, doc_ids)
     hashes = list(
         await session.scalars(
             delete(Document).where(Document.id.in_(doc_ids)).returning(Document.content_hash)
@@ -35,6 +36,16 @@ async def delete_documents(session: AsyncSession, doc_ids: list[uuid.UUID]) -> s
             .values(ref_count=func.greatest(Content.ref_count - 1, 0))
         )
     return set(hashes)
+
+
+async def _relink_versions(session: AsyncSession, doc_ids: list[uuid.UUID]) -> None:
+    """改訂の鎖の途中を消すとき、前の版を次の版につなぎ直す（specs/057 R10）。"""
+    for i in doc_ids:
+        after = await session.scalar(select(Document.superseded_by).where(Document.id == i))
+        if after is None:
+            continue  # 先頭を消すときは FK の SET NULL に任せる
+        await session.execute(update(Document).where(Document.id == i).values(superseded_by=None))
+        await session.execute(update(Document).where(Document.superseded_by == i).values(superseded_by=after))
 
 
 async def _describe_purge(

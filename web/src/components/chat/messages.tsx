@@ -15,6 +15,8 @@ import type { EvidenceRef } from "@/lib/chat/passage";
 import { evidenceList } from "@/lib/chat/evidence";
 import { AnswerFigures } from "@/components/chat/answer-figures";
 import { answerFigures } from "@/lib/chat/figures";
+import { RevisionNotice } from "@/components/revisions/answer-notice";
+import type { CitedRevision, RevisedAnswer } from "@/lib/chat/api";
 import { ActivityGlyph } from "@/components/chat/activity-glyph";
 import {
   AnswerFooter,
@@ -366,7 +368,7 @@ export function StaticAnswer({
 export function Transcript({
   turns, toolView, expandedSteps, onToggleStep, onCite, citationStyle,
   onCopy, onDownload, onDownloadHtml, onRegenerate, onFeedback, onFeedbackDetail, feedback,
-  liveAttachments, isLiveLastTurn, onEdit, onFollowup, onDeep,
+  liveAttachments, isLiveLastTurn, onEdit, onFollowup, onDeep, revisions,
 }: {
   turns: Turn[];
   toolView: ToolView;
@@ -393,6 +395,13 @@ export function Transcript({
   onFollowup?: (text: string) => void;
   /** 「深く調べる」の勧めを押したとき（specs/039 R3・R4）。未指定（生成中など）なら勧めを出さない。 */
   onDeep?: (turnIdx: number) => void;
+  /** 引用した文書が回答の後に改訂されたことの知らせ（specs/057） */
+  revisions?: {
+    byMessage: Record<string, RevisedAnswer>;
+    /** 未指定（生成中など）なら聞き直しのボタンを出さない */
+    onAskAgain?: (turnIdx: number) => void;
+    onShowChanges: (item: CitedRevision) => void;
+  };
 }) {
   const { t } = useT();
   const now = new Date();
@@ -427,6 +436,15 @@ export function Transcript({
           (idx === 0 || !prev?.createdAt || !sameLocalDay(new Date(prev.createdAt), new Date(turn.createdAt)));
         const numbers = numberCheckOf(turn.steps);
         const answered = turn.answer.length > 0 || turn.streaming;
+        // 引用した箇所が改訂で変わっていれば、回答の前に知らせる（古い内容を先に読ませない）
+        const revised = turn.status === "done" && turn.messageId ? revisions?.byMessage[turn.messageId] : undefined;
+        const revisionNotice = revised && revisions && (
+          <RevisionNotice
+            revised={revised}
+            onAskAgain={revisions.onAskAgain && (() => revisions.onAskAgain?.(idx))}
+            onShowChanges={revisions.onShowChanges}
+          />
+        );
         // 回答の後ろに続くもの（図・知らせ・操作・続けて聞く候補）
         const after = (
           <>
@@ -510,6 +528,7 @@ export function Transcript({
               />
               {progress && <DeepProgressPanel progress={progress} running={running} />}
               {offer === "suggest" && <DeepOffer kind="suggest" onDeep={() => onDeep?.(idx)} />}
+              {revisionNotice}
               {answered && (
                 // 回答と根拠。幅が足りれば根拠を横に（回答の下の操作までを 1 つの列にし、窓の横に空きを作らない）、
                 // 足りなければ回答のすぐ下に並べる（specs/025 R45・053）

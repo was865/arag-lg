@@ -12,6 +12,8 @@ export type FolderOut = S["FolderOut"];
 export type OutlineSection = S["OutlineSection"];
 export type SectionOut = S["SectionOut"];
 export type DocumentOverview = S["DocumentOverview"];
+export type ChangesOut = S["ChangesOut"];
+export type RevisionCandidate = S["CandidateOut"];
 
 const client = createClient<paths>({ baseUrl: "/api" });
 
@@ -188,6 +190,36 @@ export const libraryApi = {
     const { data, error, response } = await client.POST("/v1/documents/bulk-delete", { body: { ids } });
     if (!data) fail(response.status, error);
     return data;
+  },
+  /** 2 つの版の変更点（specs/057）。against を省けば登録済みの前の版と比べる。 */
+  async changes(id: string, against?: string | null) {
+    const { data, error, response } = await client.GET("/v1/documents/{doc_id}/changes", {
+      params: { path: { doc_id: id }, query: { against: against ?? undefined } },
+    });
+    if (!data) fail(response.status, error);
+    return data;
+  },
+  /** id を previousId の改訂版として登録する。 */
+  async setPrevious(id: string, previousId: string) {
+    const { error, response } = await client.PUT("/v1/documents/{doc_id}/previous", {
+      params: { path: { doc_id: id } },
+      body: { document_id: previousId },
+    });
+    if (!response.ok) fail(response.status, error);
+  },
+  async unsetPrevious(id: string) {
+    const { error, response } = await client.DELETE("/v1/documents/{doc_id}/previous", { params: { path: { doc_id: id } } });
+    if (!response.ok) fail(response.status, error);
+  },
+  /** ファイル名から見つけた、登録していない改訂の候補。 */
+  async revisionCandidates(kbId: string) {
+    const { data, error, response } = await client.GET("/v1/revision-candidates", { params: { query: { kb_id: kbId } } });
+    if (!data) fail(response.status, error);
+    return data;
+  },
+  async notRevision(id: string) {
+    const { error, response } = await client.POST("/v1/documents/{doc_id}/not-revision", { params: { path: { doc_id: id } } });
+    if (!response.ok) fail(response.status, error);
   },
   async retryJob(jobId: string) {
     const { error, response } = await client.POST("/v1/jobs/{job_id}/retry", { params: { path: { job_id: jobId } } });

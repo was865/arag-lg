@@ -18,11 +18,12 @@ PAYLOAD_FIELDS = ["content_hash", "section_id", "document_ids"]
 def build_filter(
     kb_ids: Sequence[str], document_ids: Sequence[str] | None, block_types: Sequence[str] | None
 ) -> models.Filter:
-    must: list[models.Condition] = [
-        models.FieldCondition(key="kb_ids", match=models.MatchAny(any=list(kb_ids)))
-    ]
-    if document_ids is not None:
-        must.append(models.FieldCondition(key="document_ids", match=models.MatchAny(any=list(document_ids))))
+    """文書の指定があれば文書だけで絞る。旧版の点は kb_ids に載っていないため（specs/057 R7）。
+
+    document_ids は resolve_scope が読める KB の中だけに絞ったもので、範囲は広がらない。
+    """
+    key, ids = ("kb_ids", kb_ids) if document_ids is None else ("document_ids", document_ids)
+    must: list[models.Condition] = [models.FieldCondition(key=key, match=models.MatchAny(any=list(ids)))]
     if block_types:
         must.append(models.FieldCondition(key="block_type", match=models.MatchAny(any=list(block_types))))
     return models.Filter(must=must)
